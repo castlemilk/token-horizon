@@ -9,8 +9,8 @@ The local engine is the source of truth for usage. Token counts come from provid
 - [Token Horizon](https://token-horizon.dev/): Features and installation.
 - [Documentation](https://token-horizon.dev/docs/): Setup, data rules, local HTTP API, MCP and gateway.
 - [Engineering blog](https://token-horizon.dev/blog/): Product and engineering notes.
-- [Why Token Horizon exists](https://token-horizon.dev/blog/why-token-horizon.html): Local-first usage tracking and honest model evidence.
-- [Why zero isn't zero](https://token-horizon.dev/blog/pricing-evidence.html): Free, plan-covered and unpriced catalog entries.
+- [Why Token Horizon exists](https://token-horizon.dev/blog/why-token-horizon): Local-first usage tracking and honest model evidence.
+- [Why zero isn't zero](https://token-horizon.dev/blog/pricing-evidence): Free, plan-covered and unpriced catalog entries.
 
 ## Public discovery
 

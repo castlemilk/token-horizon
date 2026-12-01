@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { createTestHarness } from 'wrangler';
 import worker from './src/index.js';
 import { connectPage, pageHeaders } from './src/connect-page.js';
 
@@ -34,6 +35,44 @@ const get = (env, path, init = {}) => worker.fetch(new Request(origin + path, { 
 const metaValue = (html, name) => html.match(new RegExp(`<meta\\b(?=[^>]*(?:property|name)="${name}")[^>]*content="([^"]*)"`, 'i'))?.[1];
 const canonical = html => html.match(/<link\b(?=[^>]*rel="canonical")[^>]*href="([^"]*)"/i)?.[1];
 const schema = html => JSON.parse(html.match(/<script\b(?=[^>]*id="th-seo-schema")[^>]*>([\s\S]*?)<\/script>/i)?.[1] || 'null');
+
+it('serves both blog articles through the configured Worker and static assets', async t => {
+  const server = createTestHarness({ workers: [{ configPath: new URL('./wrangler.toml', import.meta.url) }] });
+  t.after(() => server.close());
+  const { url } = await server.listen();
+  const query = '?ref=blog&tag=a%2Fb&tag=';
+  for (const path of ['/blog/pricing-evidence', '/blog/why-token-horizon']) {
+    for (const [method, search] of [['GET', ''], ['HEAD', query]]) {
+      const init = { method, redirect: 'manual' };
+      const alias = await server.fetch(path + '.html' + search, init);
+      assert.equal(alias.status, 301, `${method} ${path}.html`);
+      const location = new URL(alias.headers.get('Location'), url);
+      assert.equal(location.href, new URL(path + search, url).href);
+      const terminal = await server.fetch(location.href, init);
+      assert.equal(terminal.status, 200, location.href);
+      assert.equal(terminal.headers.get('Location'), null);
+      assert.match(terminal.headers.get('Content-Type'), /^text\/html\b/);
+      const html = await terminal.text();
+      if (method === 'HEAD') {
+        assert.equal(html, '');
+      } else {
+        const pageHead = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)[1];
+        const canonicals = [...pageHead.matchAll(/<link\b[^>]*>/gi)].map(([tag]) => canonical(tag)).filter(Boolean);
+        assert.deepEqual(canonicals, [origin + path]);
+        assert.equal(metaValue(pageHead, 'og:url'), origin + path);
+        const article = schema(pageHead)['@graph'].find(node => node['@type'] === 'BlogPosting');
+        assert.equal(article?.url, origin + path);
+      }
+    }
+    // Dispatch HTTPS with the original host so a hostname change can't add a second hop.
+    for (const host of ['token-horizon.dev', 'www.token-horizon.dev', 'tokens.benebsworth.com']) {
+      const response = await server.getWorker().fetch(`https://${host}${path}.html${query}`, { redirect: 'manual' });
+      assert.equal(response.status, 301, host + path);
+      assert.equal(response.headers.get('Location'), origin + path + query);
+    }
+  }
+  assert.equal((await server.fetch('/blog/unpublished.html', { redirect: 'manual' })).status, 404);
+});
 
 describe('Server page metadata', () => {
   it('unfurls model collections and tabs without fetching usage or the catalog', async () => {

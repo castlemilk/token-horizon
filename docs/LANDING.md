@@ -60,6 +60,11 @@ Recognized legacy root dashboard queries (`view`, `tab`, `share`, `signin`,
 `?user=`, `/u/`, `/s/`, `/leaderboard.html` and `/models` handling is preserved.
 Relative asset and navigation links also support the static project site.
 
+The public article URLs are `/blog/pricing-evidence` and `/blog/why-token-horizon`.
+Workers Static Assets serves their `.html` files at those extensionless paths.
+The Worker returns a single 301 for GET and HEAD on the old `.html` links,
+preserving the query string and applying any host redirect in the same hop.
+
 ## Preview and validation
 
 From the repository root:
