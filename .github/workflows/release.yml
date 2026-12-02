@@ -100,10 +100,13 @@ jobs:
           go-version: '1.27.4'
       - name: Provision Rust for the bundled Metal engine
         run: |
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install stable --profile minimal --component rust-src
           rustup default stable
           CARGO="$(rustup which cargo)"
+          RUSTC="$(rustup which rustc)"
           "$CARGO" --version
+          "$RUSTC" --version
+          printf 'RUSTC=%s\n' "$RUSTC" >> "$GITHUB_ENV"
           printf 'CARGO=%s\n' "$CARGO" >> "$GITHUB_ENV"
       - name: Validate release policy and desktop authentication
         run: |
