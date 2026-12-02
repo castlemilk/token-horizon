@@ -142,10 +142,10 @@ func (s *Store) SetSyncCursor(dataset, cursor string) error {
 // the sync outbox read. lastRowid is the cursor to persist after an
 // acknowledged push.
 func (s *Store) EventsAfter(cursor int64, limit int) (events []usage.Event, lastRowid int64, err error) {
-	rows, err := s.db.Query(`SELECT rowid, id, ts, machine_id, source, vendor, model,
-		input, output, reasoning, cache_read, cache_write, cost, cost_source,
-		session_id, product, account_id, request_id, attestation
-		FROM usage_event WHERE rowid > ? ORDER BY rowid LIMIT ?`, cursor, limit)
+	rows, err := s.db.Query(`SELECT usage_event.rowid, id, usage_event.ts, machine_id, source, usage_event.vendor, model,
+		input, output, reasoning, cache_read, cache_write, `+effectiveCostSQL+`, `+effectiveCostSourceSQL+`,
+		session_id, `+effectiveProductSQL+`, account_id, usage_event.request_id, attestation
+		FROM usage_event `+annotationJoinSQL+` WHERE usage_event.rowid > ? ORDER BY usage_event.rowid LIMIT ?`, cursor, limit)
 	if err != nil {
 		return nil, cursor, err
 	}

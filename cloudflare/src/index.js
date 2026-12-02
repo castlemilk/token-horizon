@@ -240,6 +240,7 @@ function sanitizeEntry(entry, full = false) {
   delete copy.claimTokenHash;
   delete copy.ownerId;
   delete copy.identityId;
+  delete copy.reportedWindows;
   delete copy.accountEmail;
   return copy;
 }
@@ -302,46 +303,50 @@ function computeMovers(entries) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/// Stacked usage-by-model series aggregated across published entries.
-/// `days` is the trailing window (dashboard passes its range pill value).
-function aggregateUsageHistory(entries, days = 30) {
-  const byModel = new Map();
-  const allDays = new Set();
-  for (const e of entries) {
-    for (const mh of (e.breakdown && e.breakdown.modelHistory) || []) {
-      const model = mh.model || "unknown", provider = normalizeProvider(mh.provider);
+// Window ends at the next UTC midnight. Use the same request-time anchor for
+// every row, even if a leaderboard read straddles midnight.
+function calendarDays(length, today) {
+  return Array.from({ length }, (_, i) => (today - length + 1 + i) * 86400);
+}
+
+function aggregateUsageHistory(entries, days) {
+  const indices = new Map(days.map((day, i) => [day, i]));
+  const byModel = new Map(), totals = days.map(() => null);
+  for (const entry of entries) {
+    // A published zero daily total may have no model rows at all.
+    for (const source of [entry.breakdown?.history, entry.breakdown?.daily]) {
+      if (!Array.isArray(source)) continue;
+      for (const point of source) {
+        const i = indices.get(Math.floor(point?.day / 86400) * 86400);
+        if (i !== undefined && publishedCount(point?.tokens) === 0 && totals[i] === null) totals[i] = 0;
+      }
+    }
+    for (const modelRow of entry.breakdown?.modelHistory || []) {
+      const model = modelRow.model || "unknown", provider = normalizeProvider(modelRow.provider);
       const key = JSON.stringify([provider, model]);
-      if (!byModel.has(key)) byModel.set(key, { model, provider, days: new Map() });
-      const row = byModel.get(key);
-      for (const p of mh.points || []) {
-        const day = Number(p.day) || 0;
-        row.days.set(day, (row.days.get(day) || 0) + (Number(p.tokens) || 0));
-        allDays.add(day);
+      for (const point of modelRow.points || []) {
+        const i = indices.get(Math.floor(point?.day / 86400) * 86400), count = publishedCount(point?.tokens);
+        if (i === undefined || count === null) continue;
+        if (!byModel.has(key)) byModel.set(key, { model, provider, total: 0, values: days.map(() => null) });
+        const row = byModel.get(key);
+        row.total += count;
+        row.values[i] = (row.values[i] ?? 0) + count;
+        totals[i] = (totals[i] ?? 0) + count;
       }
     }
   }
-  const dayKeys = [...allDays].sort((a, b) => a - b).slice(-days);
-  const models = [...byModel.values()].map(m => ({
-    model: m.model,
-    provider: m.provider,
-    total: dayKeys.reduce((s, d) => s + (m.days.get(d) || 0), 0),
-    values: dayKeys.map(d => m.days.get(d) || 0)
-  })).filter(m => m.total > 0).sort((a, b) => b.total - a.total);
-  const series = models.slice(0, 8);
-  const rest = models.slice(8);
+  const models = [...byModel.values()].sort((a, b) => b.total - a.total);
+  const series = models.slice(0, 8), rest = models.slice(8);
   if (rest.length) {
-    series.push({
-      model: "Other",
-      provider: "other",
-      total: rest.reduce((s, m) => s + m.total, 0),
-      values: dayKeys.map((_, i) => rest.reduce((s, m) => s + m.values[i], 0))
-    });
+    const values = days.map((_, i) => rest.reduce((sum, row) =>
+      row.values[i] === null ? sum : (sum ?? 0) + row.values[i], null));
+    series.push({ model: "Other", provider: "other", total: rest.reduce((sum, row) => sum + row.total, 0), values });
   }
-  const labels = dayKeys.map(d => {
-    const date = new Date(d * 1000);
+  const labels = days.map(day => {
+    const date = new Date(day * 1000);
     return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
   });
-  return { days: dayKeys, labels, series, total: series.reduce((s, m) => s + m.total, 0) };
+  return { days, labels, series, totals, total: totals.reduce((sum, n) => n === null ? sum : (sum ?? 0) + n, null) };
 }
 
 function aggregateProviders(entries) {
@@ -889,6 +894,7 @@ export default {
         filtered = filtered.filter(e => standingFor(e).league === leagueFilter);
       }
 
+      const today = dayNumber(), trendDays = calendarDays(7, today);
       // Sort by chosen period score descending
       filtered.sort((a, b) => getPeriodScore(b, period) - getPeriodScore(a, period));
 
@@ -904,18 +910,20 @@ export default {
         const st = standingFor(e);
         const oldSnap = nearestSnapshot(e, dayNumber() - 7);
         const rankDelta = oldSnap && oldSnap.rank > 0 ? oldSnap.rank - rank : null;
-        const models = (e.breakdown && e.breakdown.models) || [];
-        const periodRequests = period === "today"
-          ? (e.requestsToday || 0)
-          : (e.requestsAll || models.reduce((s, m) => s + (Number(m.requests) || 0), 0));
-        const periodInput = period === "today"
-          ? (e.inputTokensToday || 0)
-          : (e.inputTokensAll || models.reduce((s, m) => s + (Number(m.inputTokens) || 0), 0));
-        const periodOutput = period === "today"
-          ? (e.outputTokensToday || 0)
-          : (e.outputTokensAll || models.reduce((s, m) => s + (Number(m.outputTokens) || 0), 0));
-        const trend = ((e.breakdown && e.breakdown.history) || []).map(h => h.tokens || 0);
-
+        const suffix = { today: "Today", week: "7d", all: "All" }[period];
+        const tokens = suffix ? reportedMetric(e, "tokens" + suffix) : null;
+        const periodRequests = suffix ? reportedMetric(e, "requests" + suffix) : null;
+        const periodInput = suffix ? reportedMetric(e, "inputTokens" + suffix) : null;
+        const periodOutput = suffix ? reportedMetric(e, "outputTokens" + suffix) : null;
+        const recent = new Map();
+        for (const list of [e.breakdown?.history, e.breakdown?.daily]) {
+          if (!Array.isArray(list)) continue;
+          for (const p of list) {
+            const count = publishedCount(p?.tokens);
+            if (count !== null) recent.set(Math.floor(p.day / 86400) * 86400, count);
+          }
+        }
+        const trend7d = trendDays.map(day => recent.get(day) ?? null);
         let badge = `#${rank}`;
         if (rank === 1) badge = "🥇 1st";
         else if (rank === 2) badge = "🥈 2nd";
@@ -927,8 +935,8 @@ export default {
           badge,
           percentile,
           score,
-          scoreFormatted: formatTokens(score),
-          costFormatted: formatCurrency(cost),
+          scoreFormatted: suffix && tokens === null ? "—" : formatTokens(score),
+          costFormatted: suffix ? formatCurrency(cost) : "—",
           relativePercent: relPercent,
           league: st.league,
           leagueTitle: st.leagueTitle,
@@ -938,11 +946,11 @@ export default {
           mmrToNext: st.mmrToNext,
           efficiency: efficiencyFor(e),
           rankDelta7d: rankDelta,
-          avgPerRequest: periodRequests > 0 ? Math.round(score / periodRequests) : 0,
-          inputFormatted: periodInput > 0 ? formatTokens(periodInput) : "",
-          outputFormatted: periodOutput > 0 ? formatTokens(periodOutput) : "",
-          requestsFormatted: periodRequests > 0 ? String(periodRequests) : "",
-          trend,
+          avgPerRequest: tokens !== null && periodRequests > 0 && e.reportedWindows?.["requestPair" + suffix] !== false ? Math.round(tokens / periodRequests) : null,
+          inputFormatted: periodInput !== null ? formatTokens(periodInput) : "",
+          outputFormatted: periodOutput !== null ? formatTokens(periodOutput) : "",
+          requestsFormatted: periodRequests !== null ? String(periodRequests) : "",
+          trend: trend7d.filter(value => value !== null), trend7d,
           entry: sanitizeEntry(e, full)
         };
       });
@@ -951,16 +959,19 @@ export default {
       let totalTokens = 0;
       let totalCost = 0;
       let maxStreak = 0;
-      let totalRequests = 0;
+      let totalRequests = 0, requestsComplete = true, pairsComplete = true;
       let activeDevs = 0;
       let prevTokens = 0;
       let prevCost = 0;
       let prevActive = 0;
       const targetDay = dayNumber() - 7;
       entries.forEach(e => {
-        totalTokens += (e.tokensAll || 0);
+        totalTokens += publishedCount(e.tokensAll) ?? 0;
         totalCost += (e.costAll || 0);
-        totalRequests += (e.requestsAll || 0);
+        const requests = reportedMetric(e, 'requestsAll'), tokens = reportedMetric(e, 'tokensAll');
+        if (requests === null) requestsComplete = false;
+        if (tokens === null || e.reportedWindows?.requestPairAll === false || (tokens > 0 && requests === 0)) pairsComplete = false;
+        totalRequests += requests ?? 0;
         if ((e.streakDays || 0) > maxStreak) maxStreak = e.streakDays;
         if ((e.tokens7d || 0) > 0) activeDevs += 1;
         const snap = nearestSnapshot(e, targetDay);
@@ -987,15 +998,16 @@ export default {
           totalCostFormatted: formatCurrency(totalCost),
           activeDevs,
           maxStreakDays: maxStreak,
-          totalRequests,
-          totalRequestsFormatted: formatTokens(totalRequests),
-          avgTokensPerRequest: totalRequests > 0 ? Math.round(totalTokens / totalRequests) : 0,
+          totalRequests: requestsComplete ? totalRequests : null,
+          totalRequestsFormatted: requestsComplete ? formatTokens(totalRequests) : "—",
+          avgTokensPerRequest: requestsComplete && pairsComplete && totalRequests > 0 ? Math.round(totalTokens / totalRequests) : null,
           totalTokensDelta: pct(totalTokens, prevTokens),
           totalCostDelta: pct(totalCost, prevCost),
           activeDevsDelta: prevActive > 0 ? pct(activeDevs, prevActive) : null
         },
         movers: computeMovers(entries),
-        usageHistory: aggregateUsageHistory(entries, Math.min(120, Math.max(7, parseInt(searchParams.get("historyDays") || "30", 10) || 30))),
+        overviewScope: "community",
+        usageHistory: aggregateUsageHistory(entries, calendarDays(Math.min(120, Math.max(7, parseInt(searchParams.get("historyDays") || "30", 10) || 30)), today)),
         leaderboard: ranked
       }, 200, {
         "Cache-Control": "public, max-age=5, s-maxage=5, stale-while-revalidate=10",
@@ -1137,6 +1149,18 @@ export default {
         const tokensToday = numOr(incoming.tokensToday, incoming.today, incoming.tokens_today, incoming.today_tokens);
         const tokens7d = numOr(incoming.tokens7d, incoming.tokens_7d, incoming.week, incoming.tokensWeek, incoming.tokens_week, tokensToday);
         const tokensAll = numOr(incoming.tokensAll, incoming.tokens_all, incoming.all, incoming.tokensTotal, incoming.tokens_total, incoming.total, tokensToday);
+        const reportedWindows = {
+          tokensAll: [incoming.tokensAll, incoming.tokens_all, incoming.all, incoming.tokensTotal, incoming.tokens_total, incoming.total].some(v => publishedCount(v) !== null),
+          tokensToday: [incoming.tokensToday, incoming.today, incoming.tokens_today, incoming.today_tokens].some(v => publishedCount(v) !== null),
+          tokens7d: [incoming.tokens7d, incoming.tokens_7d, incoming.week, incoming.tokensWeek, incoming.tokens_week].some(v => publishedCount(v) !== null)
+        };
+        for (const [metric, snake] of [['requests', 'requests'], ['inputTokens', 'input_tokens'], ['outputTokens', 'output_tokens']]) {
+          for (const [suffix, alias] of [['Today', '_today'], ['All', '_all']]) {
+            reportedWindows[metric + suffix] = [incoming[metric + suffix], incoming[snake + alias]].some(v => publishedCount(v) !== null);
+          }
+        }
+        const reportedAll = reportedWindows.tokensAll;
+        const requests7d = publishedCount(incoming.requests7d ?? incoming.requests_7d);
         const costToday = numOr(incoming.costToday, incoming.cost_today, incoming.cost);
         const cost7d = numOr(incoming.cost7d, incoming.cost_7d, incoming.costWeek, incoming.cost_week, costToday);
         const costAll = numOr(incoming.costAll, incoming.cost_all, incoming.costTotal, incoming.cost_total, costToday);
@@ -1191,6 +1215,7 @@ export default {
           team: String(incoming.team || "").trim(),
           tokensToday,
           tokens7d,
+          reportedWindows,
           tokensAll,
           costToday,
           cost7d,
@@ -1216,6 +1241,7 @@ export default {
           outputTokensAll,
           requestsToday,
           requestsAll,
+          ...(requests7d !== null && { requests7d }),
           seasonId,
           seasonTokens,
           achievements,
@@ -1323,6 +1349,10 @@ export default {
               if (newEntry[field] < prev[field] && prev[field] > 0) newEntry[field] = prev[field];
             }
           }
+          // Scalar floors for older publishers can retain one side of a ratio
+          // from an earlier snapshot. Only pair values from the same publish.
+          reportedWindows.requestPairAll = reportedAll && newEntry.tokensAll === tokensAll && newEntry.requestsAll === requestsAll;
+          reportedWindows.requestPair7d = newEntry.tokens7d === tokens7d;
           if (newEntry.achievements.length === 0 && Array.isArray(prev.achievements)) newEntry.achievements = prev.achievements;
           newEntry.snapshots = Array.isArray(prev.snapshots) ? prev.snapshots : [];
           entries[existingIdx] = newEntry;
@@ -2266,6 +2296,16 @@ async function getRawEntriesFromR2(env) {
 }
 
 // --- Period & KPI Calculation Helpers ---
+function publishedCount(value) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+
+function reportedMetric(entry, field) {
+  return entry.reportedWindows?.[field] === false ? null : publishedCount(entry[field]);
+}
+
 function getPeriodScore(e, period) {
   switch (period) {
     case "today": return e.tokensToday || 0;

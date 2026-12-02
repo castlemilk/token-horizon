@@ -95,10 +95,6 @@ func Vendor(raw string) string {
 // vendorCASE builds the SQL CASE expression folding a vendor column to
 // canonical form entirely in SQL (stored rows stay raw).
 func VendorCASE(column string) string {
-	var b strings.Builder
-	b.WriteString("CASE LOWER(TRIM(")
-	b.WriteString(column)
-	b.WriteString("))")
 	// CLONE the built-in table before overlaying overrides — `table :=
 	// vendorTable` aliases the package map, and writing into it raced
 	// concurrent readers with a fatal concurrent-map-write.
@@ -109,6 +105,20 @@ func VendorCASE(column string) string {
 	for k, v := range currentOverrides().Vendors {
 		table[k] = v
 	}
+	return vendorCaseFrom(column, table)
+}
+
+// ProviderIdentityCASE uses stable provider aliases for request IDs. User-defined
+// reporting groups may combine unrelated providers and cannot establish identity.
+func ProviderIdentityCASE(column string) string {
+	return vendorCaseFrom(column, vendorTable)
+}
+
+func vendorCaseFrom(column string, table map[string]string) string {
+	var b strings.Builder
+	b.WriteString("CASE LOWER(TRIM(")
+	b.WriteString(column)
+	b.WriteString("))")
 	for alias, canon := range table {
 		b.WriteString(" WHEN '")
 		b.WriteString(strings.ReplaceAll(alias, "'", "''"))

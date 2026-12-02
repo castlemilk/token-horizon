@@ -211,6 +211,25 @@ func TestOpenCodeBackfillAndAnnotation(t *testing.T) {
 	}
 }
 
+func TestOpenCodeAnnotationMissingCost(t *testing.T) {
+	e := testHome(t)
+	e.OpenCodeDB = makeOpenCodeDB(t)
+	db, err := sql.Open("sqlite", "file:"+e.OpenCodeDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	_, err = db.Exec(`UPDATE message SET data = json_remove(json_set(data, '$.providerID', 'openai'), '$.cost') WHERE json_extract(data,'$.role')='assistant'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := newMemStore()
+	n, err := OpenCodeConsolidator{Engine: e}.Consolidate(store)
+	if err != nil || n != 1 || store.annotations[0].Cost != nil || store.annotations[0].Vendor != "openai" {
+		t.Fatalf("annotations: %+v err=%v", store.annotations, err)
+	}
+}
+
 // makeOpenCodeV2DB: a database carrying BOTH generations — a frozen v1
 // pair (what opencode leaves behind at the cutover) and the live v2 pair —
 // with deliberately different numbers so reading the wrong one is loud.
@@ -236,7 +255,7 @@ func makeOpenCodeV2DB(t *testing.T) string {
 		tokens_reasoning INTEGER, tokens_cache_read INTEGER, tokens_cache_write INTEGER, cost REAL)`)
 	db.Exec(`CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT, time_created REAL, data TEXT)`)
 	db.Exec(`INSERT INTO session_v2 VALUES (1789700100000.0, 1500, 100, 50, 400, 0, 0.5)`)
-	db.Exec(`INSERT INTO session_message VALUES ('m1','s1','assistant',1789703700000.0,'{"responseID":"resp_v2","cost":0.5,"tokens":{"input":1500,"output":100,"reasoning":50,"cache":{"read":400,"write":0}}}')`)
+	db.Exec(`INSERT INTO session_message VALUES ('m1','s1','assistant',1789703700000.0,'{"responseID":"resp_v2","model":{"providerID":"anthropic"},"cost":0.5,"tokens":{"input":1500,"output":100,"reasoning":50,"cache":{"read":400,"write":0}}}')`)
 	db.Exec(`INSERT INTO session_message VALUES ('m2','s1','user',1789703700000.0,'{"role":"assistant","responseID":"resp_user"}')`)
 	return path
 }
@@ -268,7 +287,7 @@ func TestOpenCodeV2SchemaSupersedesFrozenLegacyTables(t *testing.T) {
 		t.Fatalf("annotate n=%d err=%v", n, err)
 	}
 	a := store.annotations[0]
-	if a.RequestID != "resp_v2" || a.Cost == nil || *a.Cost != 0.5 {
+	if a.Vendor != "anthropic" || a.Product != "opencode" || a.RequestID != "resp_v2" || a.Cost == nil || *a.Cost != 0.5 {
 		t.Fatalf("annotation: %+v", a)
 	}
 }
