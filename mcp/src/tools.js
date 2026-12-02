@@ -16,6 +16,10 @@ function getDaemonBase() {
   return (process.env.TOKEN_HORIZON_DAEMON_BASE || DEFAULT_DAEMON_BASE).replace(/\/+$/, "");
 }
 
+function handleKey(value) {
+  return typeof value === 'string' ? value.trim().replace(/^@/, '').trim().toLowerCase() : '';
+}
+
 function formatTokens(n) {
   const num = Number(n) || 0;
   if (num >= 1e9) return (num / 1e9).toFixed(2) + "B";
@@ -48,7 +52,11 @@ export async function runGetLeaderboard({ period = "today", team = "", limit = 2
   }
 
   const data = await res.json();
-  const entries = (data.leaderboard || []).slice(0, Math.min(100, Math.max(1, limit)));
+  if (data?.ok === false || !Array.isArray(data?.leaderboard) ||
+      data.leaderboard.some(row => !handleKey(row?.entry?.handle))) {
+    throw new Error("Invalid leaderboard response");
+  }
+  const entries = data.leaderboard.slice(0, Math.min(100, Math.max(1, limit)));
 
   const kpis = data.kpis || {};
   let summary = `🏆 **Token Horizon Leaderboard** [${(data.period || period).toUpperCase()}]`;
@@ -82,7 +90,7 @@ export async function runGetLeaderboard({ period = "today", team = "", limit = 2
  */
 export async function runGetUserProfile({ handle }) {
   if (!handle) throw new Error("Missing required parameter: handle");
-  const cleanHandle = handle.replace(/^@/, "").trim().toLowerCase();
+  const cleanHandle = handleKey(handle);
   const apiBase = getApiBase();
 
   const res = await fetch(`${apiBase}/api/user/${encodeURIComponent(cleanHandle)}`, {
@@ -102,7 +110,10 @@ export async function runGetUserProfile({ handle }) {
   }
 
   const data = await res.json();
-  const entry = data.entry || {};
+  if (!cleanHandle || data?.ok === false || handleKey(data?.entry?.handle) !== cleanHandle) {
+    throw new Error("Profile response does not match the requested handle");
+  }
+  const entry = data.entry;
   const bd = entry.breakdown || {};
   const ranks = data.ranks || {};
 
@@ -172,8 +183,8 @@ export async function runGetDaemonMetrics() {
       throw new Error(`Daemon returned ${res.status}`);
     }
     const data = await res.json();
-    const userRank = data.userRank || {};
-    const entry = userRank.entry || {};
+    const entry = data?.userRank?.entry;
+    if (!handleKey(entry?.handle)) throw new Error("Local daemon did not return a valid user entry");
 
     let text = `⚡ **Token Horizon Local Daemon Status: ONLINE**\n`;
     text += `Target: ${daemonBase}\n`;
@@ -217,10 +228,10 @@ export async function runPublishTelemetry({ from_daemon = true, entry, claim_tok
     if (!daemonRes.ok) throw new Error(`Could not fetch from local daemon (${daemonRes.status})`);
     const daemonData = await daemonRes.json();
     payload = daemonData.userRank?.entry;
-    if (!payload || !payload.handle) throw new Error("Local daemon did not return a valid user entry");
+    if (!handleKey(payload?.handle)) throw new Error("Local daemon did not return a valid user entry");
   }
 
-  if (!payload || !payload.handle) {
+  if (!handleKey(payload?.handle)) {
     throw new Error("Missing payload or payload.handle to publish");
   }
 
@@ -239,6 +250,10 @@ export async function runPublishTelemetry({ from_daemon = true, entry, claim_tok
   const resData = await res.json();
   if (!res.ok) {
     throw new Error(`Publish failed (${res.status}): ${resData.error || res.statusText}`);
+  }
+
+  if (resData?.ok === false || handleKey(resData?.handle) !== handleKey(payload.handle)) {
+    throw new Error("Publish response does not confirm the submitted handle");
   }
 
   let text = `🚀 **Telemetry Successfully Published!**\n`;

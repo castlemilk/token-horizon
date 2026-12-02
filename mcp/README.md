@@ -75,10 +75,12 @@ claude mcp add token-horizon node /Users/benebsworth/projects/token-horizon/mcp/
 
 ## Testing
 
-Run the automated test suite:
+The default suite uses synthetic responses and runs offline without a daemon or credentials. From this directory, run
 ```bash
 npm test
 ```
+
+For a live read-only smoke run, use `npm run test:live`. To also publish the current daemon profile, explicitly set `TH_TEST_PUBLISH=1` and supply `TH_TEST_GOOGLE_TOKEN` to that command.
 
 ## MCP Apps and OpenAI extensions
 
