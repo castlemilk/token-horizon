@@ -1321,7 +1321,10 @@ function mountCharts() {
 /// Uses TanStack Charts when available, else the SVG stackedArea fallback.
 function stackedUsageChart(data, opts = {}) {
   const labels = data.labels || [];
-  const series = (data.series || []).filter(s => (s.values || []).some(v => opts.kind === "line" ? v != null && Number.isFinite(v) : v > 0));
+  const series = (data.series || []).filter(s => (s.values || []).some(Number.isFinite));
+  const reportedTotals = data.totals?.filter(Number.isFinite);
+  if (reportedTotals && !reportedTotals.length) return '<div class="empty">No usage reported in this window.</div>';
+  if (reportedTotals?.length && reportedTotals.every(n => n === 0)) return `<div class="empty">Zero tokens across ${reportedTotals.length} reported ${reportedTotals.length === 1 ? "day" : "days"}.</div>`;
   if (!labels.length || !series.length) return `<div class="empty">Collecting model history…</div>`;
   // Brand-aligned colors so every legend item matches its stacked bar.
   if (!opts.preserveColors) assignSeriesColors(series);
@@ -1334,12 +1337,12 @@ function stackedUsageChart(data, opts = {}) {
   // Content key: identical data reuses both the definition and the mounted
   // host, so re-renders and view switches never rebuild an unchanged scene.
   const cacheKey = opts.cacheKey || ("usage|" + (opts.kind || "bar") + "|" + (opts.height || 230) + "|" + (opts.ariaLabel || "") + "|" +
-    labels.join("\u0001") + "|" + series.map(s => s.name + ":" + (s.values || []).map(value => value == null ? "?" : value).join(",") + ":" + s.color).join(";"));
+    (data.totals || []).map(v => v ?? "?").join(",") + "|" + labels.join("\u0001") + "|" + series.map(s => s.name + ":" + (s.values || []).map(value => value == null ? "?" : value).join(",") + ":" + s.color).join(";"));
   let definition = chartDefs.get(cacheKey);
   if (!definition) {
     const rows = [];
     labels.forEach((label, i) => {
-      series.forEach((s, index) => rows.push({ x: label, model: String(index), value: opts.kind === "line" ? s.values[i] ?? null : s.values[i] || 0 }));
+      series.forEach((s, index) => rows.push({ x: label, model: String(index), value: s.values[i] ?? null }));
     });
     const domain = series.map((s, index) => String(index));
     const seriesLabels = new Map(series.map((s, index) => [String(index), series.some((peer, peerIndex) => peerIndex !== index && peer.name === s.name) ? s.name + " · " + providerLabel(s.provider || "other") : s.name]));
@@ -1389,18 +1392,15 @@ function stackedUsageChart(data, opts = {}) {
         motion: false,
         sort: "color-domain",
         content: (points) => {
-          const total = points.reduce((s, p) => s + Number(p.yValue || 0), 0);
-          return {
-            title: String(points[0]?.xValue ?? ""),
-            rows: [
-              ...points.slice().sort((a, b) => Number(b.yValue) - Number(a.yValue)).map(p => ({
-                label: seriesLabels.get(String(p.group)) || String(p.group ?? p.markId),
-                value: fmtTokens(Number(p.yValue || 0)),
-                color: p.color
-              })),
-              { label: opts.kind === "line" ? "Reported total" : "Total", value: fmtTokens(total), active: true }
-            ]
-          };
+          const title = String(points[0]?.xValue ?? ""), i = labels.indexOf(title);
+          const rows = series.map((s, k) => ({ label: seriesLabels.get(String(k)), count: s.values[i], color: s.color }));
+          const total = data.totals ? data.totals[i] : rows.reduce((sum, row) => row.count == null ? sum : (sum ?? 0) + row.count, null);
+          return { title, rows: [
+            ...rows.sort((a, b) => (b.count ?? -1) - (a.count ?? -1)).map(row => ({
+              label: row.label, value: row.count == null ? "Not reported" : fmtTokens(row.count), color: row.color
+            })),
+            { label: "Reported total", value: total == null ? "Not reported" : fmtTokens(total), active: true }
+          ] };
         }
       }
     });
@@ -1426,35 +1426,12 @@ function stackedUsageChart(data, opts = {}) {
   return chart + (opts.hideLegend ? "" : `<div class="chart-legend">${legend}</div>`);
 }
 
-/// Adapter: leaderboard entry breakdown modelHistory → chart data.
-function modelHistoryChartData(modelHistory, opts = {}) {
-  const list = (modelHistory || []).filter(s => (s.points || []).length);
-  if (!list.length) return null;
-  const daySet = new Set();
-  for (const s of list) for (const p of s.points) daySet.add(p.day);
-  const days = [...daySet].sort((a, b) => a - b).slice(-(opts.days || 7));
-  const labelFor = (day) => {
-    for (const s of list) {
-      const p = s.points.find(x => x.day === day);
-      if (p && p.dayLabel) return p.dayLabel;
-    }
-    return fmtDay(day);
-  };
-  const labels = days.map(labelFor);
-  const series = list.map((s, i) => ({
-    name: s.model === "Other" ? "Other" : s.model,
-    provider: s.provider || providerKey("", s.model),
-    color: s.model === "Other" ? "#6B7280" : PALETTE[i % PALETTE.length],
-    values: days.map(day => (s.points.find(x => x.day === day) || {}).tokens || 0)
-  }));
-  return { labels, series };
-}
-
 /// Adapter: worker aggregate usageHistory {labels, series:[{model,values}]}.
 function aggregateUsageChartData(usageHistory) {
   if (!usageHistory || !usageHistory.labels || !usageHistory.series) return null;
   return {
     labels: usageHistory.labels,
+    totals: usageHistory.totals,
     series: usageHistory.series.map((s, i) => ({
       name: s.model,
       provider: s.provider || providerKey("", s.model),
@@ -1462,6 +1439,16 @@ function aggregateUsageChartData(usageHistory) {
       values: s.values || []
     }))
   };
+}
+
+// Legacy responses can carry dated builder totals without a model breakdown.
+function communityHistoryChartData(payload, days) {
+  const chart = aggregateUsageChartData(payload.usageHistory);
+  if (chart) return chart;
+  const daily = aggregateHistory(payload.leaderboard || []).map(p => ({ day: p.day, tokens: p.value }));
+  const points = teamDailyWindow({ daily }, days), totals = points.map(p => p.tokens);
+  return { labels: points.map(p => teamDayLabel(p.day)), totals,
+    series: [{ name: "Reported tokens", color: "#4F8CFF", values: totals }] };
 }
 
 /* ---------- API (GET cache + in-flight dedupe) ---------- */
@@ -2056,19 +2043,33 @@ window.addEventListener("popstate", () => {
 
 /* ---------- data loading ---------- */
 function demoPayload() {
-  return { ok: true, period: state.period, total: DEFAULT_DEMO.length, leaderboard: DEFAULT_DEMO.map((e, i) => ({ rank: i + 1, badge: "#1", percentile: 100, score: e.tokensToday, scoreFormatted: fmtTokens(e.tokensToday), costFormatted: fmtCost(e.costToday), relativePercent: 100, league: e.league, division: e.division, mmr: e.mmr, efficiency: e.efficiency, rankDelta7d: null, avgPerRequest: 0, inputFormatted: "", outputFormatted: "", requestsFormatted: "0", trend: [], entry: e })), kpis: { totalTokens: e0total(DEFAULT_DEMO), totalCost: DEFAULT_DEMO[0].costAll, activeDevs: 1, maxStreakDays: 17 }, movers: { gains: [], improved: [], promotions: [] }, season: null, leagueLadder: LEAGUES };
+  const period = state.period;
+  const scoreField = { today: "tokensToday", week: "tokens7d", all: "tokensAll", streak: "streakDays" }[period];
+  const costField = { today: "costToday", week: "cost7d", all: "costAll" }[period];
+  const leaderboard = DEFAULT_DEMO.map((e, i) => ({
+    rank: i + 1, badge: "#1", percentile: 100, score: e[scoreField], scoreFormatted: fmtTokens(e[scoreField]),
+    costFormatted: costField ? fmtCost(e[costField]) : "—", relativePercent: 100,
+    league: e.league, division: e.division, mmr: e.mmr, efficiency: e.efficiency, rankDelta7d: null,
+    avgPerRequest: period === "all" && e.requestsAll > 0 ? Math.round(e.tokensAll / e.requestsAll) : null,
+    requestsFormatted: period === "all" ? String(e.requestsAll) : "", inputFormatted: "", outputFormatted: "", trend: [], entry: e
+  }));
+  return { ok: true, period, total: leaderboard.length, leaderboard, kpis: {
+    totalTokens: e0total(DEFAULT_DEMO), totalCost: DEFAULT_DEMO[0].costAll, activeDevs: 1, maxStreakDays: 17
+  }, movers: { gains: [], improved: [], promotions: [] }, season: null, leagueLadder: LEAGUES };
 }
 /// Refreshes the leaderboard payload. Returns true when the fingerprint
 /// changed (caller should re-render); false when the data is identical, so
 /// idle 30s ticks never rebuild the DOM or remount charts.
 async function loadLeaderboard(opts = {}) {
-  const q = new URLSearchParams({ period: state.period });
+  const { period, range } = state;
+  const currentQuery = () => state.period === period && state.range === range;
+  const q = new URLSearchParams({ period });
   // Keep the full community payload; view filters are local and preserve team options.
   if (state.range) q.set("historyDays", state.range);
   perf.dataRefreshes++;
   try {
     const payload = await api("/api/leaderboard?" + q.toString(), opts.force ? { cache: "reload" } : {});
-    if (state.period !== q.get("period")) return false;
+    if (!currentQuery()) return false;
     const sig = fnv1a(JSON.stringify(payload));
     if (state.dataSig === sig && state.data) return false;
     state.data = payload;
@@ -2077,6 +2078,7 @@ async function loadLeaderboard(opts = {}) {
     perf.dataChanges++;
     return true;
   } catch (err) {
+    if (!currentQuery()) return false;
     if (opts.allowDemo === false && (!state.data || state.demo)) throw err;
     if (state.data) {
       // Keep the selected period honest when a period switch fails offline.
@@ -2287,7 +2289,7 @@ function leaderboardTableHtml(d, local) {
     <div class="card-head" style="padding:16px 16px 10px"><h3>Leaderboard <span class="sub">${d.total || 0} players</span></h3>
       <span class="sub">Click a row for the full profile</span></div>
     <div class="table-scroll" role="region" aria-label="Builder rankings" tabindex="0"><table id="lb-table"><thead><tr>
-      ${th("rank", "#")}${th("user", "Builder")} ${th("league", "League")}${th("tokens", "Tokens")}${th("input", "Input")}${th("output", "Output")}${th("cost", "Cost")}${th("requests", "Requests")}${th("avg", "Avg / Req", "Average tokens per request in the selected period")}<th>7-day activity</th>${th("efficiency", "Efficiency")}${th("streak", "Streak")}
+      ${th("rank", "#")}${th("user", "Builder")} ${th("league", "League")}${th("tokens", state.period === "streak" ? "Days" : "Tokens")}${th("input", "Input")}${th("output", "Output")}${th("cost", "Cost")}${th("requests", "Requests")}${th("avg", "Avg / Req", "Average tokens per request in the selected period")}<th>7-day activity</th>${th("efficiency", "Efficiency")}${th("streak", "Streak")}
     </tr></thead><tbody>
     ${sorted.length === 0 ? `<tr><td colspan="12"><div class="empty">No players match your filters.</div></td></tr>` : sorted.map(r => rowHtml(r, local)).join("")}
     </tbody></table></div></div>`;
@@ -2331,11 +2333,9 @@ function viewLeaderboard() {
       (movers.improved || []).slice(0, 5).map((m, i) => `<div class="mover"><span class="rank">${i + 1}</span>${avatar(m.handle, m.avatarUrl, 26, m.avatarStyle)}<div><div class="name">${esc(m.handle)}</div><div class="faint" style="font-size:10.5px">${esc(m.team || m.leagueTitle || "")}</div></div><div class="val"><div class="up">+${m.percent.toFixed(0)}%</div><div class="faint">${esc(m.deltaFormatted)}</div></div></div>`).join("")}
   </div>`;
 
-  const modelChartData = aggregateUsageChartData(d.usageHistory);
+  const modelChartData = communityHistoryChartData(d, state.range);
   const overTime = `<div class="card"><div class="card-head"><h3>Community activity</h3><select id="community-history" aria-label="Activity history window">${[7,14,30,90].map(n=>`<option value="${n}" ${state.range===n?"selected":""}>Last ${n} days</option>`).join("")}</select></div>
-    ${modelChartData
-      ? stackedUsageChart(modelChartData, { height: 220, ariaLabel: "Token usage by model over time" })
-      : areaChart(aggregateHistory(d.leaderboard || []), { color: "#4F8CFF", height: 210 })}</div>`;
+    ${stackedUsageChart(modelChartData, { height: 220, ariaLabel: "Community token usage by UTC day" })}</div>`;
 
   const modelSegments = aggregateModels(d.leaderboard || []);
   const mixTop = modelSegments.slice(0, 5);
@@ -2347,7 +2347,7 @@ function viewLeaderboard() {
   const join = `<section class="community-join"><img src="./assets/landing/community-orbits.webp" alt="" width="600" height="400"/><h2>Your work<br>belongs here.</h2><p>Share a profile when you choose.<br>Your prompts stay private by default.</p><a class="discovery-install" href="./docs/#leaderboard">Join the community ↗</a><button class="community-link" id="community-invite">Invite friends to your team ↗</button><button class="community-link" id="community-account">${state.googleSession ? "Open your workspace" : "Already publishing? Sign in"}</button></section>`;
   const periods = [["today","Today"],["week","7 days"],["all","All time"],["streak","Streak"]];
   const teams = communityTeamOptions(d.leaderboard || []);
-  return `<div class="discovery-title"><div><h1>Community leaderboard</h1><p>A shared view of what we are building with AI.</p></div><div class="community-periods" aria-label="Ranking period">${periods.map(([id,label])=>`<button data-period="${id}" aria-pressed="${state.period===id}" class="${state.period===id ? "active" : ""}">${label}</button>`).join("")}</div></div>
+  return `<div class="discovery-title"><div><h1>Community leaderboard</h1><p>Filters apply to the rankings. Totals and charts cover the whole community.</p></div><div class="community-periods" aria-label="Ranking period">${periods.map(([id,label])=>`<button data-period="${id}" aria-pressed="${state.period===id}" class="${state.period===id ? "active" : ""}">${label}</button>`).join("")}</div></div>
     <div class="community-layout"><div class="community-main">${kpis}<div class="community-tools"><input id="community-search" type="search" aria-label="Find a builder" placeholder="Find a builder…" value="${esc(state.search)}"><select id="community-team" aria-label="Filter builders by team"><option value="all">All teams</option>${teams.map(t=>`<option ${state.teamFilter===t.id?'selected':''} value="${esc(t.id)}">${esc(t.label)}</option>`).join("")}</select><select id="community-league" aria-label="Filter builders by league"><option value="all">All leagues</option>${LEAGUES.map(l=>`<option ${state.leagueFilter===l.id?'selected':''} value="${l.id}">${l.title}</option>`).join("")}</select></div>${table}<div class="community-table-foot"><span>Published profiles · select a builder to explore</span><button class="community-link" id="community-metrics" aria-pressed="${Boolean(state.moreMetrics)}">${state.moreMetrics ? "Fewer" : "More"} metrics</button></div>${overTime}</div><aside class="community-aside">${ladder}${join}<details class="community-extra"><summary>Community highlights</summary>${moversCard}${improvedCard}${mix}</details></aside></div>`;
 
 }
@@ -2386,23 +2386,25 @@ function sortRows(rows) {
   return [...rows].sort((a, b) => {
     const va = val(a), vb = val(b);
     if (va === vb) return a.rank - b.rank;
+    if (va == null) return 1;
+    if (vb == null) return -1;
     if (typeof va === "string") return va.localeCompare(vb) * dir;
     return (va - vb) * dir;
   });
 }
 function parseFmt(s) {
-  if (!s) return 0;
+  if (!s) return null;
   const t = String(s).replace(/[$,]/g, "");
   const m = t.match(/^([\d.]+)([TBMk]?)/);
-  if (!m) return 0;
+  if (!m) return null;
   const mult = { T: 1e12, B: 1e9, M: 1e6, k: 1e3, "": 1 }[m[2]];
   return parseFloat(m[1]) * mult;
 }
 function communityTrend(trend) {
-  const values = (trend || []).slice(-7).map(n=>Math.max(0,Number(n)||0));
-  if (!values.length) return `<span class="faint">Collecting…</span>`;
-  const max = Math.max(1,...values);
-  return `<span class="community-trend" role="img" aria-label="7-day activity: ${values.map(fmtTokens).join(", ")}">${values.map((v,i)=>`<i style="height:${Math.max(2,v/max*27)}px;opacity:${i===values.length-1?1:.55}" title="${fmtTokens(v)} tokens"></i>`).join("")}</span>`;
+  if (!Array.isArray(trend) || !trend.some(Number.isFinite)) return `<span class="faint">Not reported</span>`;
+  const max = Math.max(1, ...trend.filter(Number.isFinite));
+  const readings = trend.map(n => n == null ? "Not reported" : fmtTokens(n) + " tokens");
+  return `<span class="community-trend" role="img" aria-label="7-day activity in UTC: ${readings.join(", ")}">${trend.map((v,i) => `<i style="height:${v == null ? 0 : Math.max(2, v/max*27)}px;opacity:${i === trend.length-1 ? 1 : .55}" title="${readings[i]}"></i>`).join("")}</span>`;
 }
 function rowHtml(r, local) {
   const e = r.entry;
@@ -2420,9 +2422,9 @@ function rowHtml(r, local) {
     <td class="num">${esc(r.inputFormatted || "—")}</td>
     <td class="num">${esc(r.outputFormatted || "—")}</td>
     <td class="num">${esc(r.costFormatted)}</td>
-    <td class="num">${esc(r.requestsFormatted || "0")}</td>
-    <td class="num">${r.avgPerRequest ? fmtTokens(r.avgPerRequest) : "—"}</td>
-    <td>${communityTrend(r.trend)}</td>
+    <td class="num">${esc(r.requestsFormatted || "—")}</td>
+    <td class="num">${r.avgPerRequest != null ? fmtTokens(r.avgPerRequest) : "—"}</td>
+    <td>${communityTrend(r.trend7d)}</td>
     <td><span class="chip ${r.efficiency >= 90 ? "green" : r.efficiency >= 70 ? "" : "orange"}">${Math.round(r.efficiency || 0)}</span></td>
     <td><span class="chip orange">🔥 ${e.streakDays || 0}</span></td>
   </tr>`;
@@ -2432,10 +2434,11 @@ function aggregateHistory(rows) {
   for (const r of rows) {
     for (const point of r.entry.breakdown?.history || []) {
       const day = profileDay(point?.day);
-      if (!day) continue;
+      const tokens = reportedTeamCount(point?.tokens);
+      if (!day || tokens === null) continue;
       if (!points.has(day)) points.set(day, { day, value: 0, cost: 0 });
       const total = points.get(day);
-      total.value += profileNumber(point.tokens);
+      total.value += tokens;
       total.cost += profileNumber(point.cost);
     }
   }
@@ -2936,8 +2939,8 @@ function profileDaily(e) {
   const bd = e.breakdown || {}, points = new Map();
   const source = bd.daily?.length ? bd.daily : bd.history || [];
   for (const point of source) {
-    const day = profileDay(point.day);
-    if (day) points.set(day, Math.max(points.get(day) || 0, profileNumber(point.tokens)));
+    const day = profileDay(point?.day), tokens = reportedTeamCount(point?.tokens);
+    if (day && tokens !== null) points.set(day, Math.max(points.get(day) || 0, tokens));
   }
   if (!points.size) {
     const byModel = new Map();
@@ -2946,8 +2949,8 @@ function profileDaily(e) {
       if (!byModel.has(key)) byModel.set(key, new Map());
       const rows = byModel.get(key);
       for (const point of series.points || []) {
-        const day = profileDay(point.day);
-        if (day) rows.set(day, Math.max(rows.get(day) || 0, profileNumber(point.tokens)));
+        const day = profileDay(point?.day), tokens = reportedTeamCount(point?.tokens);
+        if (day && tokens !== null) rows.set(day, Math.max(rows.get(day) || 0, tokens));
       }
     }
     for (const rows of byModel.values()) for (const [day, tokens] of rows) points.set(day, (points.get(day) || 0) + tokens);
@@ -2966,28 +2969,30 @@ function profileUsageData(e, windowDays = 30) {
     if (!byModel.has(key)) byModel.set(key, { provider, points: new Map() });
     const row = byModel.get(key);
     for (const point of item.points || []) {
-      const day = profileDay(point.day);
-      if (day) row.points.set(day, Math.max(row.points.get(day) || 0, profileNumber(point.tokens)));
+      const day = profileDay(point?.day), tokens = reportedTeamCount(point?.tokens);
+      if (day && tokens !== null) row.points.set(day, Math.max(row.points.get(day) || 0, tokens));
     }
   }
   const providers = new Map();
   for (const row of byModel.values()) {
-    if (!providers.has(row.provider)) providers.set(row.provider, new Array(windowDays).fill(0));
+    if (!providers.has(row.provider)) providers.set(row.provider, new Array(windowDays).fill(null));
     const values = providers.get(row.provider);
-    days.forEach((day, i) => { values[i] += row.points.get(day) || 0; });
+    days.forEach((day, i) => { if (row.points.has(day)) values[i] = (values[i] ?? 0) + row.points.get(day); });
   }
-  const remainder = new Array(windowDays).fill(0);
+  const remainder = new Array(windowDays).fill(null);
   days.forEach((day, i) => {
-    const total = totals.get(day) || 0, measured = [...providers.values()].reduce((sum, values) => sum + values[i], 0);
-    if (measured > total) { for (const values of providers.values()) values[i] = 0; remainder[i] = total; }
-    else remainder[i] = total - measured;
+    const total = totals.get(day), measured = [...providers.values()].reduce((sum, values) => sum + values[i], 0);
+    if (total === undefined || measured > total) {
+      for (const values of providers.values()) values[i] = null;
+      remainder[i] = total ?? null;
+    } else if (measured < total) remainder[i] = total - measured;
   });
-  const entries = [...providers].filter(([, values]) => values.some(v => v > 0)).sort((a, b) => b[1].reduce((s, v) => s + v, 0) - a[1].reduce((s, v) => s + v, 0));
+  const entries = [...providers].filter(([, values]) => values.some(Number.isFinite)).sort((a, b) => b[1].reduce((s, v) => s + v, 0) - a[1].reduce((s, v) => s + v, 0));
   if (entries.length > 5) {
     const keep = entries.slice(0, 5), rest = entries.slice(5);
     const other = keep.find(([provider]) => provider === "other");
-    const values = other?.[1] || new Array(windowDays).fill(0);
-    for (const [, restValues] of rest) restValues.forEach((v, i) => { values[i] += v; });
+    const values = other?.[1] || new Array(windowDays).fill(null);
+    for (const [, restValues] of rest) restValues.forEach((v, i) => { if (v != null) values[i] = (values[i] ?? 0) + v; });
     if (!other) keep.push(["other", values]);
     entries.splice(0, entries.length, ...keep);
   }
@@ -2995,7 +3000,8 @@ function profileUsageData(e, windowDays = 30) {
   return {
     labels: days.map(day => new Date(day * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })),
     series: entries.map(([key, values]) => ({ name: key === "unattributed" ? "Unattributed" : providerLabel(key), provider: key, color: PROFILE_COLORS[key] || PROFILE_COLORS.other, values })),
-    days, total: days.reduce((sum, day) => sum + (totals.get(day) || 0), 0)
+    days, totals: days.map(day => totals.get(day) ?? null),
+    total: days.reduce((sum, day) => totals.has(day) ? (sum ?? 0) + totals.get(day) : sum, null)
   };
 }
 function profileProviderMix(e) {
@@ -3066,7 +3072,7 @@ function profileDayPicker(e) {
 function profileOverview(p) {
   const e = p.entry, days = Number(state.profileWindow) === 7 ? 7 : 30, chart = profileUsageData(e, days), anchor = profileAnchor(e);
   const calendar = calendarHeatmap(profileDaily(e), { utc: true, anchorDay: anchor, minDays: 0, palette: "mineral" });
-  return `<section class="card profile-chart"><div class="card-head"><div><h3>Token usage</h3><p class="profile-section-sub">${chart ? fmtTokens(chart.total) + " tokens in this window" : "Published daily usage"}</p></div><div class="profile-window" role="group" aria-label="Usage chart window">${[7, 30].map(n => `<button data-profile-window="${n}" aria-pressed="${days === n}">${n} days</button>`).join("")}</div></div>${chart ? stackedUsageChart(chart, { height: 220, ariaLabel: "Daily token usage by provider", preserveColors: true, hideLegend: true, cacheKey: "profile|" + JSON.stringify([chart.labels, chart.series]) }) : '<div class="empty">Daily history has not been published yet.</div>'}${chart ? `<div class="profile-chart-legend">${chart.series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div><div class="profile-chart-note">${chart.series.some(s => s.provider === "unattributed") ? "Gray bars are usage without a published provider breakdown." : "Provider colors follow the measured daily breakdown."} <span>UTC</span></div>` : ""}</section>
+  return `<section class="card profile-chart"><div class="card-head"><div><h3>Token usage</h3><p class="profile-section-sub">${chart?.total != null ? fmtTokens(chart.total) + " tokens reported in this window" : "Published daily usage"}</p></div><div class="profile-window" role="group" aria-label="Usage chart window">${[7, 30].map(n => `<button data-profile-window="${n}" aria-pressed="${days === n}">${n} days</button>`).join("")}</div></div>${chart ? stackedUsageChart(chart, { height: 220, ariaLabel: "Daily token usage by provider", preserveColors: true, hideLegend: true, cacheKey: "profile|" + JSON.stringify([chart.labels, chart.series, chart.totals]) }) : '<div class="empty">Daily history has not been published yet.</div>'}${chart ? `<div class="profile-chart-legend">${chart.series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div><div class="profile-chart-note">${chart.series.some(s => s.provider === "unattributed") ? "Gray bars are usage without a published provider breakdown." : "Provider colors follow the measured daily breakdown."} <span>UTC</span></div>` : ""}</section>
     <section class="card profile-calendar"><div class="card-head"><div><h3>Activity heatmap</h3><p class="profile-section-sub">Select a day to explore its models and sessions</p></div><span class="sub">17 weeks · UTC</span></div>${calendar || '<div class="empty">Daily activity has not been published yet.</div>'}${profileDayPicker(e)}</section>
     ${state.profileTab === "usage" ? profileKpis(p) + profileInventory(p, true) : profileInventory(p) + profileRecent(p)}`;
 }
@@ -3473,10 +3479,21 @@ function stackedArea(series, labels, opts = {}) {
   if (!n || !series.length) return `<div class="empty">Collecting provider history…</div>`;
   const totals = labels.map((_, i) => series.reduce((s, x) => s + (x.values[i] || 0), 0));
   const max = Math.max(...totals, 1);
-  const x = i => padL + (n === 1 ? 0 : i / (n - 1)) * (w - padL - padR);
+  const gaps = series.some(s => s.values.some(v => v == null));
+  const x = i => padL + (gaps ? (i + .5) / n : n === 1 ? 0 : i / (n - 1)) * (w - padL - padR);
   const y = v => hgt - padB - (v / max) * (hgt - padT - padB);
   const cum = new Array(n).fill(0);
   const paths = series.map(s => {
+    // Sparse reports use separate columns so an area never crosses a gap.
+    if (gaps) {
+      const width = (w - padL - padR) / n;
+      return s.values.map((value, i) => {
+        if (value == null) return "";
+        const base = cum[i];
+        cum[i] += value;
+        return `<rect x="${padL + i * width}" y="${y(cum[i])}" width="${width * 0.96}" height="${Math.max(1, y(base) - y(cum[i]))}" fill="${s.color}"><title>${esc(labels[i])} · ${esc(s.name)} · ${fmtTokens(value)}</title></rect>`;
+      }).join("");
+    }
     const tops = new Array(n), bots = new Array(n);
     for (let i = 0; i < n; i++) { bots[i] = cum[i]; cum[i] += (s.values[i] || 0); tops[i] = cum[i]; }
     const topLine = tops.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
@@ -5403,29 +5420,49 @@ function wireTeamCommunityHistory(teams) {
   $("[data-team-community-peak]").onclick = () => { input.value = String(data.totals.reduce((best, value, index) => (value || 0) > (data.totals[best] || 0) ? index : best, 0)); select(true); input.focus({ preventScroll: true }); };
 }
 
+function reportedTeamCount(value) {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
+function teamHasDailyHistory(stats) {
+  const tomorrow = (Math.floor(Date.now() / 86400000) + 1) * 86400;
+  return Array.isArray(stats.daily) && stats.daily.some(point => {
+    const stamp = reportedTeamCount(point?.day);
+    return stamp !== null && stamp < tomorrow && reportedTeamCount(point.tokens) !== null;
+  });
+}
+
 function teamDailyWindow(stats, days = teamAnalyticsView.days) {
   const end = Math.floor(Date.now() / 86400000), start = end - days + 1, published = new Map();
-  for (const point of stats.daily || []) {
-    const day = Math.floor(Number(point.day) / 86400), tokens = Number(point.tokens);
-    if (Number.isFinite(day) && Number.isFinite(tokens) && tokens >= 0 && day >= start && day <= end) published.set(day, (published.get(day) || 0) + tokens);
+  for (const point of Array.isArray(stats.daily) ? stats.daily : []) {
+    const stamp = reportedTeamCount(point?.day), tokens = reportedTeamCount(point?.tokens);
+    if (stamp === null || tokens === null) continue;
+    const day = Math.floor(stamp / 86400);
+    if (day >= start && day <= end) published.set(day, (published.get(day) || 0) + tokens);
   }
-  return Array.from({ length: days }, (_, i) => ({ day: (start + i) * 86400, tokens: published.get(start + i) || 0, reported: published.has(start + i) }));
+  return Array.from({ length: days }, (_, i) => ({ day: (start + i) * 86400, tokens: published.get(start + i) ?? null, reported: published.has(start + i) }));
 }
 function teamDayLabel(day) { return new Date(day * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }); }
 function teamHistoryHtml(stats) {
-  const points = teamDailyWindow(stats), total = points.reduce((sum, point) => sum + point.tokens, 0), active = points.filter(point => point.tokens > 0).length;
-  const peak = points.reduce((best, point) => point.tokens > best.tokens ? point : best, points[0]);
-  const hasHistory = (stats.daily || []).length > 0;
-  const chart = total > 0 ? stackedUsageChart({ labels: points.map(point => teamDayLabel(point.day)), series: [{ name: "Team tokens", color: "#34885f", values: points.map(point => point.tokens) }] }, { height: 260, hideLegend: true, preserveColors: true, ariaLabel: `Daily team tokens over ${teamAnalyticsView.days} days` }) : `<div class="tm-history-empty"><h3>${hasHistory ? "No published activity in this window." : "Daily history hasn’t been published yet."}</h3><p>${hasHistory ? "Try a longer window to explore the crew’s shared activity." : "All-time totals and provider mix are available below. Daily activity appears when profiles share their history."}</p></div>`;
-  return `<dl class="tm-history-stats"><div><dt>Tokens in this window</dt><dd data-team-history-total>${hasHistory ? fmtTokens(total) : "—"}</dd></div><div><dt>Daily average</dt><dd>${hasHistory ? fmtTokens(total / points.length) : "—"}</dd></div><div><dt>Days with reported usage</dt><dd>${hasHistory ? active : "—"}<small> / ${points.length}</small></dd></div><div><dt>Peak day</dt><dd>${total ? fmtTokens(peak.tokens) : "—"}</dd>${total ? `<small>${teamDayLabel(peak.day)}</small>` : ""}</div></dl><div class="tm-history-chart"${total ? ` role="img" aria-label="Daily team tokens over ${points.length} days: ${fmtNum(total)} published tokens, ${active} days with reported usage. Coverage may be partial. Daily values are available below."` : ""}>${chart}</div>${total ? teamDayInspectorHtml(points, peak) : ""}<p class="tm-board-note">Published daily history in UTC. Profiles may cover different dates; this window can be a partial view of the team’s usage.</p>${total ? `<details class="tm-daily-values"><summary>View daily values</summary><div role="region" aria-label="Daily team token values" tabindex="0"><table><caption class="tm-visually-hidden">Published daily team tokens in UTC</caption><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Tokens</th></tr></thead><tbody>${points.map(point => `<tr><th scope="row">${new Date(point.day * 1000).toISOString().slice(0, 10)}</th><td${!point.tokens ? ' aria-label="No reported usage; publication coverage may be incomplete"' : ""}>${fmtNum(point.tokens)}</td></tr>`).join("")}</tbody></table></div></details>` : ""}`;
+  const points = teamDailyWindow(stats), reports = points.filter(point => point.reported);
+  const total = reports.reduce((sum, point) => sum + point.tokens, 0);
+  const peak = reports.reduce((best, point) => !best || point.tokens > best.tokens ? point : best, null);
+  const hasReports = reports.length > 0;
+  const hasHistory = hasReports || teamHasDailyHistory(stats);
+  const chart = total > 0 ? stackedUsageChart({ labels: points.map(point => teamDayLabel(point.day)), series: [{ name: "Team tokens", color: "#34885f", values: points.map(point => point.reported ? point.tokens : null) }] }, { height: 260, hideLegend: true, preserveColors: true, ariaLabel: `Daily team tokens over ${points.length} days` }) :
+    `<div class="tm-history-empty"><h3>${hasReports ? "Zero tokens on the reported days." : hasHistory ? "No published activity in this window." : "Daily history hasn’t been published yet."}</h3><p>${hasReports ? "The daily values show which dates were reported." : hasHistory ? "Try a longer window to see the team’s published activity." : "Daily activity appears when profiles publish their history."}</p></div>`;
+  const table = hasReports ? `<details class="tm-daily-values"><summary>View daily values</summary><div role="region" aria-label="Daily team token values" tabindex="0"><table><caption class="tm-visually-hidden">Published daily team tokens in UTC</caption><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Tokens</th></tr></thead><tbody>${points.map(point => `<tr><th scope="row">${new Date(point.day * 1000).toISOString().slice(0, 10)}</th><td${point.reported ? " data-reported" : ""}>${point.reported ? fmtNum(point.tokens) : "Not reported"}</td></tr>`).join("")}</tbody></table></div></details>` : "";
+  return `<dl class="tm-history-stats"><div><dt>Tokens in this window</dt><dd data-team-history-total>${hasReports ? fmtTokens(total) : "—"}</dd></div><div><dt>Average per reported day</dt><dd>${hasReports ? fmtTokens(total / reports.length) : "—"}</dd></div><div><dt>Days reported</dt><dd>${reports.length}<small> / ${points.length}</small></dd></div><div><dt>Peak day</dt><dd>${peak ? fmtTokens(peak.tokens) : "—"}</dd>${peak ? `<small>${teamDayLabel(peak.day)}</small>` : ""}</div></dl><div class="tm-history-chart"${total ? ` role="img" aria-label="Daily team tokens over ${points.length} days: ${fmtNum(total)} published tokens across ${reports.length} reported days. Coverage may be partial. Daily values are available below."` : ""}>${chart}</div>${hasReports ? teamDayInspectorHtml(points) : ""}<p class="tm-board-note">Days use UTC. A team total includes the profiles that reported that day.</p>${table}`;
 }
 function teamDetailAnalyticsHtml(stats) {
   return `<section class="tm-analytics tm-detail-analytics" aria-labelledby="tm-analytics"><div class="tm-analytics-head"><div><h2 id="tm-analytics" tabindex="-1">The crew over time</h2><p>Published daily usage · UTC. Missing dates mean no reported usage; coverage can be partial.</p></div>${teamChoiceHtml("Team activity window", [[7, "7 days"], [30, "30 days"], [119, "17 weeks"]], teamAnalyticsView.days, "data-team-days")}</div><p class="tm-visually-hidden" data-team-history-status role="status"></p><div id="tm-history-body">${teamHistoryHtml(stats)}</div></section>`;
 }
 function teamDayReading(point) {
-  return `${new Date(point.day * 1000).toISOString().slice(0, 10)} UTC — ${point.tokens > 0 ? fmtNum(point.tokens) + " reported tokens" : "No reported usage"}`;
+  return `${new Date(point.day * 1000).toISOString().slice(0, 10)} UTC — ${point.reported ? fmtNum(point.tokens) + " reported tokens" : "No reported usage"}`;
 }
-function teamDayInspectorHtml(points, peak) {
+function teamDayInspectorHtml(points) {
   let index = points.findIndex(point => point.day === teamAnalyticsView.day);
   if (index < 0) index = points.length - 1;
   const selected = points[index];
@@ -5442,7 +5479,7 @@ function wireTeamDayInspector(stats) {
   };
   input.oninput = () => select(false); input.onchange = () => select(true);
   $("[data-team-peak-day]").onclick = () => {
-    input.value = String(points.reduce((best, point, index) => point.tokens > points[best].tokens ? index : best, 0));
+    input.value = String(points.reduce((best, point, index) => point.reported && (best < 0 || point.tokens > points[best].tokens) ? index : best, -1));
     select(true); input.focus({ preventScroll: true });
   };
 }
@@ -5453,8 +5490,9 @@ function wireTeamHistory(stats) {
     chartRegistry.clear(); chartFallbacks.clear();
     $("#tm-history-body").innerHTML = teamHistoryHtml(stats);
     mountCharts(); wireTeamDayInspector(stats);
-    const total = teamDailyWindow(stats).reduce((sum, point) => sum + point.tokens, 0);
-    $("[data-team-history-status]").textContent = `Showing ${teamAnalyticsView.days} days of published history: ${fmtNum(total)} reported tokens. Coverage can be partial.`;
+    const reports = teamDailyWindow(stats).filter(point => point.reported);
+    const total = reports.reduce((sum, point) => sum + point.tokens, 0);
+    $("[data-team-history-status]").textContent = `${teamAnalyticsView.days} days selected. ${reports.length ? fmtNum(total) + " tokens across " + reports.length + " reported days." : "No reports in this window."}`;
   });
 }
 function teamContributionsHtml(team) {

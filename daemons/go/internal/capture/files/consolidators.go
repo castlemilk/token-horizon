@@ -297,7 +297,7 @@ func (c OpenCodeConsolidator) Consolidate(store annotStore) (int, error) {
 	// loop is the expensive half. It only prunes rows that cannot resolve to
 	// an id — a false positive falls through to the `rid == ""` skip below.
 	rows, err := db.Query(`SELECT ` + schema.responseIDExpr + `,
-		time_created, COALESCE(json_extract(data,'$.cost'),0)
+		time_created, json_extract(data,'$.cost'), COALESCE(NULLIF(` + schema.providerExpr + `, ''), 'opencode')
 		FROM ` + schema.messageTable + ` WHERE ` + schema.assistantWhere + `
 		AND (data LIKE '%"responseID"%' OR data LIKE '%"responseId"%')`)
 	if err != nil {
@@ -306,13 +306,14 @@ func (c OpenCodeConsolidator) Consolidate(store annotStore) (int, error) {
 	defer rows.Close()
 	var annotations []usage.FileAnnotation
 	for rows.Next() {
-		var rid string
-		var createdMs, cost float64
-		if rows.Scan(&rid, &createdMs, &cost) != nil || rid == "" {
+		var rid, provider string
+		var createdMs float64
+		var cost *float64
+		if rows.Scan(&rid, &createdMs, &cost, &provider) != nil || rid == "" {
 			continue
 		}
 		annotations = append(annotations, usage.FileAnnotation{
-			Vendor: "opencode", RequestID: rid, Product: "opencode", Cost: &cost,
+			Vendor: provider, RequestID: rid, Product: "opencode", Cost: cost,
 			Timestamp: int64(createdMs / 1000), SourceFile: path,
 		})
 	}

@@ -39,6 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_usage_vendor_ts ON usage_event(vendor, ts);
 CREATE INDEX IF NOT EXISTS idx_usage_machine_ts ON usage_event(machine_id, ts);
 CREATE INDEX IF NOT EXISTS idx_usage_product_ts ON usage_event(product, ts);
 CREATE INDEX IF NOT EXISTS idx_usage_requestid ON usage_event(request_id);
+CREATE INDEX IF NOT EXISTS idx_usage_requestid_alt ON usage_event(request_id_alt) WHERE request_id_alt IS NOT NULL;
 CREATE TABLE IF NOT EXISTS context_state (
     session_id TEXT PRIMARY KEY,
     vendor TEXT NOT NULL,

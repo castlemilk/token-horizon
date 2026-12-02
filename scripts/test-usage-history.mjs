@@ -12,7 +12,7 @@ function extract(name) {
   assert.notEqual(end, -1, `Missing function boundary after ${name}`);
   return source.slice(start, end);
 }
-const names = ['aggregateHistory', 'profileProvider', 'profileNumber', 'profileDay', 'profileAnchor', 'profileDaily', 'profileUsageData'];
+const names = ['reportedTeamCount', 'aggregateHistory', 'profileProvider', 'profileNumber', 'profileDay', 'profileAnchor', 'profileDaily', 'profileUsageData'];
 const colors = source.match(/^const PROFILE_COLORS = .*;$/m)?.[0];
 assert(colors, 'Missing profile chart palette');
 const helpers = runInNewContext(`${colors}\n${names.map(extract).join('\n')}\n({${names.join(',')}})`, {
@@ -81,7 +81,7 @@ test('fresh publication preserves the dates and amounts of historical profile bu
   const chart = plain(helpers.profileUsageData(entry, 14));
   assert.equal(chart.total, 30);
   assert.equal(chart.series[0].values[chart.days.indexOf(first)], 30);
-  assert.equal(chart.series[0].values[chart.days.indexOf(synced)], 0, 'Sync day must not receive historical usage');
+  assert.equal(chart.series[0].values[chart.days.indexOf(synced)], null, 'Sync day must not receive historical usage');
 });
 
 test('history outside the publication window is excluded rather than moved onto sync day', () => {
@@ -89,7 +89,73 @@ test('history outside the publication window is excluded rather than moved onto 
   const entry = { updatedAt: synced, tokensAll: 999999, breakdown: { daily: [{ day: first, tokens: 30 }] } };
   const chart = plain(helpers.profileUsageData(entry, 7));
   assert.equal(chart.days.at(-1), synced, 'Trailing empty days still end at the publication date');
-  assert.equal(chart.total, 0);
+  assert.equal(chart.total, null);
   assert.deepEqual(chart.series, []);
   assert.deepEqual(plain(helpers.profileDaily(entry)), [{ day: first, tokens: 30 }]);
+});
+
+test('a legacy leaderboard and individual team show gaps, explicit zero, and a UTC boundary', () => {
+  const now = Date.parse('2026-10-05T00:30:00+11:00');
+  const fns = ['reportedTeamCount', 'teamDailyWindow', 'teamDayLabel', 'communityTrend',
+    'aggregateHistory', 'profileDay', 'profileNumber', 'aggregateUsageChartData', 'communityHistoryChartData'];
+  const view = runInNewContext(fns.map(extract).join('\n') + '\n({' + fns.join(',') + '})', {
+    Date: class extends Date { static now() { return now; } }, fmtTokens: String,
+  });
+  const first = day('2026-09-28'), last = day('2026-10-04');
+  const history = [{ day: first - 1, tokens: 100 }, { day: first, tokens: 0 },
+    { day: first + 86400, tokens: null }, { day: last, tokens: 12 }, { day: last + 86400, tokens: 50 }];
+  const expected = [0, null, null, null, null, null, 12];
+  assert.deepEqual(plain(view.teamDailyWindow({daily: history}, 7).map(p => p.tokens)), expected);
+  assert.deepEqual(plain(view.communityHistoryChartData({leaderboard: [row(history)]}, 7).totals), expected);
+  assert.match(view.communityTrend(expected), /0 tokens, Not reported/);
+});
+
+test('chart distinguishes a measured zero week and an unpublished week', () => {
+  const chart = runInNewContext(extract('stackedUsageChart') + '\nstackedUsageChart');
+  assert.match(chart({ totals: [null, 0, null, 0], series: [] }), /Zero tokens across 2 reported days/);
+  assert.match(chart({ totals: Array(7).fill(null), series: [] }), /No usage reported/);
+});
+
+test('late success and failure from a previous history range leave the active response intact', async () => {
+  const start = source.indexOf('async function loadLeaderboard(');
+  assert.notEqual(start, -1);
+  const loadSource = source.slice(start, source.indexOf('\nfunction e0total', start));
+  const state = {period: 'week', range: 7};
+  const pending = [];
+  const load = runInNewContext(loadSource + '\nloadLeaderboard', {
+    state, perf: {apiRequests: 0, dataRefreshes: 0, dataChanges: 0}, URLSearchParams, fnv1a: s => s,
+    api: path => new Promise((resolve, reject) => pending.push({path, resolve, reject})),
+  });
+  const oldSuccess = load(), oldFailure = load();
+  state.range = 30;
+  const current = load();
+  assert.match(pending[2].path, /historyDays=30/);
+  pending[2].resolve({period: 'week', days: 30});
+  assert.equal(await current, true);
+  pending[0].resolve({period: 'week', days: 7});
+  pending[1].reject(new Error('stale request'));
+  assert.equal(await oldSuccess, false);
+  assert.equal(await oldFailure, false);
+  assert.equal(state.data.days, 30);
+});
+
+test('stacked chart keeps unknown measurements distinct from zero in bars and tooltips', () => {
+  let rows, tooltip;
+  const charts = {
+    barY: data => { rows = data; }, stack: () => ({}),
+    defineChart: (_, options) => { tooltip = options.tooltip.content; return {}; },
+  };
+  const chart = runInNewContext(extract('stackedUsageChart') + '\nstackedUsageChart', {
+    window: { TanStackCharts: charts }, chartDefs: new Map(), registerChart: () => '',
+    fmtTokens: String, esc: String, fmtPct: String, providerDisplay: String,
+    providerLogo: () => '', modelLink: String,
+  });
+  chart({labels: ['A', 'B', 'C'], totals: [9, 0, null],
+    series: [{name: 'M', provider: 'test', color: '#fff', values: [9, 0, null]}]
+  }, {preserveColors: true});
+  assert.deepEqual(plain(rows.map(r => r.value)), [9, 0, null]);
+  // Renderers may coerce a missing mark to a zero height at focus time.
+  const values = xValue => plain(tooltip([{xValue, yValue: 0, group: '0'}]).rows.map(row => row.value));
+  assert.deepEqual(values('B'), ['0', '0']);
+  assert.deepEqual(values('C'), ['Not reported', 'Not reported']);
 });

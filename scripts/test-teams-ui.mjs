@@ -883,7 +883,7 @@ try {
     assert.match(await historyTotal.innerText(), /17(?:\.0|\.00)?k/i);
     await analytics.getByText('View daily values', { exact: true }).click();
     assert.equal(await analytics.locator('tbody tr').count(), 30, 'Chart values have a readable daily table for the selected UTC window');
-    assert.equal(await analytics.locator('tbody td').evaluateAll(cells => cells.reduce((sum, cell) => sum + Number(cell.textContent.replaceAll(',', '')), 0)), 17000, 'Accessible values and visual totals agree');
+    assert.equal(await analytics.locator('tbody td[data-reported]').evaluateAll(cells => cells.reduce((sum, cell) => sum + Number(cell.textContent.replaceAll(',', '')), 0)), 17000, 'Accessible values and visual totals agree');
     await analytics.locator('[data-team-days="119"]').click();
     assert.match(await historyTotal.innerText(), /107(?:\.0|\.00)?k/i);
     await selectRadioKey(dayGroup, 'data-team-days', 'Home', '7');
@@ -895,6 +895,17 @@ try {
     await selectRadioKey(dayGroup, 'data-team-days', 'ArrowLeft', '119');
     assert.equal(ui.requests.some(request => request.path.startsWith('/api/user/')), false, 'Team history never fans out into member profile reads');
     assert.equal(ui.requests.some(request => request.path === '/api/leaderboard'), false, 'Crew analytics paint without community rankings');
+    await ui.close();
+  }
+  {
+    const ui = await fixture({ daily: [{ day: today, tokens: 0 }] });
+    await ui.page.goto(origin + '/t/' + TEAM_ID, { waitUntil: 'domcontentloaded' });
+    const analytics = ui.page.locator('.tm-detail-analytics');
+    assert.equal(await analytics.locator('[data-team-history-total]').innerText(), '0');
+    assert.match(await analytics.locator('[data-team-day-reading]').innerText(), /0 reported tokens/);
+    await analytics.getByText('View daily values', { exact: true }).click();
+    assert.equal(await analytics.locator('tbody td[data-reported]').count(), 1);
+    assert.equal(await analytics.locator('tbody td').first().innerText(), 'Not reported');
     await ui.close();
   }
   {
@@ -947,7 +958,7 @@ try {
     assert.equal(ui.page.url(), url, 'Daily inspection stays on the public crew route');
     assert.equal(ui.requests.filter(request => request.path.startsWith('/api/')).length, reads, 'Daily inspection and peak selection make no API or profile reads');
     await analytics.getByText('View daily values', { exact: true }).click();
-    assert.equal(await analytics.locator('tbody td').evaluateAll(cells => cells.reduce((sum, cell) => sum + Number(cell.textContent.replaceAll(',', '')), 0)), 17000, 'Inspecting a day cannot change the accessible table sum');
+    assert.equal(await analytics.locator('tbody td[data-reported]').evaluateAll(cells => cells.reduce((sum, cell) => sum + Number(cell.textContent.replaceAll(',', '')), 0)), 17000, 'Inspecting a day cannot change the accessible table sum');
     await ui.close();
   }
   {
@@ -956,7 +967,7 @@ try {
     await ui.page.locator('.tm-public-stats').waitFor();
     const analytics = ui.page.locator('.tm-detail-analytics');
     await analytics.getByRole('heading', { name: 'No published activity in this window.' }).waitFor();
-    assert.equal(await analytics.locator('[data-team-history-total]').innerText(), '0', 'History outside the selected window is distinct from unpublished history');
+    assert.equal(await analytics.locator('[data-team-history-total]').innerText(), '—', 'Days outside the selected window cannot establish a measured zero');
     await analytics.locator('[data-team-days="119"]').click();
     assert.match(await analytics.locator('[data-team-history-total]').innerText(), /90(?:\.0|\.00)?k/i, 'A longer window reveals the actual older published usage');
     await ui.close();

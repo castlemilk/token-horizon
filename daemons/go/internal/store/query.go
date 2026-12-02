@@ -12,12 +12,28 @@ import (
 	"strings"
 )
 
-const annotationJoinSQL = `
+// File annotations lack an account, tenant or attempt ID. Only attach one when
+// the provider/request ID identifies a single event across the entire store,
+// even when the caller filters the other candidate out of the result.
+var annotationJoinSQL = fmt.Sprintf(`
 LEFT JOIN file_annotation fa ON fa.rowid = (
-    SELECT MIN(rowid) FROM file_annotation
-    WHERE request_id = usage_event.request_id
-       OR request_id = usage_event.request_id_alt
-)`
+    SELECT MIN(a.rowid) FROM file_annotation a
+    WHERE a.request_id IN (usage_event.request_id, usage_event.request_id_alt)
+      AND a.request_id <> '' AND TRIM(a.vendor) <> ''
+      AND %s = %s
+      AND NOT EXISTS (
+          SELECT 1 FROM usage_event other
+          WHERE (other.request_id = a.request_id OR other.request_id_alt = a.request_id)
+            AND other.rowid <> usage_event.rowid AND %s = %s
+      )
+    HAVING COUNT(*) = 1
+)`, usage.ProviderIdentityCASE("a.vendor"), usage.ProviderIdentityCASE("usage_event.vendor"),
+	usage.ProviderIdentityCASE("other.vendor"), usage.ProviderIdentityCASE("a.vendor"))
+
+const effectiveProductSQL = `CASE WHEN usage_event.product_source = 'explicitLabel'
+    THEN usage_event.product ELSE COALESCE(fa.product, usage_event.product) END`
+const effectiveCostSQL = `COALESCE(fa.cost, usage_event.cost)`
+const effectiveCostSourceSQL = `CASE WHEN fa.cost IS NOT NULL THEN 'reported' ELSE usage_event.cost_source END`
 
 const machineJoinSQL = `LEFT JOIN machine mc ON mc.machine_id = usage_event.machine_id`
 
@@ -89,7 +105,7 @@ func (f Filter) where() (string, []any) {
 	}
 	if f.Product != "" {
 		// Effective product: explicit label > file annotation > sniffed.
-		clauses = append(clauses, `COALESCE(CASE WHEN usage_event.product_source = 'explicitLabel' THEN usage_event.product END, fa.product, usage_event.product) = ?`)
+		clauses = append(clauses, effectiveProductSQL+" = ?")
 		args = append(args, f.Product)
 	}
 	if f.SessionID != "" {
@@ -116,8 +132,8 @@ const eventSelectCols = `
     usage_event.latency_ms, usage_event.session_id, usage_event.attestation,
     usage_event.thinking_level, usage_event.thinking_raw,
     usage_event.product, usage_event.request_id, usage_event.product_source,
-    usage_event.cost_source, usage_event.account_id, usage_event.request_id_alt,
-    mc.alias, fa.product, fa.cost, ` + costEquivalentSQL
+    ` + effectiveCostSourceSQL + `, usage_event.account_id, usage_event.request_id_alt,
+    mc.alias, fa.product, fa.cost, ` + costEquivalentSQL + `, ` + effectiveProductSQL + `, ` + effectiveCostSQL
 
 func scanEvent(row interface{ Scan(...any) error }) (*usage.Event, int64, error) {
 	var e usage.Event
@@ -134,7 +150,7 @@ func scanEvent(row interface{ Scan(...any) error }) (*usage.Event, int64, error)
 		&e.ThinkingLevel, &e.ThinkingRaw,
 		&e.ProductRaw, &e.RequestID, &e.ProductSource,
 		&e.CostSource, &e.AccountID, &e.RequestIDAlt,
-		&e.MachineAlias, &e.FileProduct, &fileCost, &equiv)
+		&e.MachineAlias, &e.FileProduct, &fileCost, &equiv, &e.Product, &e.Cost)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -143,22 +159,6 @@ func scanEvent(row interface{ Scan(...any) error }) (*usage.Event, int64, error)
 	}
 	if equiv.Valid {
 		e.CostEquivalent = &equiv.Float64
-	}
-	// Rank resolution (UsageEvent.encode contract): explicit label > file >
-	// sniffed; reported cost > computed. Consumers never re-implement this.
-	if e.ProductSource != nil && *e.ProductSource == "explicitLabel" {
-		e.Product = e.ProductRaw
-	} else if e.FileProduct != nil {
-		e.Product = e.FileProduct
-	} else {
-		e.Product = e.ProductRaw
-	}
-	if e.FileCost != nil {
-		e.Cost = *e.FileCost
-		reported := "reported"
-		e.CostSource = &reported
-	} else {
-		e.Cost = e.CostRaw
 	}
 	return &e, rowid, nil
 }
@@ -232,13 +232,13 @@ func (s *Store) Buckets(f Filter, bucketSeconds int) ([]Bucket, error) {
 	where, args := f.where()
 	q := fmt.Sprintf(`SELECT (usage_event.ts / %d) * %d, %s,
 		SUM(usage_event.input), SUM(usage_event.output), SUM(usage_event.reasoning),
-		SUM(usage_event.cache_read), SUM(usage_event.cache_write), SUM(usage_event.cost),
+		SUM(usage_event.cache_read), SUM(usage_event.cache_write), SUM(`+effectiveCostSQL+`),
 		SUM(%s), COUNT(*)
 		FROM usage_event %s %s %s
 		%s
 		GROUP BY 1, 2 ORDER BY 1`,
 		size, size, usage.VendorCASE("usage_event.vendor"),
-		costEquivalentSQL, spellingJoinSQL, machineJoinSQL, pricingJoinSQL(), where)
+		costEquivalentSQL, annotationJoinSQL, spellingJoinSQL, pricingJoinSQL(), where)
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
 		return nil, err
@@ -264,15 +264,18 @@ func (s *Store) Buckets(f Filter, bucketSeconds int) ([]Bucket, error) {
 
 // ModelSummary / ProviderSummary mirror the Swift DTOs the UI consumes.
 type ModelSummary struct {
-	Model                  string               `json:"model"`
-	Tokens                 usage.TokenBreakdown `json:"tokens"`
-	Cost                   float64              `json:"cost"`
-	CostEquivalent         *float64             `json:"costEquivalent,omitempty"`
-	Requests               int64                `json:"requests"`
-	AvgGenerationTokPerSec *float64             `json:"avgGenerationTokPerSec,omitempty"`
-	AvgPromptTokPerSec     *float64             `json:"avgPromptTokPerSec,omitempty"`
-	AvgContextOccupancy    *float64             `json:"avgContextOccupancy,omitempty"`
-	LastEvent              *int64               `json:"lastEvent,omitempty"`
+	Model                   string               `json:"model"`
+	Tokens                  usage.TokenBreakdown `json:"tokens"`
+	Cost                    float64              `json:"cost"`
+	CostEquivalent          *float64             `json:"costEquivalent,omitempty"`
+	Requests                int64                `json:"requests"`
+	GenerationRateSamples   int64                `json:"generationRateSamples"`
+	PromptRateSamples       int64                `json:"promptRateSamples"`
+	ContextOccupancySamples int64                `json:"contextOccupancySamples"`
+	AvgGenerationTokPerSec  *float64             `json:"avgGenerationTokPerSec,omitempty"`
+	AvgPromptTokPerSec      *float64             `json:"avgPromptTokPerSec,omitempty"`
+	AvgContextOccupancy     *float64             `json:"avgContextOccupancy,omitempty"`
+	LastEvent               *int64               `json:"lastEvent,omitempty"`
 }
 
 type ProviderSummary struct {
@@ -285,6 +288,15 @@ type ProviderSummary struct {
 	Models         []ModelSummary       `json:"models"`
 }
 
+// Keep the weight population identical on both sides of the average. Zero
+// measurements count, while absent measurements and zero-weight rows do not.
+func weightedMetricSQL(column string) string {
+	const weight = "(usage_event.output + usage_event.input)"
+	measured := " FILTER (WHERE " + column + " IS NOT NULL AND " + weight + " > 0)"
+	return fmt.Sprintf("SUM(1.0 * %s * %s)%s / NULLIF(SUM(%s)%s, 0), COUNT(*)%s",
+		column, weight, measured, weight, measured, measured)
+}
+
 // Summary rolls up provider→model over the window with measured-rate
 // averages weighted by token volume.
 func (s *Store) Summary(f Filter) ([]ProviderSummary, error) {
@@ -292,17 +304,16 @@ func (s *Store) Summary(f Filter) ([]ProviderSummary, error) {
 	q := fmt.Sprintf(`SELECT %s, usage_event.source,
 		COALESCE(sm.canon, usage_event.model),
 		SUM(usage_event.input), SUM(usage_event.output), SUM(usage_event.reasoning),
-		SUM(usage_event.cache_read), SUM(usage_event.cache_write), SUM(usage_event.cost), COUNT(*),
-		SUM(usage_event.gen_tps * (usage_event.output+usage_event.input)) / NULLIF(SUM(usage_event.output+usage_event.input),0),
-		SUM(usage_event.prompt_tps * (usage_event.output+usage_event.input)) / NULLIF(SUM(usage_event.output+usage_event.input),0),
-		SUM(usage_event.context_occupancy * (usage_event.output+usage_event.input)) / NULLIF(SUM(usage_event.output+usage_event.input),0),
+		SUM(usage_event.cache_read), SUM(usage_event.cache_write), SUM(`+effectiveCostSQL+`), COUNT(*),
+		%s, %s, %s,
 		MAX(usage_event.ts), SUM(%s)
-		FROM usage_event %s %s
+		FROM usage_event %s %s %s
 		%s
 		GROUP BY 1, 3
 		ORDER BY 4+5+6+7+8 DESC`,
-		usage.VendorCASE("usage_event.vendor"), costEquivalentSQL,
-		spellingJoinSQL, pricingJoinSQL(), where)
+		usage.VendorCASE("usage_event.vendor"), weightedMetricSQL("usage_event.gen_tps"),
+		weightedMetricSQL("usage_event.prompt_tps"), weightedMetricSQL("usage_event.context_occupancy"),
+		costEquivalentSQL, annotationJoinSQL, spellingJoinSQL, pricingJoinSQL(), where)
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
 		return nil, err
@@ -318,7 +329,8 @@ func (s *Store) Summary(f Filter) ([]ProviderSummary, error) {
 		if err := rows.Scan(&vendor, &source, &model,
 			&m.Tokens.Input, &m.Tokens.Output, &m.Tokens.Reasoning,
 			&m.Tokens.CacheRead, &m.Tokens.CacheWrite, &m.Cost, &m.Requests,
-			&m.AvgGenerationTokPerSec, &m.AvgPromptTokPerSec, &m.AvgContextOccupancy,
+			&m.AvgGenerationTokPerSec, &m.GenerationRateSamples, &m.AvgPromptTokPerSec, &m.PromptRateSamples,
+			&m.AvgContextOccupancy, &m.ContextOccupancySamples,
 			&last, &equiv); err != nil {
 			return nil, err
 		}

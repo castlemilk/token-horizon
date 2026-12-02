@@ -263,6 +263,7 @@ type opencodeSchema struct {
 	messageTable   string
 	assistantWhere string
 	responseIDExpr string
+	providerExpr   string
 }
 
 var (
@@ -270,6 +271,7 @@ var (
 		sessionTable:   "session",
 		messageTable:   "message",
 		assistantWhere: `json_extract(data,'$.role')='assistant'`,
+		providerExpr:   `json_extract(data,'$.providerID')`,
 		responseIDExpr: `COALESCE(json_extract(data,'$.responseID'),
 			json_extract(data,'$.responseId'),
 			json_extract(data,'$.provider.responseId'), '')`,
@@ -284,6 +286,7 @@ var (
 		// still probed so the day opencode writes one again the annotation
 		// resumes without a code change.
 		responseIDExpr: opencodeSchemaV1.responseIDExpr,
+		providerExpr:   `json_extract(data,'$.model.providerID')`,
 	}
 )
 
@@ -303,6 +306,7 @@ func detectOpencodeSchema(db *sql.DB) opencodeSchema {
 		s.messageTable = opencodeSchemaV2.messageTable
 		s.assistantWhere = opencodeSchemaV2.assistantWhere
 		s.responseIDExpr = opencodeSchemaV2.responseIDExpr
+		s.providerExpr = opencodeSchemaV2.providerExpr
 	}
 	return s
 }

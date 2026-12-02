@@ -688,7 +688,7 @@ describe('Cloudflare Worker API', () => {
     assert.ok(data.usageHistory);
     assert.equal(data.usageHistory.series.length, 2);
     const m1 = data.usageHistory.series.find(s => s.model === 'm1');
-    assert.deepEqual(m1.values, [15, 27]);
+    assert.deepEqual(m1.values, [...Array(28).fill(null), 15, 27]);
     // List responses strip the per-entry series (full payloads keep it).
     assert.equal(data.leaderboard[0].entry.breakdown.modelHistory, undefined);
     assert.equal(data.leaderboard[0].entry.breakdown.daily, undefined);
@@ -696,6 +696,64 @@ describe('Cloudflare Worker API', () => {
     const userData = await userRes.json();
     assert.ok(Array.isArray(userData.entry.breakdown.daily));
     assert.equal(userData.entry.breakdown.daily.length, 1);
+  });
+
+  it('aligns sparse model and builder history to seven UTC calendar dates', async () => {
+    const today = Math.floor(Date.now() / 86400000) * 86400, start = today - 6 * 86400;
+    const points = [
+      { day: today - 90 * 86400, tokens: 9000 },
+      { day: start - 1, tokens: 500 },
+      { day: start, tokens: 0 },
+      { day: today - 1, tokens: 12 },
+      { day: today + 86400, tokens: 90 }
+    ];
+    const env = createMultiKeyEnv([{ handle: 'sparse', tokensAll: 10000, breakdown: {
+      history: points, modelHistory: [{ model: 'm', provider: 'openai', points }]
+    } }]);
+    const result = await (await worker.fetch(req('/api/leaderboard?historyDays=7'), env)).json();
+    assert.deepEqual(result.usageHistory.days, Array.from({length: 7}, (_, i) => start + i * 86400));
+    const values = [0, null, null, null, null, 12, null];
+    assert.deepEqual(result.usageHistory.series[0].values, values);
+    assert.deepEqual(result.usageHistory.totals, values);
+    assert.deepEqual(result.leaderboard[0].trend7d, values);
+  });
+
+  it('uses matching request counts for each ranking period and reports unknown denominators', async () => {
+    const env = createMultiKeyEnv([
+      { handle: 'partial', tokens7d: 90, tokensAll: 1000, requestsAll: 100, inputTokensAll: 800 },
+      { handle: 'paired', tokensToday: 0, requestsToday: 2, tokens7d: 100, requests7d: 4 },
+    ]);
+    const get = async period => (await (await worker.fetch(req('/api/leaderboard?period=' + period), env)).json());
+    const week = await get('week'), partial = week.leaderboard.find(r => r.entry.handle === 'partial');
+    assert.equal(partial.avgPerRequest, null);
+    assert.equal(partial.requestsFormatted, '');
+    assert.equal(partial.inputFormatted, '');
+    assert.equal(week.leaderboard.find(r => r.entry.handle === 'paired').avgPerRequest, 25);
+    assert.equal((await get('today')).leaderboard.find(r => r.entry.handle === 'paired').avgPerRequest, 0);
+    assert.equal((await get('all')).leaderboard.find(r => r.entry.handle === 'partial').avgPerRequest, 10);
+    assert.equal((await get('streak')).leaderboard[0].avgPerRequest, null);
+    assert.equal(week.overviewScope, 'community');
+  });
+
+  it('pairs published weekly counts and suppresses ratios when legacy floors retain older tokens', async () => {
+    const env = createMultiKeyEnv([]);
+    const publish = async body => {
+      const response = await worker.fetch(req('/api/leaderboard', {method: 'POST', body: { handle: 'scoped', ...body }}), env);
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const get = async period => (await (await worker.fetch(req('/api/leaderboard?period=' + period), env)).json());
+    const {claimToken} = await publish({tokensAll: 1000, requestsAll: 10, tokens7d: 150, requests_7d: 5});
+    assert.equal((await get('week')).leaderboard[0].avgPerRequest, 30);
+    await publish({claimToken, tokensAll: 800, requestsAll: 20, tokens7d: 125, requests7d: 10});
+    const all = await get('all');
+    assert.equal(all.leaderboard[0].score, 1000);
+    assert.equal(all.leaderboard[0].avgPerRequest, null);
+    assert.equal(all.kpis.avgTokensPerRequest, null);
+    assert.equal((await get('week')).leaderboard[0].avgPerRequest, null);
+    await publish({claimToken, tokensAll: 1200, tokens7d: 160});
+    assert.equal((await get('all')).kpis.totalRequests, null);
+    assert.equal((await get('week')).leaderboard[0].requestsFormatted, '');
   });
 
   it('GET /api/leaderboard honors the historyDays window', async () => {
