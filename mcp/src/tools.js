@@ -108,7 +108,7 @@ export async function runGetUserProfile({ handle }) {
 
   let text = `👤 **Profile: @${entry.handle}**\n`;
   text += `- **Rankings**: Today #${ranks.today || '—'} | Week #${ranks.week || '—'} | All-Time #${ranks.all || '—'} | Streak #${ranks.streak || '—'}\n`;
-  text += `- **Status**: ${entry.claimed ? `✓ Verified (${entry.googleEmail || 'Google'})` : 'Unclaimed (can be claimed via claim_profile)'}\n`;
+  text += `- **Status**: ${entry.claimed ? '✓ Verified' : 'Unclaimed (can be claimed via claim_profile)'}\n`;
   text += `- **Hardware**: ${entry.hardware || 'Apple Silicon'}\n`;
   text += `- **Team**: ${entry.team || 'Personal'}\n`;
   text += `- **Streak**: 🔥 ${entry.streakDays || 0} days\n\n`;

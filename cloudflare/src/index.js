@@ -7,6 +7,7 @@
  */
 
 import { handleTeamRequest, entryTeams, entryInTeam, applyTeamMemberships, getPublicTeam, getInviteTeam, enrichTeamAggregates, loadTeamLogoDataUri, linkVerifiedOwner } from './team-invites.js';
+import { publicEntry, recipientShare, ownerShare, ownerGroups, ownerActivity } from './profile-projection.js';
 import { passwordConfigured } from './password-identity.js';
 import { handleBrowserAuth, browserIdentity, identityOwnerId, identityOwns, githubConfigured, sessionsConfigured } from './browser-auth.js';
 import { handleDesktopAuth, desktopPublishIdentity, DesktopAuthError } from './desktop-auth.js';
@@ -225,24 +226,25 @@ function appendSnapshot(entries, entry) {
   });
 }
 
-function sanitizeEntry(entry, full = false) {
-  const copy = JSON.parse(JSON.stringify(entry));
-  if (copy.breakdown) {
-    if (!full) {
-      delete copy.breakdown.hourly;
-      delete copy.breakdown.hourlyHistory;
-      delete copy.breakdown.sessions;
-      delete copy.breakdown.modelHistory;
-      delete copy.breakdown.daily;
+// Receives only the projected analytics records from getEntriesFromR2.
+function leaderboardEntry(projected, full) {
+  const { reportedWindows, ...entry } = projected;
+  if (!full) {
+    delete entry.snapshots;
+    if (entry.breakdown) {
+      const { hourly, hourlyHistory, sessions, modelHistory, daily, ...summary } = entry.breakdown;
+      entry.breakdown = summary;
     }
   }
-  if (!full) delete copy.snapshots;
-  delete copy.claimTokenHash;
-  delete copy.ownerId;
-  delete copy.identityId;
-  delete copy.reportedWindows;
-  delete copy.accountEmail;
-  return copy;
+  return entry;
+}
+
+function publishResponseEntry(entry, identity) {
+  const dto = publicEntry(entry);
+  if (entry.claimed && identityOwns(entry, identity, { legacyEmail: true }) && typeof entry.googleEmail === 'string') {
+    dto.googleEmail = entry.googleEmail;
+  }
+  return dto;
 }
 
 function computeMovers(entries) {
@@ -951,7 +953,7 @@ export default {
           outputFormatted: periodOutput !== null ? formatTokens(periodOutput) : "",
           requestsFormatted: periodRequests !== null ? String(periodRequests) : "",
           trend: trend7d.filter(value => value !== null), trend7d,
-          entry: sanitizeEntry(e, full)
+          entry: leaderboardEntry(e, full)
         };
       });
 
@@ -1103,7 +1105,7 @@ export default {
         achievements: achievementsFor(entry, percentile),
         rankHistory: rankDeltaHistory,
         season: seasonFor(),
-        entry: sanitizeEntry(entry, true)
+        entry: leaderboardEntry(entry, true)
       });
     }
 
@@ -1392,7 +1394,7 @@ export default {
           action,
           handle: handleClean,
           // Never echo ownership/claim hashes back over the wire.
-          entry: sanitizeEntry(newEntry, true),
+          entry: publishResponseEntry(newEntry, googleAuth),
           claimToken: issuedClaimToken || incomingClaimToken || null,
           claimed: newEntry.claimed,
           totalEntries: entries.length,
@@ -1435,14 +1437,14 @@ export default {
             const linked = await linkVerifiedOwner(env, entry, googleAuth);
             await applyTeamMemberships(env, [entry], { fresh: true });
             if (!linked) {
-              return jsonResponse({ ok: true, message: `Profile @${handleClean} is already claimed by your account`, entry: sanitizeEntry(entry, true) });
+              return jsonResponse({ ok: true, message: `Profile @${handleClean} is already claimed by your account`, entry: publishResponseEntry(entry, googleAuth) });
             }
             entries[idx] = entry;
             return { entries, response: jsonResponse({
               ok: true,
               message: `Profile @${handleClean} is linked to your verified account`,
               handle: handleClean,
-              entry: sanitizeEntry(entry, true)
+              entry: publishResponseEntry(entry, googleAuth)
             }) };
           }
           return jsonResponse({ ok: false, error: `Profile @${handleClean} is already claimed by another verified user` }, 409);
@@ -1471,7 +1473,7 @@ export default {
           ok: true,
           message: `Successfully claimed @${handleClean}!`,
           handle: handleClean,
-          entry: sanitizeEntry(entry, true)
+          entry: publishResponseEntry(entry, googleAuth)
         }) };
         });
       } catch (err) {
@@ -1667,7 +1669,7 @@ export default {
         const body = await request.json().catch(() => ({}));
         const handleClean = String(body.handle || "").replace(/^@/, "").trim();
         if (!handleClean) return jsonResponse({ ok: false, error: "Missing handle" }, 400);
-        const entries = await getEntriesFromR2(env);
+        const entries = await getEntriesWithOwnership(env);
         const entry = entries.find(e => e.handle.toLowerCase() === handleClean.toLowerCase());
         if (!entry) return jsonResponse({ ok: false, error: `Profile @${handleClean} not found` }, 404);
 
@@ -1710,7 +1712,7 @@ export default {
           audience: share.audience
         });
         const origin = new URL(request.url).origin;
-        return jsonResponse({ ok: true, share, url: `${origin}/s/${share.id}` });
+        return jsonResponse({ ok: true, share: ownerShare(share), url: `${origin}/s/${share.id}` });
       } catch (err) {
         return jsonResponse({ ok: false, error: err.message }, 500);
       }
@@ -1721,7 +1723,7 @@ export default {
       try {
         const handleClean = String(searchParams.get("handle") || "").replace(/^@/, "").trim();
         if (!handleClean) return privateResponse({ ok: false, error: "Missing handle" }, 400);
-        const entries = await getEntriesFromR2(env);
+        const entries = await getEntriesWithOwnership(env);
         const entry = entries.find(e => e.handle.toLowerCase() === handleClean.toLowerCase());
         if (!entry) return privateResponse({ ok: false, error: `Profile @${handleClean} not found` }, 404);
         const googleAuth = await parseGoogleAuth(request, {}, env);
@@ -1732,8 +1734,8 @@ export default {
         const shares = await listShares(env, entry.handle);
         const groups = await getGroups(env, ownerCheck.ownerKey);
         const activity = await getActivity(env, ownerCheck.ownerKey);
-        const publicShares = shares.map(s => ({ ...s, ownerKey: undefined }));
-        return privateResponse({ ok: true, handle: entry.handle, shares: publicShares, groups, activity });
+        const publicShares = shares.filter(s => s.ownerKey === ownerCheck.ownerKey && s.handle?.toLowerCase() === entry.handle.toLowerCase()).map(ownerShare);
+        return privateResponse({ ok: true, handle: entry.handle, shares: publicShares, groups: ownerGroups(groups), activity: ownerActivity(activity) });
       } catch (err) {
         return privateResponse({ ok: false, error: err.message }, 500);
       }
@@ -1745,7 +1747,7 @@ export default {
         const handleClean = String(body.handle || "").replace(/^@/, "").trim();
         const id = String(body.id || "").trim();
         if (!handleClean || !id) return jsonResponse({ ok: false, error: "Missing handle or id" }, 400);
-        const entries = await getEntriesFromR2(env);
+        const entries = await getEntriesWithOwnership(env);
         const entry = entries.find(e => e.handle.toLowerCase() === handleClean.toLowerCase());
         if (!entry) return jsonResponse({ ok: false, error: `Profile @${handleClean} not found` }, 404);
         const googleAuth = await parseGoogleAuth(request, body, env);
@@ -1762,7 +1764,7 @@ export default {
         await appendActivity(env, ownerCheck.ownerKey, {
           at: share.revokedAt, action: "revoked", handle: entry.handle, shareId: id, scope: share.scope
         });
-        return jsonResponse({ ok: true, share });
+        return jsonResponse({ ok: true, share: ownerShare(share) });
       } catch (err) {
         return jsonResponse({ ok: false, error: err.message }, 500);
       }
@@ -1779,12 +1781,12 @@ export default {
       if (share.expiresAt && share.expiresAt * 1000 <= Date.now()) {
         return jsonResponse({ ok: false, error: "Share link expired" }, 410, privateHeaders);
       }
-      const entries = await getEntriesFromR2(env);
+      const entries = await getEntriesWithOwnership(env);
       const entry = entries.find(e => e.handle.toLowerCase() === String(share.handle || "").toLowerCase());
       if (!entry) return jsonResponse({ ok: false, error: "Profile not found" }, 404, privateHeaders);
       const access = await canReadSharedReport(env, request, share, entry, entries).catch(() => ({ ok: false, status: 503, code: "share_access_unavailable", error: "Report access could not be verified. Try again shortly." }));
       if (!access.ok) return jsonResponse({ ok: false, code: access.code, error: access.error }, access.status, privateHeaders);
-      return jsonResponse({ ok: true, share: recipientShareMetadata(share), report: buildSharedReport(entry, share.options, entries) }, 200, privateHeaders);
+      return jsonResponse({ ok: true, share: recipientShareMetadata(share), report: buildSharedReport(publicEntry(entry), share.options, entries) }, 200, privateHeaders);
     }
 
     if (pathname === "/api/groups" && request.method === "GET") {
@@ -1792,14 +1794,14 @@ export default {
       try {
         const handleClean = String(searchParams.get("handle") || "").replace(/^@/, "").trim();
         if (!handleClean) return privateResponse({ ok: false, error: "Missing handle" }, 400);
-        const entries = await getEntriesFromR2(env);
+        const entries = await getEntriesWithOwnership(env);
         const entry = entries.find(e => e.handle.toLowerCase() === handleClean.toLowerCase());
         if (!entry) return privateResponse({ ok: false, error: `Profile @${handleClean} not found` }, 404);
         const googleAuth = await parseGoogleAuth(request, {}, env);
         const claimToken = String(request.headers.get("X-Claim-Token") || "").trim();
         const ownerCheck = await verifyOwner(entry, googleAuth, claimToken, { hadToken: hasGoogleToken(request, {}) });
         if (!ownerCheck.ok) return privateResponse({ ok: false, code: ownerCheck.code || "", error: ownerCheck.error }, ownerCheck.status);
-        return privateResponse({ ok: true, groups: await getGroups(env, ownerCheck.ownerKey) });
+        return privateResponse({ ok: true, groups: ownerGroups(await getGroups(env, ownerCheck.ownerKey)) });
       } catch (err) {
         return privateResponse({ ok: false, error: err.message }, 500);
       }
@@ -1810,7 +1812,7 @@ export default {
         const body = await request.json().catch(() => ({}));
         const handleClean = String(body.handle || "").replace(/^@/, "").trim();
         if (!handleClean) return jsonResponse({ ok: false, error: "Missing handle" }, 400);
-        const entries = await getEntriesFromR2(env);
+        const entries = await getEntriesWithOwnership(env);
         const entry = entries.find(e => e.handle.toLowerCase() === handleClean.toLowerCase());
         if (!entry) return jsonResponse({ ok: false, error: `Profile @${handleClean} not found` }, 404);
         const googleAuth = await parseGoogleAuth(request, body, env);
@@ -1824,7 +1826,7 @@ export default {
         if (action === "delete") {
           const next = groups.filter(g => g.id !== incoming.id);
           await putJson(env, `groups/${ownerKeyFile(ownerCheck.ownerKey)}.json`, next);
-          return jsonResponse({ ok: true, groups: next });
+          return jsonResponse({ ok: true, groups: ownerGroups(next) });
         }
         if (action === "update" && incoming.id) {
           const idx = groups.findIndex(g => g.id === incoming.id);
@@ -1834,7 +1836,7 @@ export default {
           groups.push(normalizeGroup({ ...incoming, id: incoming.id || randomId() }));
         }
         await putJson(env, `groups/${ownerKeyFile(ownerCheck.ownerKey)}.json`, groups);
-        return jsonResponse({ ok: true, groups });
+        return jsonResponse({ ok: true, groups: ownerGroups(groups) });
       } catch (err) {
         return jsonResponse({ ok: false, error: err.message }, 500);
       }
@@ -1957,7 +1959,7 @@ export default {
     // published profile so the explorer can show which models people run.
     if (request.method === "GET" && pathname === "/api/models/usage") {
       const entries = await getRawEntriesFromR2(env);
-      const models = aggregateModelUsage(entries);
+      const models = aggregateModelUsage(entries.map(publicEntry));
       return jsonResponse({ ok: true, count: models.length, models }, 200, {
         "Cache-Control": "public, max-age=30, s-maxage=60"
       });
@@ -2221,6 +2223,11 @@ async function getAccountProfileEntriesFromR2(env) {
 }
 
 async function getEntriesFromR2(env) {
+  const entries = await getEntriesWithOwnership(env);
+  return entries.map(entry => ({ ...publicEntry(entry), reportedWindows: entry.reportedWindows }));
+}
+
+async function getEntriesWithOwnership(env) {
   const entries = await getRawEntriesFromR2(env);
   return await applyTeamMemberships(env, entries);
 }
@@ -2492,7 +2499,7 @@ async function verifyOwner(entry, googleAuth, claimToken, opts = {}) {
     if (!isOwner) {
       return {
         ok: false, status: 403, code: "not_owner",
-        error: `Signed in as ${googleAuth.email}, but @${entry.handle} is owned by ${entry.googleEmail || "another account"}.`
+        error: `Your account does not own @${entry.handle}.`
       };
     }
     return { ok: true, ownerKey: entry.ownerId || `handle:${entry.handle.toLowerCase()}` };
@@ -2582,15 +2589,11 @@ function shareOgOptions(share) {
 
 // A recipient needs the report's controls, never its private audience list.
 function recipientShareMetadata(share) {
-  return {
-    id: share.id,
-    ...(share.options?.anonymizeNames ? {} : { handle: share.handle }),
-    scope: share.scope,
-    options: share.options || {},
-    publicLink: isPublicShare(share),
-    createdAt: share.createdAt,
-    expiresAt: share.expiresAt
-  };
+  const dto = recipientShare(share);
+  if (dto.options?.anonymizeNames) delete dto.handle;
+  dto.options ??= {};
+  dto.publicLink = isPublicShare(share);
+  return dto;
 }
 
 async function canReadSharedReport(env, request, share, entry, entries) {
