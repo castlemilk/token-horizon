@@ -102,7 +102,9 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
-          cargo --version
+          CARGO="$(rustup which cargo)"
+          "$CARGO" --version
+          printf 'CARGO=%s\n' "$CARGO" >> "$GITHUB_ENV"
       - name: Validate release policy and desktop authentication
         run: |
           node --test scripts/test-release.mjs scripts/test-install-release.mjs
