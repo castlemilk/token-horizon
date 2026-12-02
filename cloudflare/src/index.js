@@ -778,20 +778,21 @@ async function parseGoogleAuth(request, body = {}, env = {}) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const { pathname, searchParams } = url;
+    const { hostname, pathname, searchParams } = url;
 
-    // 0. Canonicalize hosts → token-horizon.dev (permanent).
-    //    The legacy host keeps serving /api/* so existing app installs can
-    //    publish/pull until they upgrade; browser traffic 301s.
-    if (url.hostname.startsWith("www.")) {
-      const canonical = new URL(request.url);
-      canonical.hostname = url.hostname.slice(4);
-      return Response.redirect(canonical.toString(), 301);
+    // Normalize host and article aliases in one hop. Existing app installs
+    // still publish and pull using /api/* on the legacy host.
+    if (hostname.startsWith("www.")) {
+      url.hostname = hostname.slice(4);
+    } else if (hostname === "tokens.benebsworth.com" && !pathname.startsWith("/api/")) {
+      url.hostname = "token-horizon.dev";
     }
-    if (url.hostname === "tokens.benebsworth.com" && !pathname.startsWith("/api/")) {
-      const canonical = new URL(request.url);
-      canonical.hostname = "token-horizon.dev";
-      return Response.redirect(canonical.toString(), 301);
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        (pathname === "/blog/pricing-evidence.html" || pathname === "/blog/why-token-horizon.html")) {
+      url.pathname = pathname.slice(0, -".html".length);
+    }
+    if (url.hostname !== hostname || url.pathname !== pathname) {
+      return Response.redirect(url.href, 301);
     }
 
     const authResponse = await handleBrowserAuth(request, env, { verifyGoogleIdToken });

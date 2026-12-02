@@ -14,8 +14,8 @@ const pages = [
   ['models/index.html', '/models', 'CollectionPage'],
   ['docs/index.html', '/docs/', 'TechArticle'],
   ['blog/index.html', '/blog/', 'Blog'],
-  ['blog/why-token-horizon.html', '/blog/why-token-horizon.html', 'BlogPosting'],
-  ['blog/pricing-evidence.html', '/blog/pricing-evidence.html', 'BlogPosting'],
+  ['blog/why-token-horizon.html', '/blog/why-token-horizon', 'BlogPosting'],
+  ['blog/pricing-evidence.html', '/blog/pricing-evidence', 'BlogPosting'],
   ['connect/index.html', '/connect', null]
 ];
 const files = new Map(await Promise.all(pages.map(async ([path]) => [path, await readFile(resolve(siteRoot, path), 'utf8')])));
@@ -156,10 +156,41 @@ test('Structured data describes the actual page and private connect has no publi
     assert.ok(primary.description?.length >= 40, `${path}: primary schema has an accurate description`);
     assert.ok(nodes.every(node => !('aggregateRating' in node) && !('review' in node)), `${path}: no fabricated reviews or ratings`);
     if (expectedType === 'BlogPosting') {
+      assert.equal(primary['@id'], primary.url + '#article', `${path}: article ID uses its canonical URL`);
+      assert.equal(primary.mainEntityOfPage?.['@id'], primary.url, `${path}: main entity references the canonical page`);
+      const crumbs = nodes.find(node => node['@type'] === 'BreadcrumbList');
+      assert.equal(crumbs?.itemListElement.at(-1)?.item, primary.url, `${path}: final breadcrumb links to the article`);
       assert.match(primary.datePublished, /^\d{4}-\d{2}-\d{2}(?:T.*)?$/, `${path}: valid publication date`);
       assert.ok(files.get(path).includes(primary.datePublished.slice(0, 10)), `${path}: publication date agrees with visible article`);
       assert.equal(page.meta('article:published_time').slice(0, 10), primary.datePublished.slice(0, 10), `${path}: article metadata agrees with schema`);
       assert.equal(primary.headline, decodeEntities(files.get(path).match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? '').trim(), `${path}: schema headline agrees with visible article`);
+    }
+  }
+});
+
+test('Article discovery links go straight to the canonical documents', async () => {
+  const routes = pages.filter(([, , type]) => type === 'BlogPosting').map(([, route]) => route);
+  const blog = head(files.get('blog/index.html'), 'blog').schemas.flatMap(schemaNodes).find(node => node['@type'] === 'Blog');
+  assert.deepEqual(blog.blogPost.map(post => post.url).sort(), routes.map(route => origin + route).sort());
+
+  const llms = await readFile(resolve(siteRoot, 'llms.txt'), 'utf8');
+  const guideLinks = [...llms.matchAll(/\]\(([^)]+)\)/g)].map(([, href]) => href);
+  for (const route of routes) {
+    assert.ok(guideLinks.includes(origin + route), `llms.txt links to ${route}`);
+    assert.ok(!guideLinks.includes(origin + route + '.html'), `llms.txt omits the ${route} alias`);
+  }
+
+  for (const [file, expected] of [['blog/index.html', routes], ['docs/index.html', ['/blog/pricing-evidence']]]) {
+    const hrefs = [...files.get(file).matchAll(/<a\b[^>]*>/gi)].map(([tag]) => attributes(tag).href).filter(Boolean);
+    for (const base of [origin + '/', 'https://mirror.example/token-horizon/']) {
+      const pageUrl = new URL(file, base);
+      const links = hrefs.map(href => new URL(href, pageUrl).href);
+      for (const route of expected) {
+        assert.ok(links.includes(new URL('.' + route, base).href), `${file} links to ${route} under ${base}`);
+      }
+      for (const route of routes) {
+        assert.ok(!links.includes(new URL('.' + route + '.html', base).href), `${file} omits the ${route} alias`);
+      }
     }
   }
 });
