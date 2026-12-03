@@ -83,81 +83,49 @@ func (f anthropicFormat) Usage(x *Exchange) *usage.TokenBreakdown {
 	var obj map[string]any
 	if jsonUnmarshal(x.ResponseBody.Bytes(), &obj) == nil {
 		if u, ok := obj["usage"].(map[string]any); ok {
-			b := anthropicParseUsage(u, usage.TokenBreakdown{})
-			return &b
+			latest := make(map[string]any)
+			mergeAnthropicUsage(latest, u)
+			return anthropicReportedUsage(latest)
 		}
 	}
 	return nil
 }
 
 func (f anthropicFormat) usageFromSSE(text string) *usage.TokenBreakdown {
-	var b usage.TokenBreakdown
-	sawUsage := false
+	latest := make(map[string]any)
 	for _, obj := range sseObjects(text) {
-		typ, _ := obj["type"].(string)
-		switch typ {
+		var fields map[string]any
+		switch obj["type"] {
 		case "message_start":
-			if msg, ok := obj["message"].(map[string]any); ok {
-				if usage, ok := msg["usage"].(map[string]any); ok {
-					b = anthropicParseUsage(usage, b)
-					sawUsage = true
-				}
-			}
+			msg, _ := obj["message"].(map[string]any)
+			fields, _ = msg["usage"].(map[string]any)
 		case "message_delta":
-			if usage, ok := obj["usage"].(map[string]any); ok {
-				// output_tokens is the cumulative GROSS count (includes
-				// thinking). TokenBreakdown stores NET output, so subtract.
-				thinking := b.Reasoning
-				if details, ok := usage["output_tokens_details"].(map[string]any); ok {
-					if t, ok := details["thinking_tokens"].(float64); ok {
-						thinking = int64(t)
-						b.Reasoning = thinking
-						sawUsage = true
-					}
-				}
-				if out, ok := usage["output_tokens"].(float64); ok {
-					gross := int64(out)
-					if thinking <= gross {
-						b.Output = gross - thinking
-					} else {
-						b.Output = gross // already-net payload kept as-is
-					}
-					sawUsage = true
-				}
-			}
+			fields, _ = obj["usage"].(map[string]any)
 		}
+		mergeAnthropicUsage(latest, fields)
 	}
-	if !sawUsage {
-		return nil
-	}
-	return &b
+	return anthropicReportedUsage(latest)
 }
 
-func anthropicParseUsage(usage map[string]any, b usage.TokenBreakdown) usage.TokenBreakdown {
-	if v, ok := usage["input_tokens"].(float64); ok {
-		b.Input = int64(v)
-	}
-	// Non-streaming twin of the SSE delta: thinking tokens ride
-	// output_tokens_details.thinking_tokens as a SUBSET of output — store
-	// NET output so total isn't double-counted.
-	thinking := b.Reasoning
-	if details, ok := usage["output_tokens_details"].(map[string]any); ok {
-		if t, ok := details["thinking_tokens"].(float64); ok {
-			thinking = int64(t)
-			b.Reasoning = thinking
+func mergeAnthropicUsage(latest, fields map[string]any) {
+	for _, key := range []string{"input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"} {
+		if n, ok := fields[key].(float64); ok {
+			latest[key] = n
 		}
 	}
-	if v, ok := usage["output_tokens"].(float64); ok {
-		gross := int64(v)
-		if thinking <= gross {
-			b.Output = gross - thinking
-		} else {
-			b.Output = gross
+	if details, ok := fields["output_tokens_details"].(map[string]any); ok {
+		if n, ok := details["thinking_tokens"].(float64); ok {
+			latest["output_tokens_details"] = map[string]any{"thinking_tokens": n}
 		}
 	}
-	b.CacheRead = num(usage, "cache_read_input_tokens")
-	b.CacheWrite = num(usage, "cache_creation_input_tokens")
-	return b
+}
+
+func anthropicReportedUsage(fields map[string]any) *usage.TokenBreakdown {
+	if len(fields) == 0 {
+		return nil
+	}
+	b := usage.AnthropicUsageBreakdown(fields)
+	return &b
 }
 
 // Anthropic: `thinking: {"type": "enabled", "budget_tokens": N}` — the

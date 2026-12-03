@@ -11,6 +11,30 @@ final class JsonlParserTests: XCTestCase {
     private func data(_ s: String) -> Data { Data(s.utf8) }
     private func hour(of epochSeconds: Double) -> Int { Int(epochSeconds / 3600) * 3600 }
 
+    func testSharedAccountingFixture() throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "token-accounting", withExtension: "json", subdirectory: "Fixtures"))
+        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let engine = eng()
+        let codex = try XCTUnwrap(fixture["codex"] as? [String: Any])
+        let watermark = try XCTUnwrap(engine.parseCodexObject(codex)?.totals)
+        XCTAssertEqual(watermark.displayTokens, fixture["codexTotal"] as? Int)
+        let missing = try XCTUnwrap(fixture["codexUnreported"] as? [String: Any])
+        XCTAssertNil(engine.parseCodexObject(missing)?.totals)
+        var state = UsageEngine.CodexFileState()
+        var total = 0
+        for event in [codex, missing, codex] {
+            if let parsed = engine.parseCodexObject(event), let cur = parsed.totals {
+                total += engine.codexAccept(cur, last: parsed.last ?? cur, state: &state)
+            }
+        }
+        XCTAssertEqual(total, fixture["codexTotal"] as? Int)
+        var chat = try XCTUnwrap(fixture["chat"] as? [String: Any])
+        chat["token_usage"] = chat["usage"]
+        let parsed = try XCTUnwrap(engine.parseAdditiveObject(chat))
+        XCTAssertEqual(parsed.inputTokens + parsed.cacheReadTokens + parsed.outputTokens, fixture["codexTotal"] as? Int)
+        XCTAssertEqual(parsed.cacheReadTokens, watermark.cached)
+    }
+
     // MARK: - parseAdditiveLine
 
     func testAdditive_claudeAssistantBlock() {
@@ -28,12 +52,6 @@ final class JsonlParserTests: XCTestCase {
     }
 
     func testAdditive_openAIShapeAndModelFallbacks() {
-        // NOTE (known quirk, pinned): each usage dict is read through ALL of
-        // anthropic+openai+gemini breakdowns and summed, so OpenAI-shaped
-        // lines count twice (openai breakdown + gemini NSNumber fallbacks).
-        // Dormant in practice — no scanned home emits prompt_tokens usage
-        // (opencode goes through sqlite, not this parser) — but if that ever
-        // changes, prefer-first-format here instead of accumulating.
         struct Case {
             let line: String
             let wantIn: Int
@@ -42,9 +60,9 @@ final class JsonlParserTests: XCTestCase {
         }
         let cases: [Case] = [
             Case(line: #"{"usage":{"prompt_tokens":30,"completion_tokens":40},"model":"gpt-4o"}"#,
-                 wantIn: 60, wantOut: 80, wantModel: "gpt-4o"),
+                 wantIn: 30, wantOut: 40, wantModel: "gpt-4o"),
             Case(line: #"{"token_usage":{"prompt_tokens":3,"completion_tokens":4},"model_name":"qwen"}"#,
-                 wantIn: 6, wantOut: 8, wantModel: "qwen"),
+                 wantIn: 3, wantOut: 4, wantModel: "qwen"),
             Case(line: #"{"usage_metadata":{"input_tokens":5,"output_tokens":6},"modelId":"deepseek"}"#,
                  wantIn: 5, wantOut: 6, wantModel: "deepseek"),
         ]
@@ -62,7 +80,7 @@ final class JsonlParserTests: XCTestCase {
         {"usageMetadata":{"promptTokenCount":7,"candidatesTokenCount":9,"cachedContentTokenCount":3},"timestamp":1725000000.0}
         """
         let p = eng().parseAdditiveLine(data(line))
-        XCTAssertEqual(p?.inputTokens, 7)
+        XCTAssertEqual(p?.inputTokens, 4)
         XCTAssertEqual(p?.outputTokens, 9)
         XCTAssertEqual(p?.cacheReadTokens, 3)
     }
@@ -70,9 +88,7 @@ final class JsonlParserTests: XCTestCase {
     func testAdditive_openAICachedTokensDetail() {
         let line = #"{"usage":{"prompt_tokens":100,"completion_tokens":10,"prompt_tokens_details":{"cached_tokens":60}}}"#
         let p = eng().parseAdditiveLine(data(line))
-        // Input doubles via the openai+gemini overlap documented above;
-        // cache_read comes only from the details block.
-        XCTAssertEqual(p?.inputTokens, 200)
+        XCTAssertEqual(p?.inputTokens, 40)
         XCTAssertEqual(p?.cacheReadTokens, 60)
     }
 
@@ -83,17 +99,10 @@ final class JsonlParserTests: XCTestCase {
         XCTAssertEqual(eng().parseAdditiveLine(data(costBlock))?.explicitCost ?? -1, 1.25, accuracy: 1e-9)
     }
 
-    func testAdditive_charCountFallback() {
-        // 8 chars, no usage: est max(1, 8/4) = 2 input tokens (HUMAN type).
-        let human = #"{"content":"abcdefgh","type":"HUMAN"}"#
-        let p = eng().parseAdditiveLine(data(human))
-        XCTAssertEqual(p?.inputTokens, 2)
-        XCTAssertEqual(p?.outputTokens, 0)
-        // PLANNER_RESPONSE routes the estimate to output.
-        let planner = #"{"content":"abcdefgh","type":"PLANNER_RESPONSE"}"#
-        let q = eng().parseAdditiveLine(data(planner))
-        XCTAssertEqual(q?.outputTokens, 2)
-        XCTAssertEqual(q?.inputTokens, 0)
+    func testAdditive_requiresReportedUsageOrCost() {
+        XCTAssertNil(eng().parseAdditiveLine(data(#"{"content":"abcdefgh","type":"HUMAN"}"#)))
+        XCTAssertNil(eng().parseAdditiveLine(data(#"{"usage":{"prompt_tokens":null},"content":"abcdefgh"}"#)))
+        XCTAssertEqual(eng().parseAdditiveLine(data(#"{"usage":{"prompt_tokens":0},"content":"abcdefgh"}"#))?.inputTokens, 0)
     }
 
     func testAdditive_messageIdFallbackAndMillisTimestamp() {
@@ -246,7 +255,7 @@ final class JsonlParserTests: XCTestCase {
         let got = e.codexAccept(UsageEngine.CodexWatermark(input: 100, output: 50, cached: 10, reasoning: 5),
                                 last: UsageEngine.CodexWatermark(input: 100, output: 50, cached: 10, reasoning: 5),
                                 state: &st)
-        XCTAssertEqual(got, 165)
+        XCTAssertEqual(got, 150)
         XCTAssertEqual(st.watermark.input, 100)
     }
 

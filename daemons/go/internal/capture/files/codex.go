@@ -40,6 +40,11 @@ func (e *Engine) parseCodexLine(line []byte) *codexParsed {
 		if !ok {
 			return codexWatermark{}, false
 		}
+		_, hasInput := u["input_tokens"].(float64)
+		_, hasOutput := u["output_tokens"].(float64)
+		if !hasInput && !hasOutput {
+			return codexWatermark{}, false
+		}
 		cachedA := usage.JSONInt(u, "cached_input_tokens")
 		cachedB := usage.JSONInt(u, "cache_read_input_tokens")
 		cached := cachedA

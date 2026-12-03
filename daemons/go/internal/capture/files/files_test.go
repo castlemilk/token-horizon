@@ -6,7 +6,9 @@ package files
 // and the annotation consolidators.
 
 import (
+	"bytes"
 	"database/sql"
+	"encoding/json"
 	"github.com/castlemilk/token-horizon/daemons/go/internal/usage"
 	"os"
 	"path/filepath"
@@ -398,5 +400,62 @@ func TestPollerGating(t *testing.T) {
 	t.Setenv("TH_FILE_POLL", "1")
 	if !p.Enabled() {
 		t.Fatal("TH_FILE_POLL=1 forces polling")
+	}
+}
+
+func TestSharedAccountingContract(t *testing.T) {
+	var fixture struct {
+		Codex, CodexUnreported, Chat json.RawMessage
+		CodexTotal                   int64
+	}
+	data, err := os.ReadFile("../../../../../clients/macos/Tests/TokenHorizonPerfTests/Fixtures/token-accounting.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(data, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	e := testHome(t)
+	dir := filepath.Join(e.Home, ".codex", "sessions")
+	if err = os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	line, err := json.Marshal(fixture.Codex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unreported, err := json.Marshal(fixture.CodexUnreported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An empty report between two equal cumulative snapshots must not reset the watermark.
+	records := bytes.Join([][]byte{line, unreported, line, nil}, []byte("\n"))
+	if err = os.WriteFile(filepath.Join(dir, "fixture.jsonl"), records, 0600); err != nil {
+		t.Fatal(err)
+	}
+	buckets := e.scanCodex([]string{"~/.codex/sessions"})
+	if len(buckets) != 1 {
+		t.Fatalf("expected one hour, got %d", len(buckets))
+	}
+	for _, b := range buckets {
+		if b.Breakdown.Total() != fixture.CodexTotal || b.Breakdown.CacheRead != 800 || b.Breakdown.Reasoning != 50 {
+			t.Fatalf("codex: %+v", b)
+		}
+	}
+	var chat map[string]json.RawMessage
+	if err = json.Unmarshal(fixture.Chat, &chat); err != nil {
+		t.Fatal(err)
+	}
+	chat["token_usage"] = chat["usage"]
+	line, err = json.Marshal(chat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := e.parseAdditiveLine(line)
+	if p == nil || p.breakdown.Total() != fixture.CodexTotal || p.breakdown.CacheRead != 800 || p.breakdown.Reasoning != 50 {
+		t.Fatalf("chat: %+v", p)
+	}
+	if e.parseAdditiveLine([]byte(`{"usage":{"input_tokens":null}}`)) != nil || e.parseAdditiveLine([]byte(`{"usage":{"input_tokens":0}}`)) == nil {
+		t.Fatal("absent and zero reports must remain distinguishable")
 	}
 }

@@ -242,54 +242,61 @@ func responsesUsage(objects []map[string]any) Usage {
 	return Usage{Source: TokenAbsent}
 }
 
-// anthropicUsage accumulates input from message_start and output from
-// message deltas across an SSE stream (or a single non-streaming object).
+// Messages input, cache creation and cache reads are disjoint categories.
+// Output on message_delta is cumulative. Later frames can omit earlier fields.
+type messageUsage struct {
+	Input   *int           `json:"input_tokens,omitempty"`
+	Read    *int           `json:"cache_read_input_tokens,omitempty"`
+	Write   *int           `json:"cache_creation_input_tokens,omitempty"`
+	Output  *int           `json:"output_tokens,omitempty"`
+	Details map[string]int `json:"output_tokens_details,omitempty"`
+}
+
+func (m *messageUsage) observe(fields map[string]any) {
+	read := func(key string, into **int) {
+		if count, ok := fields[key].(float64); ok && count >= 0 {
+			*into = intPtr(int(count))
+		}
+	}
+	read("input_tokens", &m.Input)
+	read("cache_read_input_tokens", &m.Read)
+	read("cache_creation_input_tokens", &m.Write)
+	read("output_tokens", &m.Output)
+	details := strMap(fields["output_tokens_details"])
+	for _, key := range []string{"thinking_tokens", "reasoning_tokens"} {
+		if count, ok := details[key].(float64); ok && count >= 0 {
+			m.Details = map[string]int{"thinking_tokens": int(count)}
+			break
+		}
+	}
+}
+
 func anthropicUsage(objects []map[string]any) Usage {
-	var input, cacheRead *int
-	var reasoning *int
-	output := 0
-	sawOutput := false
-	accumulate := func(usage map[string]any) {
-		if v, ok := num(usage["input_tokens"]); ok {
-			input = intPtr(v)
-		}
-		if v, ok := num(usage["cache_read_input_tokens"]); ok {
-			cacheRead = intPtr(v)
-		}
-		if v, ok := num(usage["output_tokens"]); ok {
-			output += v
-			sawOutput = true
-		}
-		if details := strMap(usage["output_tokens_details"]); details != nil {
-			if v, ok := num(details["reasoning_tokens"]); ok {
-				reasoning = intPtr(v)
-			}
-		}
-	}
+	var counts messageUsage
 	for _, obj := range objects {
-		if message := strMap(obj["message"]); message != nil {
-			if usage := strMap(message["usage"]); usage != nil {
-				accumulate(usage)
-			}
-		}
-		if usage := strMap(obj["usage"]); usage != nil {
-			accumulate(usage)
-		}
+		counts.observe(strMap(strMap(obj["message"])["usage"]))
+		counts.observe(strMap(obj["usage"]))
 	}
-	if input == nil && !sawOutput {
+	if counts.Input == nil && counts.Output == nil && counts.Read == nil && counts.Write == nil && counts.Details == nil {
 		return Usage{Source: TokenAbsent}
 	}
-	u := Usage{Source: TokenAccumulated, InputTokens: input, CachedTokens: cacheRead, ReasoningTokens: reasoning}
-	if sawOutput {
-		u.OutputTokens = intPtr(output)
+	u := Usage{Source: TokenAccumulated, UncachedInputTokens: counts.Input, OutputTokens: counts.Output,
+		CachedTokens: counts.Read, CacheWriteTokens: counts.Write}
+	if reasoning, ok := counts.Details["thinking_tokens"]; ok {
+		u.ReasoningTokens = intPtr(reasoning)
 	}
-	switch {
-	case input != nil && sawOutput:
-		u.TotalTokens = intPtr(*input + output)
-	case input != nil:
-		u.TotalTokens = intPtr(*input)
-	case sawOutput:
-		u.TotalTokens = intPtr(output)
+	if counts.Input != nil {
+		input := *counts.Input
+		if counts.Read != nil {
+			input += *counts.Read
+		}
+		if counts.Write != nil {
+			input += *counts.Write
+		}
+		u.InputTokens = intPtr(input)
+		if counts.Output != nil {
+			u.TotalTokens = intPtr(input + *counts.Output)
+		}
 	}
 	return u
 }
@@ -838,8 +845,14 @@ func Rollup(traces []Trace, windowHours int, since time.Time) Stats {
 		tools, retries := 0, 0
 		cost := 0.0
 		var modelCoverage TokenCoverage
+		costBreakdownIncomplete := false
 		for _, t := range list {
 			modelCoverage.observe(t)
+			// The catalog has no cache-write tariff. Pre-v1 Messages traces
+			// also lack the information needed to price inclusive inputs.
+			if (t.Endpoint == EndpointMessages && t.UsageVersion == 0) || (t.Usage.CacheWriteTokens != nil && *t.Usage.CacheWriteTokens > 0) {
+				costBreakdownIncomplete = true
+			}
 			if t.ErrorClass != ErrNone {
 				errs++
 			}
@@ -870,7 +883,7 @@ func Rollup(traces []Trace, windowHours int, since time.Time) Stats {
 			rate = float64(tools) / float64(len(list))
 		}
 		byModel = append(byModel, ModelStats{
-			Provider: g.provider, Model: g.model, TokenCoverage: modelCoverage,
+			Provider: g.provider, Model: g.model, TokenCoverage: modelCoverage, CostBreakdownIncomplete: costBreakdownIncomplete,
 			Requests: len(list), ErrorCount: errs,
 			InputTokens: ins, OutputTokens: outs, CachedTokens: cached,
 			AvgTTFTMs: avg(tts), AvgTokPerSec: avgTokPerSec(list),

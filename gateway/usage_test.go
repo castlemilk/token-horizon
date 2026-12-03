@@ -1,6 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -160,8 +166,8 @@ func TestAnthropicUsageSSE(t *testing.T) {
 		"data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":25}}\n\n" +
 		"event: message_stop\ndata: {\"type\":\"message_stop\"}\n"
 	u := ExtractUsage(ProviderAnthropic, EndpointMessages, []byte(sse))
-	if u.Source != TokenAccumulated || *u.InputTokens != 120 || *u.OutputTokens != 25 ||
-		*u.TotalTokens != 145 || *u.CachedTokens != 100 {
+	if u.Source != TokenAccumulated || *u.InputTokens != 220 || *u.OutputTokens != 25 ||
+		*u.TotalTokens != 245 || *u.CachedTokens != 100 {
 		t.Fatalf("%+v", u)
 	}
 }
@@ -284,5 +290,72 @@ func TestRollup(t *testing.T) {
 	}
 	if empty := Rollup(nil, 24, testTime()); empty.Requests != 0 || empty.ByModel == nil {
 		t.Fatalf("%+v", empty)
+	}
+}
+
+func TestSharedAccountingContract(t *testing.T) {
+	var fixture struct {
+		Chat                                    json.RawMessage
+		Messages                                []json.RawMessage
+		CodexTotal, MessageTotal, MessageOutput int
+	}
+	data, err := os.ReadFile("../clients/macos/Tests/TokenHorizonPerfTests/Fixtures/token-accounting.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	chat := ExtractUsage(ProviderOpenAI, EndpointChatCompletions, fixture.Chat)
+	if chat.TotalTokens == nil || *chat.TotalTokens != fixture.CodexTotal || *chat.CachedTokens != 800 || *chat.ReasoningTokens != 50 {
+		t.Fatalf("chat: %+v", chat)
+	}
+	var wire bytes.Buffer
+	var observer streamMetadata
+	for _, raw := range fixture.Messages {
+		var frame bytes.Buffer
+		if err := json.Compact(&frame, raw); err != nil {
+			t.Fatal(err)
+		}
+		line := []byte("data: " + frame.String() + "\n\n")
+		wire.Write(line)
+		observer.write(line)
+	}
+	for _, body := range [][]byte{wire.Bytes(), observer.finish()} {
+		u := ExtractUsage(ProviderAnthropic, EndpointMessages, body)
+		if u.TotalTokens == nil || *u.TotalTokens != fixture.MessageTotal || *u.OutputTokens != fixture.MessageOutput ||
+			*u.UncachedInputTokens != 10 || *u.InputTokens != 24 || *u.CacheWriteTokens != 6 || *u.CachedTokens != 8 || *u.ReasoningTokens != 5 {
+			t.Fatalf("messages: %+v", u)
+		}
+	}
+	// Exercise the normal relay and storage path with and without the terminal event.
+	for _, ended := range []bool{false, true} {
+		body := wire.String()
+		if !ended {
+			body = body[:strings.LastIndex(body, "data:")]
+		}
+		_, proxy, store, _ := testSetup(t, nil)
+		proxy.proxy.Transport = metadataTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 200, Request: r, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})
+		recorder := httptest.NewRecorder()
+		proxy.ServeHTTP(recorder, httptest.NewRequest("POST", "/v1/messages", strings.NewReader(`{"model":"claude-fixture","stream":true}`)))
+		traces := store.Recent(1, TraceFilter{})
+		if recorder.Body.String() != body || len(traces) != 1 {
+			t.Fatalf("ended=%v: response changed or trace missing", ended)
+		}
+		tr := traces[0]
+		coverage, completion := "partial", "partial"
+		if ended {
+			coverage, completion = "reported", "complete"
+		}
+		if tr.UsageCoverage != coverage || tr.CompletionState != completion || tr.UsageVersion != 1 ||
+			tr.Usage.OutputTokens == nil || *tr.Usage.OutputTokens != fixture.MessageOutput {
+			t.Fatalf("ended=%v: %+v", ended, tr)
+		}
+	}
+	missing := ExtractUsage(ProviderAnthropic, EndpointMessages, []byte(`{"usage":{"output_tokens":null,"cache_creation_input_tokens":0}}`))
+	if missing.TotalTokens != nil || missing.InputTokens != nil || missing.OutputTokens != nil || missing.CacheWriteTokens == nil || *missing.CacheWriteTokens != 0 {
+		t.Fatalf("partial counts: %+v", missing)
 	}
 }

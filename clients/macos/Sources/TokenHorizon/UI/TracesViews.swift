@@ -335,7 +335,7 @@ struct TracesTabView: View {
                                        color: .white.opacity(0.6), size: 7.5).frame(width: 80, alignment: .trailing)
                         MonospacedText(text: m.avgTtftMs.map { fmtMs($0) } ?? "--", color: .orange, size: 7.5).frame(width: 44, alignment: .trailing)
                         MonospacedText(text: m.avgTokPerSec.map { String(format: "%.0f t/s", $0) } ?? "--", color: .green, size: 7.5).frame(width: 48, alignment: .trailing)
-                        if m.hasCompleteIO, let cost = store.estimatedCost(provider: m.provider, model: m.model,
+                        if m.hasCompleteIO, m.costBreakdownIncomplete == false, let cost = store.estimatedCost(provider: m.provider, model: m.model,
                                                           input: m.inputTokens, output: m.outputTokens, cached: m.cachedTokens), cost > 0 {
                             MonospacedText(text: fmtCost(cost), color: .yellow, size: 7.5).frame(width: 44, alignment: .trailing)
                         } else {
@@ -389,7 +389,7 @@ struct TracesTabView: View {
         guard let stats = store.stats, stats.hasCompleteIO else { return nil }
         var total = 0.0
         for model in stats.byModel {
-            guard let cost = store.estimatedCost(provider: model.provider, model: model.model,
+            guard model.costBreakdownIncomplete == false, let cost = store.estimatedCost(provider: model.provider, model: model.model,
                                                  input: model.inputTokens, output: model.outputTokens,
                                                  cached: model.cachedTokens) else { return nil }
             total += cost
@@ -519,6 +519,12 @@ private struct TraceDetailView: View {
             HStack(spacing: 10) {
                 MonospacedText(text: "in \(t.usage.inputTokens.map(String.init) ?? "–") out \(t.usage.outputTokens.map(String.init) ?? "–") cached \(t.usage.cachedTokens.map(String.init) ?? "–") (\(t.usage.source))",
                                color: .secondary, size: 8)
+                if let written = t.usage.cacheWriteTokens {
+                    MonospacedText(text: "Cache writes " + String(written), color: .secondary, size: 8)
+                }
+                if t.endpoint == "messages", t.usageVersion == nil {
+                    MonospacedText(text: "Legacy Messages counts", color: .secondary, size: 8)
+                }
                 if let rid = t.providerRequestId { MonospacedText(text: "rid \(rid)", color: .white.opacity(0.4), size: 7.5) }
             }
             if let state = t.completionState {

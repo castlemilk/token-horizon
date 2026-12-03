@@ -340,7 +340,7 @@ final class TokenCountingAccuracyTests: XCTestCase {
     }
 
     /// Codex suspects: an unknown usage event type, a record whose usage
-    /// dict yields a zero watermark (renamed fields), and an info block
+    /// dict has only renamed fields, and an info block
     /// without the expected usage keys. Known-good lines don't flag.
     func testParserHealth_codexDriftFlagged() {
         let now = ISO8601DateFormatter().string(from: Date())
@@ -358,8 +358,8 @@ final class TokenCountingAccuracyTests: XCTestCase {
         let health = e.parserHealthLocked().first { $0.source == "codex" }
         XCTAssertEqual(health?.files, 1)
         XCTAssertEqual(health?.linesRead, 5)
-        // rec1 + zero-watermark record (parsed but drifted) + model-only line
-        XCTAssertEqual(health?.parsed, 3)
+        // Only the valid record and the model-only event were parsed.
+        XCTAssertEqual(health?.parsed, 2)
         XCTAssertEqual(health?.suspect, 3)
     }
 
@@ -401,7 +401,7 @@ final class TokenCountingAccuracyTests: XCTestCase {
         _ = e.scanAdditive(dirs: [root], state: &state, prefix: "claude")
         let st = state.values.first
         XCTAssertEqual(st?.linesRead, 3)
-        XCTAssertEqual(st?.parsedLines, 0)
+        XCTAssertEqual(st?.parsedLines, 2, "Both explicit zero reports were recognized")
         XCTAssertEqual(st?.suspectLines, 1) // only the renamed-fields line
     }
 

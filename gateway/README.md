@@ -139,6 +139,13 @@ A connection ending without its protocol terminal event is partial, not a
 successful complete stream. Missing usage stays unavailable, not zero. Reported
 token counts are not billed spend; `estCostUSD` remains unavailable.
 
+New traces carry `usageVersion: 1`. Messages input includes the provider's
+uncached input, cache reads and cache writes. The component counts remain
+available separately. Messages output uses the latest reported cumulative
+counter, including thinking tokens. A missing counter stays absent. A
+partial stream retains the counters seen before disconnection. Older Messages
+traces retain their recorded values and count as partial in rollups.
+
 Codex model traffic can use a named custom provider in the **user** configuration.
 The following is an opt-in example for an API-key HTTP Responses session; it is
 not installed or activated by Token Horizon:

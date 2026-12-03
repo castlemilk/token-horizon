@@ -9,13 +9,14 @@ import (
 // bounded trace-body prefix. It keeps counters/IDs, never generated text.
 // Oversized frames are skipped explicitly; forwarding is always unchanged.
 type streamMetadata struct {
-	line       []byte
-	dropping   bool
-	skipped    bool
-	complete   bool
-	model      string
-	responseID string
-	frames     map[string][]byte
+	line         []byte
+	dropping     bool
+	skipped      bool
+	complete     bool
+	model        string
+	responseID   string
+	messageDelta messageUsage
+	frames       map[string][]byte
 }
 
 func (s *streamMetadata) write(b []byte) {
@@ -105,6 +106,10 @@ func (s *streamMetadata) observe(line []byte) {
 	case "usage", "message_start", "message_delta", "response.completed", "response.incomplete", "response.failed":
 	default:
 		key = "usage"
+	}
+	if key == "message_delta" {
+		s.messageDelta.observe(strMap(obj["usage"]))
+		metadata["usage"] = s.messageDelta
 	}
 	data, err := json.Marshal(metadata)
 	if err != nil || len(data) > 32*1024 {
