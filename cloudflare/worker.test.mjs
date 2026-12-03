@@ -2643,3 +2643,143 @@ it('projects stored analytics, shared reports and ownership errors to their inte
   await payload('/api/share?handle=fixture&format=json');
   await payload('/api/share/list?handle=fixture', 403, { 'X-Google-Token': 'google:other' });
 });
+
+describe('Provisioned private workspace reports', () => {
+  async function setup() {
+    const { workspaceFixture, sessionCookie } = await import('./fixtures/workspace-reports.mjs');
+    const f = workspaceFixture(), bucket = mockR2Store(), values = new Map();
+    const env = { PRIVATE_WORKSPACES: bucket, OAUTH_KV: { put: (k,v) => values.set(k,v), get: k => values.get(k) } };
+    await bucket.put(f.key, JSON.stringify(f.state));
+    const publisher = await sessionCookie(env.OAUTH_KV, 'google', 'publisher');
+    const reader = await sessionCookie(env.OAUTH_KV, 'github', 'reader');
+    const operator = await sessionCookie(env.OAUTH_KV, 'google', 'operator');
+    const origin = 'https://token-horizon.dev';
+    const call = (path, cookie, method = 'GET', body, extra = {}) => worker.fetch(new Request(origin + path, {
+      method, headers: { Origin: origin, Cookie: cookie || '', 'Content-Type': 'application/json', ...extra },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }), env);
+    const edit = async change => {
+      const object = await bucket.get(f.key), state = await object.json();
+      change(state);
+      assert.ok(await bucket.put(f.key, JSON.stringify(state), { onlyIf: { etagMatches: object.etag } }));
+    };
+    return { ...f, env, bucket, publisher, reader, operator, call, edit };
+  }
+
+  it('binds each report to the current tenant, audience, verified subject and usage period', async () => {
+    const f = await setup();
+    assert.equal((await f.call(f.route, f.operator)).status, 404);
+    assert.equal((await f.call(f.route, f.reader, 'POST', f.body)).status, 404);
+    assert.equal((await f.call(f.route, f.publisher, 'POST', f.body, { Origin: 'https://elsewhere.test' })).status, 403);
+    const created = await f.call(f.route, f.publisher, 'POST', f.body);
+    assert.equal(created.status, 201);
+    const { url, id } = await created.json(), path = '/api' + url;
+    const read = await f.call(path, f.reader);
+    assert.equal(read.status, 200);
+    assert.equal(read.headers.get('Cache-Control'), 'private, no-store');
+    const contents = await read.json();
+    assert.deepEqual(Object.keys(contents.report).sort(), ['audience','expiresAt','fromHour','inputTokens','outputTokens','untilHour']);
+    assert.equal(contents.report.inputTokens, 800);
+    assert.equal(contents.report.outputTokens, 0);
+    assert.equal((await f.call(path, f.operator)).status, 404);
+    assert.equal((await f.call(path.replace(f.state.id, crypto.randomUUID()), f.reader)).status, 404);
+    assert.equal((await f.call(path)).status, 401);
+    assert.equal((await f.call(path.replace(id, crypto.randomUUID()))).status, 401);
+    const html = await f.call(url, f.reader);
+    assert.match(await html.text(), /Workspace usage report/);
+    const retry = await f.call(f.route, f.publisher, 'POST', f.body);
+    assert.equal(retry.status, 200);
+    assert.equal((await retry.json()).id, id);
+    assert.equal((await f.call(path, f.reader, 'DELETE')).status, 404);
+    assert.equal((await f.call(path, f.publisher, 'DELETE')).status, 200);
+    assert.equal((await f.call(f.route, f.publisher, 'POST', f.body)).status, 409);
+    const replacement = await f.call(f.route, f.publisher, 'POST', { ...f.body, requestId: crypto.randomUUID() });
+    assert.notEqual((await replacement.json()).id, id);
+    assert.equal((await f.call(path, f.reader)).status, 404);
+  });
+
+  it('keeps a real member of workspace B out of A despite an identically named audience', async () => {
+    const f = await setup();
+    const { workspaceFixture } = await import('./fixtures/workspace-reports.mjs');
+    const b = workspaceFixture();
+    await f.bucket.put(b.key, JSON.stringify(b.state));
+    const aLink = await (await f.call(f.route, f.publisher, 'POST', f.body)).json();
+    const bLink = await (await f.call(b.route, f.publisher, 'POST', b.body)).json();
+    await f.edit(a => { delete a.grants['github:reader']; });
+    assert.equal((await f.call('/api' + aLink.url, f.reader)).status, 404);
+    assert.equal((await f.call('/api' + bLink.url, f.reader)).status, 200);
+    assert.equal((await f.call(b.route + '/' + aLink.id, f.reader)).status, 404);
+    assert.equal((await f.call(f.route, f.publisher, 'POST', { ...f.body, audienceId: b.aud })).status, 404);
+    f.env.PRIVATE_WORKSPACES = { get: async () => { throw new Error('offline'); } };
+    const unavailable = await f.call('/api' + bLink.url, f.reader);
+    assert.equal(unavailable.status, 503);
+    assert.deepEqual(Object.keys(await unavailable.json()), ['error']);
+  });
+
+  it('invalidates old links on reader regrant, audience edits, publisher revocation, correction or expiry', async () => {
+    const changes = [
+      (f,s) => { s.grants['github:reader'].revision++; },
+      (f,s) => { s.audiences[f.aud].revision++; },
+      (f,s) => { delete s.grants['google:publisher']; },
+      (f,s) => { s.snapshots[f.snapshot].revision++; },
+      (f,s) => { s.snapshots[f.snapshot].expiresAt = Date.now() - 1; }
+    ];
+    for (const change of changes) {
+      const f = await setup();
+      const report = await (await f.call(f.route, f.publisher, 'POST', f.body)).json(), path = '/api' + report.url;
+      assert.equal((await f.call(path, f.reader)).status, 200);
+      await f.edit(s => change(f,s));
+      assert.equal((await f.call(path, f.reader)).status, 404);
+    }
+  });
+
+  it('rechecks grants after a conditional write conflict, and never reads the public bucket as a fallback', async () => {
+    const f = await setup();
+    const put = f.bucket.put.bind(f.bucket);
+    let revoke = true;
+    f.bucket.put = async (...args) => {
+      if (revoke) {
+        revoke = false;
+        await f.edit(s => { s.grants['google:publisher'].publishReports = false; });
+      }
+      return put(...args);
+    };
+    assert.equal((await f.call(f.route, f.publisher, 'POST', f.body)).status, 404);
+    assert.deepEqual((await (await f.bucket.get(f.key)).json()).reports, {});
+    f.env.LEADERBOARD_BUCKET = f.bucket;
+    delete f.env.PRIVATE_WORKSPACES;
+    assert.equal((await f.call(f.route, f.publisher)).status, 404);
+  });
+
+  it('revokes a departing member immediately and preserves one owner across simultaneous departures', async () => {
+    const f = await setup();
+    await f.edit(s => { s.grants['google:publisher'].owner = true; s.grants['google:operator'].owner = true; });
+    const membership = f.route.replace(/reports$/, 'membership');
+    const share = await (await f.call(f.route, f.publisher, 'POST', f.body)).json();
+    assert.equal((await f.call(membership, f.reader, 'DELETE')).status, 200);
+    assert.equal((await f.call('/api' + share.url, f.reader)).status, 404);
+    const results = await Promise.all([f.publisher, f.operator].map(cookie => f.call(membership, cookie, 'DELETE')));
+    assert.deepEqual(results.map(r => r.status).sort(), [200,409]);
+    const current = await (await f.bucket.get(f.key)).json();
+    assert.equal(Object.values(current.grants).filter(g => g.owner).length, 1);
+    assert.equal(current.grants['github:reader'].revision, 2);
+  });
+
+  it('requires a bounded, explicit selection and shows the publisher only eligible periods and audiences', async () => {
+    const f = await setup(), path = f.route.slice(4);
+    assert.equal((await f.call(f.route, f.publisher, 'POST', { ...f.body, snapshotRevision: 2 })).status, 409);
+    assert.equal((await f.call(f.route, f.publisher, 'POST', { ...f.body, namedUsage: true })).status, 400);
+    assert.equal((await f.call(f.route, f.publisher, 'POST', { ...f.body, audienceId: [f.aud] })).status, 400);
+    assert.equal((await f.call(f.route, f.publisher, 'POST', { padding: 'x'.repeat(2048) })).status, 413);
+    const publisher = await f.call(path, f.publisher);
+    assert.match(await publisher.text(), /Create report link/);
+    const form = new URLSearchParams({ requestId: f.body.requestId, snapshot: f.snapshot + '/3', audience: f.aud + '/2' });
+    const create = await worker.fetch(new Request('https://token-horizon.dev' + path, { method: 'POST', body: form,
+      headers: { Cookie: f.publisher, Origin: 'https://token-horizon.dev' } }), f.env);
+    assert.equal(create.status, 303);
+    const url = create.headers.get('Location');
+    assert.equal((await f.call(url, f.reader)).status, 200);
+    assert.equal((await f.call(url + '/revoke', f.publisher, 'POST')).status, 303);
+    assert.equal((await f.call(url, f.reader)).status, 404);
+  });
+});
