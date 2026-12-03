@@ -31,28 +31,36 @@ enum ModelsPipeline {
         var baseKey: String
     }
 
-    /// Cheap O(n) content fingerprint of the usage inputs.
-    ///
-    /// Catalog-side change detection only carries *counts* + `revision`, so
-    /// per-model token totals, spend and local tok/s (all refreshed every few
-    /// seconds) would never invalidate the MODELS tab's recompute key — the
-    /// USAGE column, footer `used`/`spend` stats, the `USED` scope count and
-    /// top picks would stay frozen until some unrelated count changed. Callers
-    /// fold this into their key instead.
+    /// Main-thread state for the Models tab. Rows, facet counts and picks always
+    /// come from one completed pipeline run, even when searches finish out of order.
+    struct DashboardCache {
+        private var requestedKey: String?
+        private var generation: UInt64 = 0
+        private(set) var result: Result?
+
+        mutating func begin(key: String, force: Bool = false) -> UInt64? {
+            guard force || requestedKey != key else { return nil }
+            requestedKey = key
+            generation += 1
+            return generation
+        }
+
+        mutating func publish(_ result: Result, for request: UInt64) {
+            guard request == generation else { return }
+            self.result = result
+        }
+
+        func count(for scope: ModelFilterScope) -> Int {
+            result?.scopeCounts[scope] ?? 0
+        }
+    }
+
+    /// Preserve publish-order independence while associating usage with the model
+    /// that produced it. Equal totals can describe different active models.
     static func usageContentFingerprint(usageModels: [ModelUsage], syntheticModels: [ModelUsage]) -> String {
-        var tokens = 0
-        var spend = 0
-        for m in usageModels {
-            tokens &+= m.tokensAll
-            spend &+= Int(m.cost * 1000.0)
-            spend &+= Int(m.estCost * 1000.0)
-        }
-        var speed = 0
-        for s in syntheticModels {
-            if let t = s.tokPerSec { speed &+= Int(t * 10.0) }
-            if let p = s.promptTokPerSec { speed &+= Int(p * 10.0) }
-        }
-        return "\(tokens)#\(spend)#\(speed)"
+        let usage = usageModels.reduce(0) { $0 &+ $1.hashValue }
+        let synthetic = syntheticModels.reduce(0) { $0 &+ $1.hashValue }
+        return "\(usage)#\(synthetic)"
     }
 
     /// Full recompute key for the MODELS tab. Built only from cheap scalar

@@ -1,117 +1,53 @@
 import XCTest
 @testable import TokenHorizon
 
-/// Regression guard for the "countForScope × 6 per view update" bug.
-/// This test ensures that the scope counts are computed once and cached,
-/// not recomputed on every view body evaluation.
 final class ScopeCountsCachingTests: XCTestCase {
-
-    /// Simulates a view body evaluating `countForScope(scope)` 6 times.
-    /// With the fix, the scope counts must come from a cached `@State` dictionary,
-    /// not from re-running 6 filter+count passes on the base array each time.
-    /// The test asserts that:
-    ///   1. Scope counts are computed once
-    ///   2. Subsequent reads are O(1) (dictionary lookup), not O(n)
-    static let scopeLookupBudgetNanoseconds: UInt64 = 100_000  // 100µs per lookup
-
-    private static var base: [ModelRow] = []
-    private static var loaded = false
-
-    override class func setUp() {
-        super.setUp()
-        if !loaded { loadBase() }
+    private func usage(_ name: String, tokens: Int) -> ModelUsage {
+        ModelUsage(provider: "openai", model: name, tokensAll: tokens, tokensToday: tokens,
+                   cost: 0, messages: 0, free: false)
     }
 
-    private static func loadBase() {
-        let url = Bundle.module.url(forResource: "catalog-7300", withExtension: "json", subdirectory: "Fixtures")
-            ?? Bundle.module.url(forResource: "catalog-7300", withExtension: "json")
-        guard let url = url, let data = try? Data(contentsOf: url),
-              let entries = try? JSONDecoder().decode([ModelCatalog.Entry].self, from: data) else {
-            XCTFail("catalog-7300 fixture not found")
-            return
-        }
-        let r = ModelsPipeline.compute(search: "", scope: .all, sortColumn: .model, sortAscending: true, catalog: entries, syntheticModels: [], usageModels: [])
-        base = r.base
-        loaded = true
+    private func result(_ models: [ModelUsage], search: String = "") -> ModelsPipeline.Result {
+        let local = ModelUsage(provider: "ollama", model: "qwen:7b", tokensAll: 0,
+                               tokensToday: 0, cost: 0, messages: 0, free: true, isLocal: true)
+        return ModelsPipeline.compute(search: search, scope: .all, sortColumn: .model, sortAscending: true,
+                                      catalog: [], syntheticModels: [local], usageModels: models)
     }
 
-    /// The bug was: countForScope(scope) ran `base.filter { ... }.count` 5 times per scope,
-    /// called 6 times per view body evaluation = 30 filter+count passes per frame.
-    /// The fix: precompute once via ModelsPipeline, store in `@State` dictionary,
-    /// read with O(1) dictionary lookup.
-    func testCachedScopeCounts_areConstantTimeLookup() {
-        Self.loadBase()
-        let base = Self.base
-        // The fixture repeats every model across ~11 providers, so the deduped
-        // catalog is one row per distinct model (658 of them) — the guard is
-        // against a pipeline that collapses the catalog to nothing.
-        XCTAssertGreaterThan(base.count, 500)
-
-        // Precompute scope counts (this is what recomputeFilteredRows does on background)
-        let precomputed: [ModelFilterScope: Int] = [
-            .all: base.count,
-            .cloud: base.filter { !$0.isLocal }.count,
-            .local: base.filter { $0.isLocal }.count,
-            .freeOpen: base.filter { $0.isFree || $0.isLocal }.count,
-            .benchmarked: base.filter { $0.sweScore != nil || $0.lcbScore != nil }.count,
-            .active: base.filter { $0.usage.tokensAll > 0 || $0.usage.cost > 0 }.count,
-        ]
-
-        // Simulate view body evaluating countForScope × 6 (one per scope in ForEach)
-        measure {
-            for scope in ModelFilterScope.allCases {
-                _ = precomputed[scope] ?? 0
-            }
-        }
-
-        // Verify that the buggy "recompute on every call" path would be slower than the cached path.
-        // This is a smoke test: if the cached lookup is faster than recomputation, the optimization holds.
-        let cachedLookupTime: TimeInterval = {
-            let start = DispatchTime.now()
-            for _ in 0..<10_000 {
-                for scope in ModelFilterScope.allCases {
-                    _ = precomputed[scope] ?? 0
-                }
-            }
-            return Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000
-        }()
-
-        let recomputeTime: TimeInterval = {
-            let start = DispatchTime.now()
-            for _ in 0..<10_000 {
-                for scope in ModelFilterScope.allCases {
-                    switch scope {
-                    case .all: _ = base.count
-                    case .cloud: _ = base.filter { !$0.isLocal }.count
-                    case .local: _ = base.filter { $0.isLocal }.count
-                    case .freeOpen: _ = base.filter { $0.isFree || $0.isLocal }.count
-                    case .benchmarked: _ = base.filter { $0.sweScore != nil || $0.lcbScore != nil }.count
-                    case .active: _ = base.filter { $0.usage.tokensAll > 0 || $0.usage.cost > 0 }.count
-                    }
-                }
-            }
-            return Double(DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000
-        }()
-
-        NSLog("[ScopeCountsCaching] cached=%.1fms recompute=%.1fms speedup=%.1fx",
-              cachedLookupTime, recomputeTime, recomputeTime / max(cachedLookupTime, 0.001))
-
-        XCTAssertLessThan(cachedLookupTime, recomputeTime, "cached lookup must be faster than recomputation")
-    }
-
-    func testScopeCountsDictionary_isComplete() {
-        Self.loadBase()
-        let base = Self.base
-        var counts: [ModelFilterScope: Int] = [:]
-        counts[.all] = base.count
-        counts[.cloud] = base.filter { !$0.isLocal }.count
-        counts[.local] = base.filter { $0.isLocal }.count
-        counts[.freeOpen] = base.filter { $0.isFree || $0.isLocal }.count
-        counts[.benchmarked] = base.filter { $0.sweScore != nil || $0.lcbScore != nil }.count
-        counts[.active] = base.filter { $0.usage.tokensAll > 0 || $0.usage.cost > 0 }.count
-
+    func testCachePublishesPipelineCountsAndReusesUnchangedInput() throws {
+        let rows = [usage("alpha", tokens: 10), usage("beta", tokens: 0)]
+        let key = ModelsPipeline.usageContentFingerprint(usageModels: rows, syntheticModels: [])
+        var cache = ModelsPipeline.DashboardCache()
+        let first = try XCTUnwrap(cache.begin(key: key))
+        XCTAssertNil(cache.begin(key: key), "An identical in-flight computation must be reused")
+        cache.publish(result(rows), for: first)
+        XCTAssertNil(cache.begin(key: key), "Reading the mounted table must reuse the published result")
+        let expected: [ModelFilterScope: Int] = [.all: 3, .cloud: 2, .local: 1, .freeOpen: 1, .benchmarked: 0, .active: 1]
         for scope in ModelFilterScope.allCases {
-            XCTAssertNotNil(counts[scope], "scope counts dictionary must contain all scopes, missing \(scope.rawValue)")
+            XCTAssertEqual(cache.result?.scopeCounts[scope], expected[scope])
+            XCTAssertEqual(cache.count(for: scope), expected[scope])
         }
+        let redistributed = [usage("alpha", tokens: 5), usage("beta", tokens: 5)]
+        let nextKey = ModelsPipeline.usageContentFingerprint(usageModels: redistributed, syntheticModels: [])
+        let next = try XCTUnwrap(cache.begin(key: nextKey))
+        cache.publish(result(redistributed), for: next)
+        XCTAssertEqual(cache.count(for: .all), 3)
+        XCTAssertEqual(cache.count(for: .active), 2)
+    }
+
+    func testCacheRetainsLatestResultAndReusesEmptySearches() throws {
+        var cache = ModelsPipeline.DashboardCache()
+        let initial = try XCTUnwrap(cache.begin(key: "A"))
+        let intermediate = try XCTUnwrap(cache.begin(key: "B"))
+        let latest = try XCTUnwrap(cache.begin(key: "A"))
+        let forced = try XCTUnwrap(cache.begin(key: "A", force: true))
+        let empty = result([], search: "no such model")
+        let populated = result([usage("alpha", tokens: 2)])
+        cache.publish(empty, for: forced)
+        for superseded in [latest, intermediate, initial] { cache.publish(populated, for: superseded) }
+        XCTAssertEqual(cache.result?.filtered.count, 0)
+        XCTAssertEqual(cache.count(for: .all), empty.base.count)
+        XCTAssertEqual(cache.count(for: .active), 0)
+        XCTAssertNil(cache.begin(key: "A"), "A completed empty search is a valid cache hit")
     }
 }

@@ -2409,18 +2409,12 @@ struct DashboardTabs: View {
     }
 
     @State private var displayedCount = 50
-    @State private var _baseRows: [ModelRow] = []
-    @State private var _filteredRows: [ModelRow] = []
-    @State private var _scopeCounts: [ModelFilterScope: Int] = [:]
-    @State private var _planCounts: [String: Int] = [:]
-    @State private var _uncoveredCount: Int = 0
-    @State private var _localCount: Int = 0
-    @State private var _lastBaseKey: String = ""
-    @State private var _topPicks: [ModelsPipeline.TopPickModel] = []
+    @State private var modelsCache = ModelsPipeline.DashboardCache()
     @State private var isTopPicksExpanded: Bool = true
 
     private var modelsTab: some View {
-        let rows = _filteredRows
+        let rows = modelsCache.result?.filtered ?? []
+        let topPicks = modelsCache.result?.topPicks ?? []
         let visibleRows = Array(rows.prefix(displayedCount))
 
         return VStack(alignment: .leading, spacing: 8) {
@@ -2453,7 +2447,7 @@ struct DashboardTabs: View {
                     Button {
                         withAnimation(.easeOut(duration: 0.15)) { modelFilterScope = scope }
                     } label: {
-                        let count = _scopeCounts[scope] ?? 0
+                        let count = modelsCache.count(for: scope)
                         HStack(spacing: 3) {
                             Text(scope.rawValue)
                             Text("\(count)")
@@ -2475,17 +2469,17 @@ struct DashboardTabs: View {
                 // Counts are faceted over the same base as the scope chips.
                 Menu {
                     Button { modelPlanFilter = .all } label: {
-                        Text("All plans  \(_scopeCounts[.all] ?? 0)")
+                        Text("All plans  \(modelsCache.count(for: .all))")
                     }
                     Divider()
                     ForEach(ModelPlanIndex.plans().plans, id: \.id) { plan in
                         Button { modelPlanFilter = .plan(plan.id) } label: {
-                            Text("\(plan.name)  \(_planCounts[plan.id] ?? 0)")
+                            Text("\(plan.name)  \(modelsCache.result?.planCounts[plan.id] ?? 0)")
                         }
                     }
                     Divider()
                     Button { modelPlanFilter = .uncovered } label: {
-                        Text("No plan  \(_uncoveredCount)")
+                        Text("No plan  \(modelsCache.result?.uncoveredCount ?? 0)")
                     }
                 } label: {
                     HStack(spacing: 3) {
@@ -2526,7 +2520,7 @@ struct DashboardTabs: View {
                 .buttonStyle(.plain)
                 .help("Toggle personal token usage & spend column")
 
-                if _localCount > 0 {
+                if (modelsCache.result?.localCount ?? 0) > 0 {
                     Button {
                         benchmarkAllLocal()
                     } label: {
@@ -2562,8 +2556,8 @@ struct DashboardTabs: View {
             }
 
             // Top Picks Panel: Top 10 Models by Performance & Cost
-            if !_topPicks.isEmpty {
-                TopPicksPanel(topPicks: _topPicks, isExpanded: $isTopPicksExpanded) { pickRow in
+            if !topPicks.isEmpty {
+                TopPicksPanel(topPicks: topPicks, isExpanded: $isTopPicksExpanded) { pickRow in
                     selectedRow = pickRow
                 }
             }
@@ -2677,7 +2671,7 @@ struct DashboardTabs: View {
     }
 
     private func benchmarkAllLocal() {
-        for r in _filteredRows.filter({ $0.isLocal }) { OllamaClient.benchmark(model: r.localModelName) }
+        for r in modelsCache.result?.filtered ?? [] where r.isLocal { OllamaClient.benchmark(model: r.localModelName) }
     }
 
     private func tableHeaderCell(title: String, column: ModelTableColumn, width: CGFloat? = nil, alignment: Alignment = .trailing) -> some View {
@@ -2735,8 +2729,7 @@ struct DashboardTabs: View {
             sortColumn: modelSortColumn,
             sortAscending: modelSortAscending
         )
-        if !force && baseKey == _lastBaseKey && !_filteredRows.isEmpty { return }
-        _lastBaseKey = baseKey
+        guard let request = modelsCache.begin(key: baseKey, force: force) else { return }
         // Only pay for the catalog materialization once we know we will run.
         let catalog = ModelCatalog.shared.allEntries()
         let syntheticModels = model.syntheticModels
@@ -2753,13 +2746,7 @@ struct DashboardTabs: View {
                 usageModels: usageModels
             )
             await MainActor.run {
-                self._baseRows = result.base
-                self._filteredRows = result.filtered
-                self._scopeCounts = result.scopeCounts
-                self._planCounts = result.planCounts
-                self._uncoveredCount = result.uncoveredCount
-                self._localCount = result.localCount
-                self._topPicks = result.topPicks
+                self.modelsCache.publish(result, for: request)
             }
         }
     }

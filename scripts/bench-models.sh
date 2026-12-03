@@ -11,7 +11,7 @@ echo "=== bench-models.sh ==="
 echo "Running ModelsPipelinePerfTests (full perf suite)..."
 echo
 
-time swift test --filter "TokenHorizonPerfTests.(ModelsPipelinePerfTests|ScopeCountsCachingTests)" 2>&1 | grep -E "average:|cached=|full pipeline worst-case" || true
+time swift test --filter "ModelsPipelinePerfTests|ScopeCountsCachingTests" 2>&1 | awk '/average:|full pipeline worst-case|ScopeCountsCachingTests.*(passed|failed)|[Ee]rror:|failed/ { print }'
 
 echo
 echo "=== done ==="

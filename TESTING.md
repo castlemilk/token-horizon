@@ -42,7 +42,7 @@ profile`; the Taskfile delegates to it so there is one implementation per comman
   `task smoke` against your own running app.
 - **Perf** (`clients/macos/Tests/.../Perf/`): budget-gated suites; a `REGRESSION` failure
   means the pipeline got slower (see AGENTS.md performance budgets). Run
-  `./scripts/bench-models.sh` for numbers without asserts.
+  `./scripts/test-models-perf.sh` to run the two Models suites and enforce all three measured budgets. Missing measurements fail the command. Use `./scripts/bench-models.sh` to print XCTest measurements without the additional report checks.
 - **Smoke** (`task smoke`, implemented task-natively in `Taskfile.yml`): the AGENTS.md checklist
   as code — build-stamp identity (`/health` commit vs `git rev-parse`),
   `/stats`, `/trends`, `/limits`, `/models`, `/models/catalog`, `/discovery/status`, and the MCP

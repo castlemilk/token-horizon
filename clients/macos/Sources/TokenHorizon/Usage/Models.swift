@@ -225,7 +225,7 @@ enum TrendWindow: String, CaseIterable, Identifiable {
     }
 }
 
-struct ModelUsage: Codable, Identifiable {
+struct ModelUsage: Codable, Identifiable, Hashable {
     var provider: String
     var model: String
     var tokensAll: Int
