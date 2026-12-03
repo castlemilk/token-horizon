@@ -12,7 +12,7 @@
 #   brew install --cask token-horizon
 cask "token-horizon" do
   version "0.5.4"
-  sha256 "942aba0c266eb813967e3c197554259e975ee37359150e8455872052ea6179f2"
+  sha256 "cde304109211bf66ef69492949fe06e7a344fcfdb2ca2dcf86dd9c842b36e2c2"
 
   url "https://github.com/castlemilk/token-horizon/releases/download/v#{version}/TokenHorizon-#{version}.zip"
   name "Token Horizon"
