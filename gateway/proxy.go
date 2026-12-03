@@ -268,7 +268,7 @@ func (h *ProxyHandler) finalize(ctx *requestContext) {
 		trace.Model = cw.metadata.model
 	}
 	trace.ProviderResponseID = cw.metadata.responseID
-	trace.CaptureMode = "metadata"
+	trace.CaptureMode = h.cfg.captureMode()
 	trace.CompletionState = "complete"
 	if ctx.stream && !cw.metadata.complete {
 		trace.CompletionState = "partial"
@@ -286,9 +286,7 @@ func (h *ProxyHandler) finalize(ctx *requestContext) {
 	if cw.metadata.skipped || (ctx.stream && !cw.metadata.complete) {
 		trace.UsageCoverage = "partial"
 	}
-	if h.cfg.CaptureBodies {
-		trace.CaptureMode = "content"
-	} else {
+	if !h.cfg.CaptureBodies {
 		trace.ErrorMessage = nil
 	}
 	if h.cfg.CaptureBodies && reqStored != "" {

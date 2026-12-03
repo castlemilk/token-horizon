@@ -3,7 +3,7 @@ package usage
 // Trace is one fully-captured HTTP exchange through a request meter
 // (sidecar trace contract, daemon-owned). Unlike usage.Event — one row per
 // MEASURED exchange — a trace exists for every completed exchange,
-// metered or not, and carries the raw bodies the event deliberately drops.
+// metered or not. Explicit body capture may add capped request and response bodies.
 //
 // Stored spellings are RAW (like events); bodies are verbatim up to the
 // per-side cap with truncation flags. Auth material is never persisted:

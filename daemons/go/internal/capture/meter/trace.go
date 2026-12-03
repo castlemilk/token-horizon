@@ -26,7 +26,7 @@ const traceBodyCapBytes = 256 * 1024
 // and token counts come from the event when present, so stored values stay
 // byte-identical to what counting used; model falls back to the format's
 // raw parse (stored RAW, never canonicalized).
-func (m *Meter) buildTrace(x *Exchange, event *usage.Event, fp string, suspect bool) *usage.Trace {
+func (m *Meter) buildTrace(x *Exchange, event *usage.Event, fp string, suspect, withBodies bool) usage.Trace {
 	model := m.Format.Model(x)
 	var in, out int64
 	if event != nil {
@@ -38,33 +38,30 @@ func (m *Meter) buildTrace(x *Exchange, event *usage.Event, fp string, suspect b
 			ttft = d
 		}
 	}
-	reqBody, reqTrunc := capUTF8(x.RequestBody, traceBodyCapBytes)
-	respBody, respTrunc := capUTF8(x.ResponseBody.Bytes(), traceBodyCapBytes)
-	if x.ResponseTruncated {
-		respTrunc = true
+	trace := usage.Trace{
+		ID:            x.EventID,
+		Timestamp:     x.CompletedAt.Unix(),
+		Vendor:        m.Vendor,
+		Model:         model,
+		Method:        x.Method,
+		Path:          redactPath(x.Path),
+		StatusCode:    x.Status,
+		TTFBMs:        ttft,
+		DurationMs:    x.DurationMs(),
+		InputTokens:   in,
+		OutputTokens:  out,
+		ErrorClass:    x.ErrorClass,
+		RetrySuspect:  suspect,
+		RequestHash:   fp,
+		RequestBytes:  len(x.RequestBody),
+		ResponseBytes: x.ResponseBytes,
 	}
-	return &usage.Trace{
-		ID:                x.EventID,
-		Timestamp:         x.CompletedAt.Unix(),
-		Vendor:            m.Vendor,
-		Model:             model,
-		Method:            x.Method,
-		Path:              redactPath(x.Path),
-		StatusCode:        x.Status,
-		TTFBMs:            ttft,
-		DurationMs:        x.DurationMs(),
-		InputTokens:       in,
-		OutputTokens:      out,
-		ErrorClass:        x.ErrorClass,
-		RetrySuspect:      suspect,
-		RequestHash:       fp,
-		RequestBody:       reqBody,
-		ResponseBody:      respBody,
-		RequestTruncated:  reqTrunc,
-		ResponseTruncated: respTrunc,
-		RequestBytes:      len(x.RequestBody),
-		ResponseBytes:     x.ResponseBytes,
+	if withBodies {
+		trace.RequestBody, trace.RequestTruncated = capUTF8(x.RequestBody, traceBodyCapBytes)
+		trace.ResponseBody, trace.ResponseTruncated = capUTF8(x.ResponseBody.Bytes(), traceBodyCapBytes)
+		trace.ResponseTruncated = trace.ResponseTruncated || x.ResponseTruncated
 	}
+	return trace
 }
 
 // capUTF8 cuts b to a valid-UTF-8 prefix of at most cap bytes. A trailing

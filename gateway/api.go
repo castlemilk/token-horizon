@@ -70,7 +70,7 @@ func (a *API) handleTraces(w http.ResponseWriter, r *http.Request) {
 	mem, days, bytes := a.store.Counts()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"count": len(traces), "memory": mem, "dayFiles": days, "bytes": bytes,
-		"traces": traces,
+		"traces": traces, "captureMode": a.cfg.captureMode(),
 	})
 }
 

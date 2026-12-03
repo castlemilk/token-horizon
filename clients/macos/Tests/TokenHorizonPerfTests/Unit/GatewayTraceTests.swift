@@ -21,17 +21,38 @@ final class GatewayTraceTests: XCTestCase {
          "errorClass":"none","requestTruncated":false,"responseTruncated":false,
          "requestBytes":2048,"responseBytes":5120,"sessionKey":"sess-9","requestHash":"h1",
          "retrySuspect":false,"source":"proxy","client":"kimi-cli",
-         "providerRequestId":"req_xyz","estCostUSD":null}
+         "providerRequestId":"req_xyz","providerResponseId":"resp_1","requestedModel":"kimi-alias",
+         "completionState":"cancelled","usageCoverage":"partial","captureMode":"metadata","estCostUSD":null}
         """)
         XCTAssertEqual(t.provider, "kimi")
         XCTAssertEqual(t.client, "kimi-cli")
         XCTAssertEqual(t.source, "proxy")
         XCTAssertEqual(t.providerRequestId, "req_xyz")
+        XCTAssertEqual(t.requestedModel, "kimi-alias")
+        XCTAssertEqual(t.providerResponseId, "resp_1")
+        XCTAssertEqual(t.completionState, "cancelled")
+        XCTAssertEqual(t.usageCoverage, "partial")
+        XCTAssertEqual(t.captureMode, "metadata")
+        XCTAssertEqual(t.tokenCount(0), .partial(0))
+        XCTAssertEqual(t.tokenCount(nil), .unreported)
+        XCTAssertEqual(try JSONDecoder().decode(GatewayTrace.self, from: JSONEncoder().encode(t)), t)
         XCTAssertEqual(t.sessionKey, "sess-9")
         XCTAssertEqual(t.usage.inputTokens, 1200)
         XCTAssertEqual(t.usage.cachedTokens, 800)
         XCTAssertFalse(t.isError)
         XCTAssertNotNil(t.tokPerSec)
+    }
+
+    func testAggregateTokenLabels() {
+        let cases: [(Int, Int?, Int, Int?, String)] = [
+            (0, 1, 1, 0, "0"), (0, 0, 1, 0, "–"), (0, 1, 1, 1, "0*"),
+            (7, 1, 2, 0, "7*"), (7, 2, 2, 0, "7"), (0, nil, 2, nil, "–"),
+            (7, nil, 2, nil, "7*"), (0, 0, 0, 0, "0")
+        ]
+        for (total, reports, expected, nonfinal, label) in cases {
+            let count = GatewayTokenCount(total: total, reports: reports, expected: expected, nonfinal: nonfinal)
+            XCTAssertEqual(count.formatted(String.init), label)
+        }
     }
 
     func testTraceDecodesLegacySchema() throws {
@@ -48,11 +69,16 @@ final class GatewayTraceTests: XCTestCase {
         XCTAssertNil(t.client)
         XCTAssertNil(t.source)
         XCTAssertNil(t.providerRequestId)
+        XCTAssertNil(t.completionState)
+        XCTAssertNil(t.captureMode)
+        XCTAssertEqual(t.tokenCount(t.usage.outputTokens), .unreported)
+        XCTAssertEqual(t.tokenCount(0), .reported(0))
     }
 
     func testStatsDecodesAggregationCuts() throws {
         let s = try decode(GatewayStats.self, """
-        {"windowHours":24,"since":1789443200.0,"requests":10,"errorCount":2,"inputTokens":5000,
+        {"tokenCoverage":{"inputReports":10,"outputReports":7,"cachedReports":3,"nonfinalRequests":0},
+         "windowHours":24,"since":1789443200.0,"requests":10,"errorCount":2,"inputTokens":5000,
          "outputTokens":1200,"cachedTokens":3000,"retrySuspectCount":1,"toolCallCount":4,
          "estCostUSD":0,"errorRate":0.2,"toolCallRate":0.4,"cacheHitRate":0.6,"avgTtftMs":210.0,
          "p50DurationMs":900.0,"p95DurationMs":2400.0,"p50TtftMs":180.0,"p95TtftMs":500.0,
@@ -65,6 +91,9 @@ final class GatewayTraceTests: XCTestCase {
          "byClient":[{"client":"codex","requests":6,"errorCount":0}],
          "byError":[{"class":"rateLimited","count":2}]}
         """)
+        XCTAssertEqual(s.inputCount, .reported(5000))
+        XCTAssertEqual(s.outputCount, .partial(1200))
+        XCTAssertFalse(s.hasCompleteIO)
         XCTAssertEqual(s.requests, 10)
         XCTAssertEqual(s.p95DurationMs, 2400.0)
         XCTAssertEqual(s.byProvider.first?.provider, "openai")

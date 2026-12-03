@@ -42,6 +42,13 @@ type Config struct {
 	IngestURL string
 }
 
+func (c Config) captureMode() string {
+	if c.CaptureBodies {
+		return "content"
+	}
+	return "metadata"
+}
+
 func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v

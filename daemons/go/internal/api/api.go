@@ -285,7 +285,7 @@ func (a *apiServer) mux() *http.ServeMux {
 			traces = []usage.TraceSummary{}
 		}
 		n, _ := a.store.TraceCount()
-		writeJSON(w, 200, map[string]any{"traces": traces, "count": n})
+		writeJSON(w, 200, map[string]any{"traces": traces, "count": n, "captureMode": platform.LoadSettings().TraceMode()})
 	})
 
 	mux.HandleFunc("GET /traces/{id}", func(w http.ResponseWriter, r *http.Request) {

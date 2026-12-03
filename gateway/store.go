@@ -200,6 +200,7 @@ func (s *Store) Sessions(hours, limit int) []SessionStats {
 			byKey[*t.SessionKey] = a
 		}
 		a.stats.Requests++
+		a.stats.TokenCoverage.observe(t)
 		if t.ErrorClass != ErrNone {
 			a.stats.ErrorCount++
 		}

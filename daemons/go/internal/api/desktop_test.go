@@ -91,3 +91,20 @@ func TestDaemonContextClosesListener(t *testing.T) {
 		t.Fatal("API listener remained available after cancellation")
 	}
 }
+
+func TestTraceListReportsCurrentCaptureMode(t *testing.T) {
+	t.Setenv("TH_CONFIG_DIR", t.TempDir())
+	t.Setenv("TH_TRACES", "")
+	mux := (&apiServer{store: testStore(t)}).mux()
+	for _, tc := range []struct{ override, want string }{{"", "metadata"}, {"1", "content"}, {"0", "off"}} {
+		t.Setenv("TH_TRACES", tc.override)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/traces", nil))
+		var body struct {
+			CaptureMode string `json:"captureMode"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body.CaptureMode != tc.want || w.Code != 200 {
+			t.Fatalf("override %q: status %d, capture mode %q, error %v", tc.override, w.Code, body.CaptureMode, err)
+		}
+	}
+}
