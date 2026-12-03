@@ -346,7 +346,7 @@ final class SettingsStore {
     }
 
     private func saveLocked() {
-        let payload: [String: Any] = [
+        var payload: [String: Any] = [
             "alibabaCookie": _alibabaCookie,
             "notifyOnLimitRefresh": _notifyOnLimitRefresh,
             "launchAtLogin": _launchAtLogin,
@@ -374,6 +374,15 @@ final class SettingsStore {
                 try? JSONSerialization.jsonObject(with: $0)
             } ?? [:]
         ]
+        // Trace consent belongs to the daemon. Read its latest choices on
+        // each save so an unrelated app preference cannot reset them.
+        if FileManager.default.fileExists(atPath: path) {
+            guard let existing = FileManager.default.contents(atPath: path),
+                  let settings = try? JSONSerialization.jsonObject(with: existing) as? [String: Any] else { return }
+            for key in ["traceCapture", "traceCaptureBodies"] {
+                payload[key] = settings[key]
+            }
+        }
         if let data = try? JSONSerialization.data(withJSONObject: payload) {
             if !FileManager.default.fileExists(atPath: path) {
                 FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600])

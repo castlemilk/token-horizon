@@ -7,11 +7,16 @@ package meter
 // Ollama ns rates, and the consent/methodology start gates.
 
 import (
+	"bytes"
+	"database/sql"
+	"errors"
+	"github.com/castlemilk/token-horizon/daemons/go/internal/platform"
 	"github.com/castlemilk/token-horizon/daemons/go/internal/store"
 	"github.com/castlemilk/token-horizon/daemons/go/internal/usage"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -662,6 +667,7 @@ func TestResponseCapRelaysWholeDropsCopy(t *testing.T) {
 }
 
 func TestTraceCapturedEndToEnd(t *testing.T) {
+	t.Setenv("TH_TRACES", "1")
 	st := testEnv(t)
 	base := startMeter(t, st, "deepseek", openAIFormat{}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"usage":{"prompt_tokens":10,"completion_tokens":5}}`))
@@ -825,5 +831,66 @@ func TestRedactPath(t *testing.T) {
 		if got := redactPath(c.in); got != c.want {
 			t.Fatalf("redactPath(%q)=%q want %q", c.in, got, c.want)
 		}
+	}
+}
+
+func TestTraceBodyConsentAtStorage(t *testing.T) {
+	st := testEnv(t)
+	t.Setenv("TH_TRACES", "")
+	m := &Meter{Vendor: "deepseek", Store: st, Format: openAIFormat{}}
+	const req = `{"model":"fixture","messages":[{"role":"user","content":"PRIVATE_PROMPT"}]}`
+	const resp = `{"choices":[{"message":{"content":"PRIVATE_RESPONSE","tool_calls":[{"function":{"arguments":"PRIVATE_TOOL"}}]}}],"usage":{"prompt_tokens":10,"completion_tokens":5}}`
+	set := func(settings string) {
+		t.Helper()
+		if err := os.WriteFile(platform.SettingsPath(), []byte(settings), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		id, start, finish string
+		bodies, row       bool
+	}{
+		{"fresh", "{}", "{}", false, true},
+		{"body-opt-in", `{"traceCaptureBodies":true}`, `{"traceCaptureBodies":true}`, true, true},
+		{"disable-bodies", `{"traceCapture":true}`, `{"traceCapture":true,"traceCaptureBodies":false}`, false, true},
+		{"enable-mid-stream", "{}", `{"traceCaptureBodies":true}`, false, true},
+		{"stop-tracing", `{"traceCaptureBodies":true}`, `{"traceCapture":false}`, false, false},
+		{"start-tracing", `{"traceCapture":false}`, "{}", false, false},
+	} {
+		set(tc.start)
+		now := time.Now()
+		x := &Exchange{Method: "POST", Path: "/v1/chat/completions", Status: 200, EventID: tc.id,
+			RequestBody: []byte(req), ResponseBody: *bytes.NewBufferString(resp), ResponseBytes: len(resp),
+			StartedAt: now, CompletedAt: now, ErrorClass: "none", traceModeAtStart: platform.LoadSettings().TraceMode()}
+		set(tc.finish)
+		m.finalize(x)
+		if !tc.row {
+			if _, err := st.TraceByID(tc.id); !errors.Is(err, sql.ErrNoRows) {
+				t.Fatalf("%s: expected absent trace, got %v", tc.id, err)
+			}
+			continue
+		}
+		tr, err := st.TraceByID(tc.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tr.RequestBytes != len(req) || tr.ResponseBytes != len(resp) || tr.InputTokens != 10 || tr.OutputTokens != 5 {
+			t.Fatalf("%s: lost metering metadata", tc.id)
+		}
+		if tc.bodies {
+			if tr.RequestBody != req || tr.ResponseBody != resp {
+				t.Fatalf("%s: missing opted-in bodies", tc.id)
+			}
+		} else if tr.RequestBody != "" || tr.ResponseBody != "" {
+			t.Fatalf("%s: stored content without consent", tc.id)
+		}
+	}
+	// Revocation affects new writes. Previously opted-in content has separate retention.
+	old, err := st.TraceByID("body-opt-in")
+	if err != nil || old.RequestBody != req {
+		t.Fatal("changing capture rewrote previous trace")
+	}
+	if m.Measured() != 6 {
+		t.Fatalf("unexpected usage count: %d", m.Measured())
 	}
 }

@@ -47,10 +47,10 @@ type Settings struct {
 	// Per-vendor meter desired state: true = always on, false = off,
 	// absent = default.
 	MeterToggles map[string]bool `json:"meterToggles"`
-	// TraceCapture enables full-body trace capture (sidecar /traces
-	// contract, daemon-owned). Nil = default on; explicit false disables.
-	// Bodies are capped, local-only, auth never persisted.
+	// Legacy traceCapture explicitly enabled bodies or disabled all traces.
 	TraceCapture *bool `json:"traceCapture,omitempty"`
+	// TraceCaptureBodies controls content independently of metering.
+	TraceCaptureBodies *bool `json:"traceCaptureBodies,omitempty"`
 }
 
 // FilePollingEnabled: filePolling setting; the files methodology forces it
@@ -65,17 +65,36 @@ func (s Settings) FilePollingEnabled() bool {
 	return s.FilePolling
 }
 
-// TraceCaptureEnabled: settings.json traceCapture (absent = on, matching
-// the sidecar it replaces) unless TH_TRACES=0/1 overrides. Capture only
-// exists for traffic through consented meters — no meter, no traces.
-func (s Settings) TraceCaptureEnabled() bool {
-	if env := os.Getenv("TH_TRACES"); env != "" {
-		return env != "0"
+type TraceMode string
+
+const (
+	TraceOff      TraceMode = "off"
+	TraceMetadata TraceMode = "metadata"
+	TraceContent  TraceMode = "content"
+)
+
+// TraceMode preserves explicit legacy choices. A body preference only
+// applies while tracing is enabled. Unrecognized overrides fail closed.
+func (s Settings) TraceMode() TraceMode {
+	legacyBodies := s.TraceCapture != nil && *s.TraceCapture
+	switch os.Getenv("TH_TRACES") {
+	case "":
+		if s.TraceCapture != nil && !*s.TraceCapture {
+			return TraceOff
+		}
+	case "1":
+		legacyBodies = true
+	default:
+		return TraceOff
 	}
-	if s.TraceCapture != nil {
-		return *s.TraceCapture
+	captureBodies := legacyBodies
+	if s.TraceCaptureBodies != nil {
+		captureBodies = *s.TraceCaptureBodies
 	}
-	return true
+	if captureBodies {
+		return TraceContent
+	}
+	return TraceMetadata
 }
 
 // Methodology resolves the effective capture methodology:
@@ -139,6 +158,9 @@ func SaveSettings(s Settings) error {
 	merged["filePolling"] = s.FilePolling
 	if s.TraceCapture != nil {
 		merged["traceCapture"] = *s.TraceCapture
+	}
+	if s.TraceCaptureBodies != nil {
+		merged["traceCaptureBodies"] = *s.TraceCaptureBodies
 	}
 	data, err := json.MarshalIndent(merged, "", "  ")
 	if err != nil {

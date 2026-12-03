@@ -12,6 +12,7 @@ final class TraceStore: ObservableObject {
     @Published private(set) var stats: GatewayStats?
     @Published private(set) var sessions: [GatewaySessionStats] = []
     @Published private(set) var online = false
+    @Published private(set) var captureMode: String?
     @Published private(set) var memoryTraces = 0
     @Published private(set) var dayFiles = 0
     @Published private(set) var storeBytes: Int64 = 0
@@ -44,6 +45,7 @@ final class TraceStore: ObservableObject {
         var newSessions: [GatewaySessionStats]?
         var counts: (Int, Int, Int64)?
         var reachable = false
+        var currentCaptureMode: String?
 
         group.enter()
         get("/traces?limit=100") { data in
@@ -52,6 +54,7 @@ final class TraceStore: ObservableObject {
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let list = obj["traces"] else { return }
             reachable = true
+            currentCaptureMode = obj["captureMode"] as? String
             counts = (obj["memory"] as? Int ?? 0,
                       obj["dayFiles"] as? Int ?? 0,
                       (obj["bytes"] as? NSNumber)?.int64Value ?? 0)
@@ -78,6 +81,7 @@ final class TraceStore: ObservableObject {
             guard let self else { return }
             self.inFlight = false
             self.online = reachable
+            self.captureMode = currentCaptureMode
             if let newTraces { self.traces = newTraces }
             if let newStats { self.stats = newStats }
             if let newSessions { self.sessions = newSessions }

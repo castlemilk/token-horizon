@@ -232,8 +232,34 @@ func (t Trace) Summary() Trace {
 	return t
 }
 
+// TokenCoverage describes the contributors to the existing numeric sums.
+// Historical rows with unknown finality still contribute observed counts.
+type TokenCoverage struct {
+	InputReports     int `json:"inputReports"`
+	OutputReports    int `json:"outputReports"`
+	CachedReports    int `json:"cachedReports"`
+	NonfinalRequests int `json:"nonfinalRequests"`
+}
+
+func (c *TokenCoverage) observe(t Trace) {
+	if t.Usage.InputTokens != nil {
+		c.InputReports++
+	}
+	if t.Usage.OutputTokens != nil {
+		c.OutputReports++
+	}
+	if t.Usage.CachedTokens != nil {
+		c.CachedReports++
+	}
+	if t.UsageCoverage != "reported" || t.CompletionState != "complete" {
+		c.NonfinalRequests++
+	}
+}
+
 // ModelStats is the per-(provider, model) efficiency cut.
 type ModelStats struct {
+	TokenCoverage TokenCoverage `json:"tokenCoverage"`
+
 	Provider          string   `json:"provider"`
 	Model             string   `json:"model"`
 	Requests          int      `json:"requests"`
@@ -251,6 +277,8 @@ type ModelStats struct {
 
 // ProviderStats is the per-provider traffic cut.
 type ProviderStats struct {
+	TokenCoverage TokenCoverage `json:"tokenCoverage"`
+
 	Provider     string   `json:"provider"`
 	Requests     int      `json:"requests"`
 	ErrorCount   int      `json:"errorCount"`
@@ -276,6 +304,8 @@ type ErrorStat struct {
 // SessionStats groups traces sharing a session key into one conversation
 // span — the cross-provider "distributed trace" view.
 type SessionStats struct {
+	TokenCoverage TokenCoverage `json:"tokenCoverage"`
+
 	SessionKey    string   `json:"sessionKey"`
 	Requests      int      `json:"requests"`
 	ErrorCount    int      `json:"errorCount"`
@@ -292,6 +322,8 @@ type SessionStats struct {
 
 // Stats aggregates a trace slice into window + per-model efficiency signals.
 type Stats struct {
+	TokenCoverage TokenCoverage `json:"tokenCoverage"`
+
 	WindowHours       int             `json:"windowHours"`
 	Since             UnixTime        `json:"since"`
 	Requests          int             `json:"requests"`

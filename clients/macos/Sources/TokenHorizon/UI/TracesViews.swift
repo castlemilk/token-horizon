@@ -31,6 +31,10 @@ struct TracesTabView: View {
         VStack(alignment: .leading, spacing: 10) {
             headerRow
             statsStrip
+            if store.online {
+                Text("* incomplete or unknown token coverage   ·   – unreported")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
             Divider().overlay(Color.white.opacity(0.12))
             filterRow
             switch mode {
@@ -67,6 +71,9 @@ struct TracesTabView: View {
                     text: "\(store.memoryTraces) live · \(store.dayFiles)d · \(fmtBytes(store.storeBytes))",
                     color: .white.opacity(0.35), size: 8)
             }
+            if let capture = store.captureMode {
+                MonospacedText(text: "capture " + capture, color: .secondary, size: 8)
+            }
             if let port = GatewaySupervisor.shared.port {
                 MonospacedText(text: ":\(port)", color: .white.opacity(0.35), size: 8)
             }
@@ -92,16 +99,19 @@ struct TracesTabView: View {
     private var statsStrip: some View {
         let s = store.stats
         let cost = modelCostTotal()
+        let cacheRate = s.flatMap { stats in
+            stats.hasCompleteIO && stats.tokenCoverage?.cachedReports == stats.requests ? stats.cacheHitRate : nil
+        }
         return HStack(spacing: 12) {
-            traceStat("reqs", "\(s?.requests ?? 0)", .white)
-            traceStat("err", String(format: "%.0f%%", (s?.errorRate ?? 0) * 100),
+            traceStat("reqs", s.map { String($0.requests) } ?? "–", .white)
+            traceStat("err", s.map { String(format: "%.0f%%", $0.errorRate * 100) } ?? "–",
                       (s?.errorCount ?? 0) > 0 ? .red : .secondary)
-            traceStat("in", UsageSnapshot.tokens(s?.inputTokens ?? 0), .cyan)
-            traceStat("out", UsageSnapshot.tokens(s?.outputTokens ?? 0), .green)
+            traceStat("in", s?.inputCount.formatted(UsageSnapshot.tokens) ?? "–", .cyan)
+            traceStat("out", s?.outputCount.formatted(UsageSnapshot.tokens) ?? "–", .green)
             traceStat("ttft", s?.avgTtftMs.map { String(format: "%.0fms", $0) } ?? "--", .orange)
             traceStat("p95", s?.p95DurationMs.map { fmtMs($0) } ?? "--", .purple)
-            traceStat("cache", s?.cacheHitRate.map { String(format: "%.0f%%", $0 * 100) } ?? "--", .teal)
-            if cost > 0 { traceStat("~$", fmtCost(cost), .yellow) }
+            traceStat("cache", cacheRate.map { String(format: "%.0f%%", $0 * 100) } ?? "--", .teal)
+            if let cost, cost > 0 { traceStat("~$", fmtCost(cost), .yellow) }
             Spacer()
         }
     }
@@ -245,7 +255,7 @@ struct TracesTabView: View {
             MonospacedText(text: t.isError ? (t.errorClass == "none" ? "err" : String(t.errorClass.prefix(8))) : "\(t.statusCode)",
                            color: t.isError ? .red : (t.statusCode < 300 ? .green : .orange), size: 7.5)
                 .frame(width: 28, alignment: .trailing)
-            MonospacedText(text: "\(UsageSnapshot.tokens(t.usage.inputTokens ?? 0))→\(UsageSnapshot.tokens(t.usage.outputTokens ?? 0))",
+            MonospacedText(text: "\(t.tokenCount(t.usage.inputTokens).formatted(UsageSnapshot.tokens))→\(t.tokenCount(t.usage.outputTokens).formatted(UsageSnapshot.tokens))",
                            color: .white.opacity(0.7), size: 7.5)
                 .frame(width: 72, alignment: .trailing)
             MonospacedText(text: t.ttftMs.map { fmtMs($0) } ?? "--", color: .orange, size: 7.5)
@@ -289,7 +299,7 @@ struct TracesTabView: View {
                                 MonospacedText(text: "\(s.errorCount)err", color: .red, size: 7.5)
                             }
                             MonospacedText(text: "\(s.requests)rq", color: .white.opacity(0.7), size: 7.5).frame(width: 30, alignment: .trailing)
-                            MonospacedText(text: UsageSnapshot.tokens(s.inputTokens + s.outputTokens), color: .green, size: 7.5).frame(width: 44, alignment: .trailing)
+                            MonospacedText(text: s.combinedCount.formatted(UsageSnapshot.tokens), color: .green, size: 7.5).frame(width: 44, alignment: .trailing)
                             MonospacedText(text: fmtSpan(s.spanMs), color: .secondary, size: 7.5).frame(width: 44, alignment: .trailing)
                             MonospacedText(text: s.lastDate.formatted(.dateTime.hour().minute()), color: .secondary, size: 7.5).frame(width: 34, alignment: .trailing)
                         }
@@ -321,11 +331,11 @@ struct TracesTabView: View {
                             MonospacedText(text: "\(m.errorCount)err", color: .red, size: 7.5).frame(width: 30, alignment: .trailing)
                         }
                         MonospacedText(text: "\(m.requests)rq", color: .white.opacity(0.7), size: 7.5).frame(width: 34, alignment: .trailing)
-                        MonospacedText(text: "\(UsageSnapshot.tokens(m.inputTokens))→\(UsageSnapshot.tokens(m.outputTokens))",
+                        MonospacedText(text: "\(m.inputCount.formatted(UsageSnapshot.tokens))→\(m.outputCount.formatted(UsageSnapshot.tokens))",
                                        color: .white.opacity(0.6), size: 7.5).frame(width: 80, alignment: .trailing)
                         MonospacedText(text: m.avgTtftMs.map { fmtMs($0) } ?? "--", color: .orange, size: 7.5).frame(width: 44, alignment: .trailing)
                         MonospacedText(text: m.avgTokPerSec.map { String(format: "%.0f t/s", $0) } ?? "--", color: .green, size: 7.5).frame(width: 48, alignment: .trailing)
-                        if let cost = store.estimatedCost(provider: m.provider, model: m.model,
+                        if m.hasCompleteIO, let cost = store.estimatedCost(provider: m.provider, model: m.model,
                                                           input: m.inputTokens, output: m.outputTokens, cached: m.cachedTokens), cost > 0 {
                             MonospacedText(text: fmtCost(cost), color: .yellow, size: 7.5).frame(width: 44, alignment: .trailing)
                         } else {
@@ -375,13 +385,14 @@ struct TracesTabView: View {
         return out.sorted()
     }
 
-    private func modelCostTotal() -> Double {
+    private func modelCostTotal() -> Double? {
+        guard let stats = store.stats, stats.hasCompleteIO else { return nil }
         var total = 0.0
-        for m in store.stats?.byModel ?? [] {
-            if let c = store.estimatedCost(provider: m.provider, model: m.model,
-                                           input: m.inputTokens, output: m.outputTokens, cached: m.cachedTokens) {
-                total += c
-            }
+        for model in stats.byModel {
+            guard let cost = store.estimatedCost(provider: model.provider, model: model.model,
+                                                 input: model.inputTokens, output: model.outputTokens,
+                                                 cached: model.cachedTokens) else { return nil }
+            total += cost
         }
         return total
     }
@@ -509,6 +520,16 @@ private struct TraceDetailView: View {
                 MonospacedText(text: "in \(t.usage.inputTokens.map(String.init) ?? "–") out \(t.usage.outputTokens.map(String.init) ?? "–") cached \(t.usage.cachedTokens.map(String.init) ?? "–") (\(t.usage.source))",
                                color: .secondary, size: 8)
                 if let rid = t.providerRequestId { MonospacedText(text: "rid \(rid)", color: .white.opacity(0.4), size: 7.5) }
+            }
+            if let state = t.completionState {
+                MonospacedText(text: [state, t.usageCoverage.map { "usage " + $0 }, t.captureMode.map { "capture " + $0 }]
+                    .compactMap { $0 }.joined(separator: " · "), color: .secondary, size: 8)
+            }
+            if let requested = t.requestedModel, requested != t.model {
+                MonospacedText(text: "requested " + requested, color: .secondary, size: 8)
+            }
+            if let responseID = t.providerResponseId {
+                MonospacedText(text: "response " + responseID, color: .secondary, size: 8)
             }
             if let sk = t.sessionKey {
                 MonospacedText(text: "session \(sk)", color: .teal, size: 7.5).lineLimit(1).truncationMode(.middle)

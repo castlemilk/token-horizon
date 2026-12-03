@@ -47,7 +47,8 @@ type Exchange struct {
 	// EventID is assigned at ingress and returned to the client as
 	// x-token-horizon-event-id, so client logs join to usage rows without
 	// a second lookup. buildEvent reuses it (the store keeps preset IDs).
-	EventID string
+	EventID          string
+	traceModeAtStart platform.TraceMode
 	// ResponseTruncated is set when the response exceeds responseCapBytes.
 	// The client still receives the full stream; only the buffered copy
 	// stops, and the exchange is relayed-but-unmeasured (a truncated tail
@@ -115,11 +116,6 @@ type Meter struct {
 	suspectMu     sync.Mutex
 	errMu         sync.Mutex
 	errCounts     map[string]int64
-	// Trace-toggle cache: settings live on disk, so snapshot the flag
-	// with a short TTL instead of reading the file per request.
-	traceMu      sync.Mutex
-	traceCheckAt time.Time
-	traceOn      bool
 
 	ln     net.Listener
 	server *http.Server
@@ -132,19 +128,6 @@ type Meter struct {
 func (m *Meter) window() *retryWindow {
 	m.retryInit.Do(func() { m.retry = newRetryWindow() })
 	return m.retry
-}
-
-// tracesEnabled snapshots the trace-capture toggle with a 30s TTL:
-// settings live on disk and finalize runs per request.
-func (m *Meter) tracesEnabled() bool {
-	m.traceMu.Lock()
-	defer m.traceMu.Unlock()
-	if time.Since(m.traceCheckAt) < 30*time.Second {
-		return m.traceOn
-	}
-	m.traceOn = platform.LoadSettings().TraceCaptureEnabled()
-	m.traceCheckAt = time.Now()
-	return m.traceOn
 }
 
 // responseCapBytes bounds the buffered response copy, symmetric with the
@@ -251,12 +234,13 @@ var stripResponseHeaders = map[string]bool{
 
 func (m *Meter) handle(w http.ResponseWriter, r *http.Request) {
 	x := &Exchange{
-		Method:          r.Method,
-		Path:            r.URL.RequestURI(),
-		RequestHeaders:  map[string]string{},
-		ResponseHeaders: map[string]string{},
-		StartedAt:       time.Now(),
-		EventID:         platform.NewUUID(),
+		Method:           r.Method,
+		Path:             r.URL.RequestURI(),
+		RequestHeaders:   map[string]string{},
+		ResponseHeaders:  map[string]string{},
+		StartedAt:        time.Now(),
+		EventID:          platform.NewUUID(),
+		traceModeAtStart: platform.LoadSettings().TraceMode(),
 	}
 	for name, values := range r.Header {
 		x.RequestHeaders[strings.ToLower(name)] = strings.Join(values, " ")
@@ -419,9 +403,13 @@ func (m *Meter) finalize(x *Exchange) {
 	// Trace capture (evidence, never counts): every completed exchange,
 	// any status or method. Gated on the trace toggle; the ID matches the
 	// usage row for metered exchanges, so the two join for free.
-	if m.Store != nil && m.tracesEnabled() {
-		if tr := m.buildTrace(x, event, fp, suspect); tr != nil {
-			_ = m.Store.RecordTrace(*tr)
+	if m.Store != nil && x.traceModeAtStart != platform.TraceOff {
+		// A preference change during a stream may narrow capture. Enabling
+		// bodies only takes effect for requests that start after consent.
+		mode := platform.LoadSettings().TraceMode()
+		if mode != platform.TraceOff {
+			withBodies := mode == platform.TraceContent && x.traceModeAtStart == platform.TraceContent
+			_ = m.Store.RecordTrace(m.buildTrace(x, event, fp, suspect, withBodies))
 		}
 	}
 }

@@ -318,3 +318,30 @@ func TestProviderRequestIDAndSessionsEndpoint(t *testing.T) {
 		t.Fatalf("config %s", cfgBody)
 	}
 }
+
+func TestTokenCoverageAcrossRollups(t *testing.T) {
+	store := NewStore(t.TempDir())
+	for _, trace := range []Trace{
+		{ID: "zero", Usage: Usage{InputTokens: intPtr(0), OutputTokens: intPtr(0), CachedTokens: intPtr(0)}, UsageCoverage: "reported", CompletionState: "complete"},
+		{ID: "partial", Usage: Usage{InputTokens: intPtr(7)}, UsageCoverage: "partial", CompletionState: "cancelled"},
+		{ID: "absent", UsageCoverage: "unavailable", CompletionState: "failed"},
+	} {
+		trace.StartedAt = UnixTime(time.Now())
+		trace.Provider, trace.Model, trace.SessionKey = ProviderOpenAI, "fixture", stringPtr("session")
+		store.Record(trace)
+	}
+	stats := store.Stats("", "", 1)
+	sessions := store.Sessions(1, 1)
+	if len(sessions) != 1 || len(stats.ByProvider) != 1 || len(stats.ByModel) != 1 {
+		t.Fatal("fixture missing from rollups")
+	}
+	want := TokenCoverage{InputReports: 2, OutputReports: 1, CachedReports: 1, NonfinalRequests: 2}
+	for _, coverage := range []TokenCoverage{stats.TokenCoverage, stats.ByModel[0].TokenCoverage, stats.ByProvider[0].TokenCoverage, sessions[0].TokenCoverage} {
+		if coverage != want {
+			t.Errorf("coverage %+v; want %+v", coverage, want)
+		}
+	}
+	if stats.Requests != 3 || stats.InputTokens != 7 || stats.OutputTokens != 0 {
+		t.Fatalf("unexpected totals %+v", stats)
+	}
+}

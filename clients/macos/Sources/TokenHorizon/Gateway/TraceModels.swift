@@ -47,11 +47,21 @@ struct GatewayTrace: Codable, Equatable, Identifiable {
     var retrySuspect: Bool
     var source: String?
     var client: String?
+    var requestedModel: String?
+    var providerResponseId: String?
+    var completionState: String?
+    var usageCoverage: String?
+    var captureMode: String?
     var providerRequestId: String?
     var estCostUSD: Double?
 
     var startedDate: Date { Date(timeIntervalSince1970: startedAt) }
     var isError: Bool { errorClass != "none" }
+
+    func tokenCount(_ count: Int?) -> GatewayTokenCount {
+        let incomplete = usageCoverage == "partial" || (completionState.map { $0 != "complete" } ?? false)
+        return GatewayTokenCount(observation: count, partial: incomplete)
+    }
 
     /// Generation throughput: output tokens per active second post-TTFT.
     var tokPerSec: Double? {
@@ -62,7 +72,70 @@ struct GatewayTrace: Codable, Equatable, Identifiable {
     }
 }
 
-struct GatewayModelStats: Codable, Equatable, Identifiable {
+enum GatewayTokenCount: Equatable {
+    case unreported, partial(Int), reported(Int)
+
+    init(observation: Int?, partial: Bool) {
+        guard let observation else { self = .unreported; return }
+        self = partial ? .partial(observation) : .reported(observation)
+    }
+
+    init(total: Int, reports: Int?, expected: Int, nonfinal: Int?) {
+        guard let reports, let nonfinal else {
+            // Older aggregates have sums but no field-presence information.
+            self = total > 0 ? .partial(total) : .unreported
+            return
+        }
+        if expected > 0 && reports == 0 {
+            self = .unreported
+        } else {
+            self = reports == expected && nonfinal == 0 ? .reported(total) : .partial(total)
+        }
+    }
+
+    func formatted(_ format: (Int) -> String) -> String {
+        switch self {
+        case .unreported: return "–"
+        case .partial(let count): return format(count) + "*"
+        case .reported(let count): return format(count)
+        }
+    }
+}
+
+struct GatewayTokenCoverage: Codable, Equatable {
+    var inputReports: Int
+    var outputReports: Int
+    var cachedReports: Int
+    var nonfinalRequests: Int
+}
+
+protocol GatewayTokenRollup {
+    var requests: Int { get }
+    var inputTokens: Int { get }
+    var outputTokens: Int { get }
+    var tokenCoverage: GatewayTokenCoverage? { get }
+}
+
+extension GatewayTokenRollup {
+    var hasCompleteIO: Bool {
+        guard let tokenCoverage else { return false }
+        return tokenCoverage.inputReports == requests && tokenCoverage.outputReports == requests
+            && tokenCoverage.nonfinalRequests == 0
+    }
+
+    var inputCount: GatewayTokenCount {
+        GatewayTokenCount(total: inputTokens, reports: tokenCoverage?.inputReports,
+                          expected: requests, nonfinal: tokenCoverage?.nonfinalRequests)
+    }
+
+    var outputCount: GatewayTokenCount {
+        GatewayTokenCount(total: outputTokens, reports: tokenCoverage?.outputReports,
+                          expected: requests, nonfinal: tokenCoverage?.nonfinalRequests)
+    }
+}
+
+struct GatewayModelStats: GatewayTokenRollup, Codable, Equatable, Identifiable {
+    var tokenCoverage: GatewayTokenCoverage?
     var provider: String
     var model: String
     var requests: Int
@@ -80,6 +153,7 @@ struct GatewayModelStats: Codable, Equatable, Identifiable {
 }
 
 struct GatewayProviderStats: Codable, Equatable, Identifiable {
+    var tokenCoverage: GatewayTokenCoverage?
     var provider: String
     var requests: Int
     var errorCount: Int
@@ -103,7 +177,8 @@ struct GatewayErrorStat: Codable, Equatable, Identifiable {
     var id: String { `class` }
 }
 
-struct GatewaySessionStats: Codable, Equatable, Identifiable {
+struct GatewaySessionStats: GatewayTokenRollup, Codable, Equatable, Identifiable {
+    var tokenCoverage: GatewayTokenCoverage?
     var sessionKey: String
     var requests: Int
     var errorCount: Int
@@ -117,10 +192,16 @@ struct GatewaySessionStats: Codable, Equatable, Identifiable {
     var lastAt: Double
     var spanMs: Double
     var id: String { sessionKey }
+    var combinedCount: GatewayTokenCount {
+        let reports = tokenCoverage.map { $0.inputReports + $0.outputReports }
+        return GatewayTokenCount(total: inputTokens + outputTokens, reports: reports,
+                                 expected: requests * 2, nonfinal: tokenCoverage?.nonfinalRequests)
+    }
     var lastDate: Date { Date(timeIntervalSince1970: lastAt) }
 }
 
-struct GatewayStats: Codable, Equatable {
+struct GatewayStats: GatewayTokenRollup, Codable, Equatable {
+    var tokenCoverage: GatewayTokenCoverage?
     var windowHours: Int
     var since: Double
     var requests: Int
@@ -146,6 +227,7 @@ struct GatewayStats: Codable, Equatable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        tokenCoverage = try c.decodeIfPresent(GatewayTokenCoverage.self, forKey: .tokenCoverage)
         windowHours = try c.decode(Int.self, forKey: .windowHours)
         since = try c.decode(Double.self, forKey: .since)
         requests = try c.decode(Int.self, forKey: .requests)

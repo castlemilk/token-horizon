@@ -699,6 +699,7 @@ func Rollup(traces []Trace, windowHours int, since time.Time) Stats {
 	}
 	var errorCount, inputTotal, outputTotal, cachedTotal, retryCount, toolCallTraces int
 	var costTotal float64
+	var coverage TokenCoverage
 	var ttfts []float64
 	var durations []float64
 	byProviderAcc := map[string]*ProviderStats{}
@@ -713,6 +714,7 @@ func Rollup(traces []Trace, windowHours int, since time.Time) Stats {
 	byKey := map[string]*group{}
 	order := []string{}
 	for _, t := range traces {
+		coverage.observe(t)
 		if t.ErrorClass != ErrNone {
 			errorCount++
 		}
@@ -745,6 +747,7 @@ func Rollup(traces []Trace, windowHours int, since time.Time) Stats {
 			byProviderAcc[p] = ps
 		}
 		ps.Requests++
+		ps.TokenCoverage.observe(t)
 		if t.ErrorClass != ErrNone {
 			ps.ErrorCount++
 			byErrorAcc[string(t.ErrorClass)]++
@@ -834,7 +837,9 @@ func Rollup(traces []Trace, windowHours int, since time.Time) Stats {
 		var tts []float64
 		tools, retries := 0, 0
 		cost := 0.0
+		var modelCoverage TokenCoverage
 		for _, t := range list {
+			modelCoverage.observe(t)
 			if t.ErrorClass != ErrNone {
 				errs++
 			}
@@ -865,7 +870,7 @@ func Rollup(traces []Trace, windowHours int, since time.Time) Stats {
 			rate = float64(tools) / float64(len(list))
 		}
 		byModel = append(byModel, ModelStats{
-			Provider: g.provider, Model: g.model,
+			Provider: g.provider, Model: g.model, TokenCoverage: modelCoverage,
 			Requests: len(list), ErrorCount: errs,
 			InputTokens: ins, OutputTokens: outs, CachedTokens: cached,
 			AvgTTFTMs: avg(tts), AvgTokPerSec: avgTokPerSec(list),
@@ -893,7 +898,7 @@ func Rollup(traces []Trace, windowHours int, since time.Time) Stats {
 	n := float64(len(traces))
 	return Stats{
 		WindowHours: windowHours, Since: UnixTime(since),
-		Requests: len(traces), ErrorCount: errorCount,
+		Requests: len(traces), ErrorCount: errorCount, TokenCoverage: coverage,
 		InputTokens: inputTotal, OutputTokens: outputTotal, CachedTokens: cachedTotal,
 		RetrySuspectCount: retryCount, ToolCallCount: toolCallTraces,
 		EstCostUSD: costTotal,
