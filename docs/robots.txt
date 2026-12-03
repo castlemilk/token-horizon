@@ -18,7 +18,9 @@ Disallow: /api/team/logo
 Allow: /api/avatar/
 Disallow: /api/
 Disallow: /oauth/
+# MCP clients use these protocol endpoints; the setup guide lives under /docs/.
 Disallow: /mcp
+Disallow: /private-workspaces/
 Disallow: /.well-known/
 Disallow: /splash/
 Disallow: /MTPLX/

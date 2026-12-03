@@ -237,6 +237,10 @@ sudo apt install libfuse2t64</code></pre>
     <p>Hosted edge API on <code>https://token-horizon.dev</code>: <code>/api/leaderboard</code>, <code>/api/user/:handle</code>, <code>/api/providers</code>, <code>/api/teams</code>, <code>/api/season</code>, <code>/api/models/catalog</code>, <code>/api/models/usage</code>, <code>/api/config</code>, <code>/api/health</code>, <code>/api/share</code> (SVG badges).</p>
 
     <h2 id="mcp">MCP server</h2>
+    <h3 id="public-mcp">Hosted public MCP</h3>
+    <p>In your MCP client, choose Streamable HTTP and enter <code>https://token-horizon.dev/mcp/public</code> as the server URL. No account or API key is required. Use <code>search_models</code> to compare catalog entries or <code>get_plans</code> to look up plan coverage. Community tools read the usage people have chosen to publish.</p>
+    <p>Local sessions and traces stay on your device. Private reports and account management require their own authorized access. Crawlers can index this guide. MCP clients send protocol requests to the server URL.</p>
+    <h3>Local and repository servers</h3>
     <p>Two MCP servers ship in <code>mcp/</code>:</p>
     <ul>
       <li><code>mcp/token-horizon-mcp.mjs</code> — zero-dependency stdio server for the local daemon and hosted APIs. Installed to <code>~/.config/token-horizon/mcp/</code> by <code>install.sh</code>.</li>
