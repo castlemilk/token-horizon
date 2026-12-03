@@ -861,14 +861,7 @@ function entryAvatar(entry, size = 32) {
   return avatar(entry.handle, entry.avatarUrl, size, entry.avatarStyle);
 }
 function canEditAvatar(entry) {
-  const s = state.googleSession;
-  if (!isGoogleSessionValid()) return false;
-  if (s.serverSession) return sessionOwnsEntry(entry) || !entry.claimed;
-  if (sessionOwnsEntry(entry)) return true;
-  if ((s.provider || "google") !== "google") return !entry.claimed;
-  if (entry.googleEmail && s.email && entry.googleEmail.toLowerCase() === s.email.toLowerCase()) return true;
-  if (!entry.claimed) return true;
-  return false;
+  return isGoogleSessionValid() && (sessionOwnsEntry(entry) || !entry.claimed);
 }
 function leagueMeta(id) {
   const key = String(id || "").toLowerCase();
@@ -1585,9 +1578,7 @@ function sessionIdentity(s) { return s ? s.ownerId || `${s.provider || "google"}
 function sessionOwnsEntry(entry) {
   const s = state.googleSession;
   if (!isGoogleSessionValid() || !entry?.claimed) return false;
-  if (s.serverSession) return workspaceAccount?.key === sessionIdentity(s) && workspaceAccount.profiles.some(p => String(p.handle).toLowerCase() === String(entry.handle).toLowerCase());
-  if (entry.ownerId) return entry.ownerId === sessionIdentity(s);
-  return (s.provider || "google") === "google" && ((entry.googleSub && entry.googleSub === s.sub) || (entry.googleEmail && s.email && entry.googleEmail.toLowerCase() === s.email.toLowerCase()));
+  return workspaceAccount?.key === sessionIdentity(s) && workspaceAccount.profiles.some(p => String(p.handle).toLowerCase() === String(entry.handle).toLowerCase());
 }
 function setGoogleSession(s, { refreshShared = true } = {}) {
   if (s) finishGoogleButtonSignIn();
@@ -3434,7 +3425,7 @@ async function renderPlayers(current = () => true, outcome = state.profileLoad) 
     + profileTotals(p)
     + `<div class="profile-layout"><div class="profile-main" id="profile-panel" role="tabpanel" aria-labelledby="profile-tab-${state.profileTab}">${profileContent(p)}</div>${profileRail(p)}</div></article>`;
   wireProfile();
-  if (state.googleSession?.serverSession && isGoogleSessionValid() && workspaceAccount?.key !== sessionIdentity(state.googleSession)) {
+  if (isGoogleSessionValid() && workspaceAccount?.key !== sessionIdentity(state.googleSession)) {
     const identity = sessionIdentity(state.googleSession), revision = authIdentityRevision;
     loadWorkspaceAccount().then(account => {
       if (current() && revision === authIdentityRevision && identity === sessionIdentity(state.googleSession) && account.key === identity) render();

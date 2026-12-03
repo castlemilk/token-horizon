@@ -231,3 +231,16 @@ test('concurrent authorization-code exchanges cannot both succeed',async()=>{
   const responses=await Promise.all([exchange(e,client,flow,code),exchange(e,client,flow,code)]);
   assert.equal(responses.filter(r=>r.status===200).length,1);
 });
+
+test('account export allows the owner to read recipients and group members while omitting unknown storage fields', async () => {
+  const e = env(), put = (key, value) => e.LEADERBOARD_BUCKET.put(key, JSON.stringify(value));
+  const marker = 'PRIVATE-STORAGE-FIXTURE';
+  await put('shares-index/alice.json', ['sample']);
+  await put('shares/sample.json', { id: 'sample', handle: 'alice', ownerKey: 'google:alice-sub', audience: ['recipient'], futureFlag: marker });
+  await put('groups/google:alice-sub.json', [{ id: 'group', name: 'Example', members: [{ handle: 'recipient', email: 'recipient@example.invalid', future: marker }], future: marker }]);
+  await assert.rejects(callTool('get_my_account', { handle: 'alice' }, e, ctx(), { sub: 'bob-sub' }, [READ]), /not owned/);
+  const data = await callTool('get_my_account', { handle: 'alice' }, e, ctx(), { sub: 'alice-sub' }, [READ]);
+  assert.deepEqual(data.shares[0].audience, ['recipient']);
+  assert.equal(data.groups[0].members[0].email, 'recipient@example.invalid');
+  assert.ok(!JSON.stringify(data).includes(marker));
+});

@@ -2581,3 +2581,39 @@ describe('Placeholder owner membership link', () => {
     assert.equal(await env.LEADERBOARD_BUCKET.get('activity/google:benebsworth.json'), null);
   });
 });
+
+it('projects stored analytics, shared reports and ownership errors to their intended audiences', async () => {
+  const marker = 'PRIVATE-FIXTURE-ONLY';
+  const day = Math.floor(Date.now() / 86400000) * 86400;
+  const env = createMultiKeyEnv([{
+    handle: 'fixture', claimed: true, ownerId: 'google:fixture-owner', googleEmail: marker,
+    accountEmail: marker, futureStorageField: marker, tokensAll: 20, requestsAll: 0,
+    achievements: [{ id: 'first', title: 'First', detail: { internal: marker } }],
+    breakdown: { futureField: marker, models: [{ model: 'test', provider: 'example', tokensAll: 20, private: marker }],
+      daily: [{ day, tokens: 0, private: marker }], sessions: [{ tokens: 20, title: '', futureText: marker }] },
+  }]);
+  const payload = async (path, status = 200, headers = {}) => {
+    const res = await worker.fetch(req(path, { headers }), env);
+    assert.equal(res.status, status, path);
+    const text = await res.text();
+    assert.ok(!text.includes(marker), path);
+    return JSON.parse(text);
+  };
+  for (const path of ['/api/leaderboard', '/api/leaderboard?full=1', '/api/user/fixture']) {
+    const data = await payload(path);
+    const entry = data.entry ?? data.leaderboard[0].entry;
+    assert.equal(entry.handle, 'fixture');
+    assert.equal(entry.requestsAll, 0);
+    assert.deepEqual(entry.breakdown.models, [{ model: 'test', provider: 'example', tokensAll: 20 }]);
+    if (path === '/api/leaderboard') assert.equal(entry.breakdown.sessions, undefined);
+    else assert.deepEqual(entry.breakdown.daily, [{ day, tokens: 0 }]);
+  }
+  const share = { id: 'test', handle: 'fixture', ownerKey: 'google:fixture-owner', scope: 'public',
+    options: { hideCost: true, future: marker }, createdAt: { future: marker }, audience: [marker], futureField: marker };
+  await env.LEADERBOARD_BUCKET.put('shares/test.json', JSON.stringify(share));
+  const report = await payload('/api/shared/test');
+  assert.deepEqual(report.share.options, { hideCost: true });
+  assert.equal(report.report.models[0].model, 'test');
+  await payload('/api/share?handle=fixture&format=json');
+  await payload('/api/share/list?handle=fixture', 403, { 'X-Google-Token': 'google:other' });
+});

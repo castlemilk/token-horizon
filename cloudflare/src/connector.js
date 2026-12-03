@@ -1,3 +1,4 @@
+import { ownerShare, ownerGroups } from './profile-projection.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, ListResourcesRequestSchema, ListResourceTemplatesRequestSchema, ReadResourceRequestSchema } from '@modelcontextprotocol/sdk/types.js';
@@ -74,7 +75,7 @@ export async function callTool(name, args, env, ctx, identity, scopes = []) {
     const index = await jsonObject(env, `shares-index/${ownerFile(entry.handle)}.json`) || [];
     const shares = (await Promise.all(index.slice(-200).filter(id => /^[a-zA-Z0-9]{1,64}$/.test(id)).map(id => jsonObject(env, `shares/${id}.json`))))
       .filter(s => s && s.ownerKey === entry.ownerId && s.handle?.toLowerCase() === entry.handle.toLowerCase());
-    return { profile: await api(`/api/user/${encodeURIComponent(entry.handle)}`, {}, env, ctx), shares: redact(shares), groups: await jsonObject(env, `groups/${ownerFile(entry.ownerId)}.json`) || [], source: 'Published account data; no local traces, credentials or unpublished usage.' };
+    return { profile: await api(`/api/user/${encodeURIComponent(entry.handle)}`, {}, env, ctx), shares: shares.map(ownerShare), groups: ownerGroups(await jsonObject(env, `groups/${ownerFile(entry.ownerId)}.json`)) || [], source: 'Published account data; no local traces, credentials or unpublished usage.' };
   }
   if (name === 'get_leaderboard') {
     const data = await api('/api/leaderboard', { period: args.period || 'week', team: args.team, league: args.league }, env, ctx);
