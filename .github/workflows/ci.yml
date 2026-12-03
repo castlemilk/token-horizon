@@ -95,11 +95,9 @@ jobs:
           node cloudflare/assets/build-og-leagues.mjs --check
           node scripts/test-og-png.mjs
 
-      - name: MCP tests (catalog helpers + server error contracts)
+      - name: MCP tool, catalog, stdio and UI contracts
         run: |
-          node mcp/test-catalog.mjs
-          node mcp/test-server-errors.mjs
-          node --test mcp/test-extensions.mjs
+          npm test --prefix mcp
           node scripts/build-mcp-ui.mjs --check
           node scripts/test-mcp-extensions-ui.mjs
 

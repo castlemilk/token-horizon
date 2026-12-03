@@ -1,85 +1,86 @@
-/**
- * Test suite for Token Horizon MCP Tools
- */
-
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { resetCatalogCache } from './catalog.mjs';
 import {
-  runGetLeaderboard,
-  runGetUserProfile,
-  runGetDaemonMetrics,
-  runPublishTelemetry,
-  runCompareUsers,
-  runSearchModels,
-  runGetPlans
-} from "./src/tools.js";
+  runClaimProfile, runCompareUsers, runGetDaemonMetrics, runGetLeaderboard,
+  runGetPlans, runGetUserProfile, runPublishTelemetry, runSearchModels,
+} from './src/tools.js';
 
-async function testMcp() {
-  console.log("=== Testing Token Horizon MCP Tools ===\n");
+const api = 'https://api.example.invalid';
+const daemon = 'https://daemon.example.invalid';
+process.env.TOKEN_HORIZON_API_BASE = api;
+process.env.TOKEN_HORIZON_DAEMON_BASE = daemon;
+const entry = { handle: 'fixture', tokensToday: 5, tokensAll: 10, claimed: true };
 
-  // 1. Test get_leaderboard
-  console.log("1. Testing get_leaderboard (today)...");
-  const lbToday = await runGetLeaderboard({ period: "today", limit: 5 });
-  console.log("   Status: OK");
-  console.log("   Output preview:\n", lbToday.text.split("\n").slice(0, 8).join("\n"));
-
-  console.log("\n2. Testing get_leaderboard (all-time)...");
-  const lbAll = await runGetLeaderboard({ period: "all", limit: 3 });
-  console.log("   Status: OK");
-  console.log("   Output preview:\n", lbAll.text.split("\n").slice(0, 5).join("\n"));
-
-  // 3. Test get_user_profile
-  console.log("\n3. Testing get_user_profile for @benebsworth...");
-  const profile = await runGetUserProfile({ handle: "benebsworth" });
-  if (!profile.found) throw new Error("User @benebsworth not found");
-  console.log("   Status: OK, Found!");
-  console.log("   Output preview:\n", profile.text.split("\n").slice(0, 10).join("\n"));
-
-  // 4. Test get_daemon_metrics
-  console.log("\n4. Testing get_daemon_metrics from local daemon...");
-  const daemon = await runGetDaemonMetrics();
-  console.log(`   Daemon online: ${daemon.online}`);
-  console.log("   Output preview:\n", daemon.text.split("\n").slice(0, 8).join("\n"));
-
-  // 5. Test publish_telemetry from daemon (live publish needs real creds)
-  if (daemon.online) {
-    console.log("\n5. Testing publish_telemetry (from_daemon=true)...");
-    try {
-      const pub = await runPublishTelemetry({
-        from_daemon: true,
-        google_token: process.env.TH_TEST_GOOGLE_TOKEN || "google:benebsworth"
-      });
-      console.log("   Publish Status: OK, Success:", pub.success);
-      console.log("   Output preview:\n", pub.text);
-    } catch (err) {
-      console.log("   Publish skipped (set TH_TEST_GOOGLE_TOKEN / LEADERBOARD secret to exercise):", String(err.message).split("\n")[0]);
-    }
-  }
-
-  // 6. Test compare_users (verifying graceful handling for non-existent user now that junk users are removed)
-  console.log("\n6. Testing compare_users validation...");
-  try {
-    await runCompareUsers({ user1: "benebsworth", user2: "alice" });
-  } catch (err) {
-    console.log("   Status: OK (Correctly caught removed user: " + err.message + ")");
-  }
-
-  // 7. Test search_models (hosted unified catalog)
-  console.log("\n7. Testing search_models (catalog)...");
-  const models = await runSearchModels({ query: "k3", limit: 2 });
-  if (!models.count) throw new Error("search_models returned no rows");
-  console.log("   Status: OK, rows:", models.count, "of", models.total);
-  console.log("   Output preview:\n", models.text.split("\n").slice(0, 6).join("\n"));
-
-  // 8. Test get_plans
-  console.log("\n8. Testing get_plans (subscription plans)...");
-  const plans = await runGetPlans({ plan: "github-copilot" });
-  if (!plans.count) throw new Error("get_plans returned no plans");
-  console.log("   Status: OK, plans:", plans.count, "updated:", plans.updatedAt);
-  console.log("   Output preview:\n", plans.text.split("\n").slice(0, 7).join("\n"));
-
-  console.log("\n🎉 ALL MCP TOOL TESTS PASSED SUCCESSFULLY!");
+// Each test owns an ordered set of expected requests. Even an unexpected
+// request caught by a tool (e.g. daemon offline) must fail the test.
+function transport(t, exchanges) {
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const index = requests.push(new Request(url, init)) - 1;
+    const exchange = exchanges[index];
+    if (!exchange) throw new Error('Unexpected fixture request');
+    return Response.json(exchange.body, { status: exchange.status ?? 200 });
+  });
+  t.after(() => assert.deepEqual(requests.map(r => [r.method, r.url]),
+    exchanges.map(x => [x.method ?? 'GET', x.url])));
+  return requests;
 }
 
-testMcp().catch(err => {
-  console.error("\n❌ MCP Test failed:", err);
-  process.exit(1);
+test('rankings, profile lookup and comparison preserve the requested identity and period', async t => {
+  transport(t, [
+    { url: api + '/api/leaderboard?period=week&team=Crew', body: { period: 'week', leaderboard: [{ rank: 1, score: 10, entry }] } },
+    { url: api + '/api/user/fixture', body: { entry } },
+    { url: api + '/api/user/peer', body: { entry: { handle: 'peer', tokensAll: 4 } } },
+    { url: api + '/api/user/missing', status: 404, body: {} },
+  ]);
+  assert.match((await runGetLeaderboard({ period: 'week', team: 'Crew', limit: 1 })).text, /WEEK[\s\S]*@fixture/);
+  const compared = await runCompareUsers({ user1: '@Fixture', user2: 'peer' });
+  assert.deepEqual([compared.user1.handle, compared.user2.handle], ['fixture', 'peer']);
+  assert.equal((await runGetUserProfile({ handle: 'missing' })).found, false);
+});
+
+test('malformed results, mismatched identities and denied publishes cannot report success', async t => {
+  transport(t, [
+    { url: api + '/api/leaderboard?period=today', body: {} },
+    { url: api + '/api/user/fixture', body: { entry: { handle: 'other' } } },
+    { url: daemon + '/leaderboard', body: {} },
+    { url: daemon + '/leaderboard', body: { userRank: {} } },
+    { url: api + '/api/leaderboard', method: 'POST', status: 403, body: { error: 'Denied' } },
+    { url: api + '/api/leaderboard', method: 'POST', body: { ok: true, handle: 'other' } },
+  ]);
+  await assert.rejects(runGetLeaderboard({}), /Invalid leaderboard/);
+  await assert.rejects(runGetUserProfile({ handle: 'fixture' }), /requested handle/);
+  assert.equal((await runGetDaemonMetrics()).online, false);
+  await assert.rejects(runPublishTelemetry({ from_daemon: true }), /valid user entry/);
+  await assert.rejects(runPublishTelemetry({ from_daemon: false, entry }), /403.*Denied/);
+  await assert.rejects(runPublishTelemetry({ from_daemon: false, entry }), /submitted handle/);
+});
+
+test('daemon publishing sends exactly the selected entry and credentials only to the API', async t => {
+  const body = { userRank: { entry }, privateLocalField: 'fixture-only' };
+  const requests = transport(t, [
+    { url: daemon + '/leaderboard', body }, { url: daemon + '/leaderboard', body },
+    { url: api + '/api/leaderboard', method: 'POST', body: { ok: true, handle: 'fixture', action: 'updated' } },
+    { url: api + '/api/claim', method: 'POST', body: { ok: true } },
+  ]);
+  assert.deepEqual((await runGetDaemonMetrics()).entry, entry);
+  assert.equal((await runPublishTelemetry({ from_daemon: true, claim_token: 'sample-claim', google_token: 'sample-login' })).success, true);
+  assert.deepEqual(await requests[2].json(), entry);
+  assert.equal(requests[1].headers.get('X-Google-Token'), null);
+  assert.equal(requests[1].headers.get('X-Claim-Token'), null);
+  assert.equal(requests[2].headers.get('X-Claim-Token'), 'sample-claim');
+  assert.equal(requests[2].headers.get('X-Google-Token'), 'sample-login');
+  await runClaimProfile({ handle: '@Fixture', claim_token: 'sample-claim', google_token: 'sample-login' });
+  assert.deepEqual(await requests[3].json(), { handle: 'fixture', claimToken: 'sample-claim', googleToken: 'sample-login' });
+});
+
+test('model search and plans use the configured catalog fallback', async t => {
+  resetCatalogCache();
+  t.after(resetCatalogCache);
+  const catalog = { models: [{ id: 'fixture-model', name: 'Fixture model', provider: 'example', plans: ['sample'] }],
+    plans: [{ id: 'sample', name: 'Sample plan', modelCount: 1, tiers: [] }] };
+  transport(t, [{ url: api + '/models/catalog', status: 404, body: {} }, { url: api + '/api/models/catalog', body: catalog }]);
+  assert.match((await runSearchModels({ query: 'fixture' })).text, /fixture-model/);
+  assert.match((await runGetPlans({ plan: 'sample' })).text, /Sample plan/);
 });

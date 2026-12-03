@@ -1,7 +1,7 @@
 /**
  * Hermetic stdio-server checks: tool listing, unknown-tool vs known-tool
  * failure reporting, and catalog failure text. No daemon, no network — the
- * server is pointed at dead endpoints so failures are deterministic.
+ * server's HTTP transport fails in-process so failures are deterministic.
  *
  * Regression: a slow/failing /limits call used to surface as
  * "unknown tool token_horizon_limits" because the catch-all masked the real
@@ -19,7 +19,10 @@ const serverPath = path.join(here, "token-horizon-mcp.mjs");
 
 function runSession(requests, env = {}) {
   return new Promise((resolve, reject) => {
-    const proc = spawn(process.execPath, [serverPath], {
+    // The server still runs its normal stdio handlers. Fail every HTTP read
+    // in this subprocess without touching a local listener or external host.
+    const offline = 'data:text/javascript,' + encodeURIComponent("globalThis.fetch = async () => { throw new TypeError('fixture offline'); };");
+    const proc = spawn(process.execPath, ['--import', offline, serverPath], {
       env: {
         ...process.env,
         NOTCHMON_URL: "http://127.0.0.1:9",       // dead: every daemon call fails fast
