@@ -522,6 +522,13 @@ try {
       assert(f.requests.filter(row => row.path === '/api/account/profiles').length >= 1);
       await f.page.locator('#user-chip').click();
       await f.page.waitForSelector('#account-menu');
+      const menuSurvivedRefresh = await f.page.evaluate(() => {
+        const openMenu = document.getElementById('account-menu');
+        const focus = document.activeElement;
+        renderAuthSlot();
+        return openMenu.isConnected && !openMenu.hidden && document.activeElement === focus;
+      });
+      assert.equal(menuSurvivedRefresh, true, 'Refreshing the same verified account preserves the open menu and focus');
       await f.page.locator('#account-menu').getByRole('button', { name: 'Sign out', exact: true }).click();
       await f.page.waitForSelector('#signin-btn');
       assert.equal(f.requests.filter(row => row.path === '/api/auth/logout').length, 1);

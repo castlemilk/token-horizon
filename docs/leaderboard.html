@@ -1843,7 +1843,13 @@ function renderAuthSlot() {
   if (state.googleSession && state.googleConfig === "ready" && !state.webSessions && !isGoogleSessionValid()) { setGoogleSession(null); return; }
   const s = isGoogleSessionValid() ? state.googleSession : null;
   if (s) {
-    slot.innerHTML = `<div class="auth-account"><button class="user-chip" id="user-chip" aria-label="${esc(s.name || s.login || s.email)} ${s.provider === "github" ? "GitHub" : "Google"} account" aria-expanded="false" aria-controls="account-menu" ${state.authBusy ? "disabled" : ""}>${avatar(s.name || s.email || s.login, s.picture, 28)}<span><strong>${esc(s.name || s.login || s.email)}</strong><small>${s.provider === "github" ? "GitHub" : "Google"} account</small></span><span aria-hidden="true">⌄</span></button><div class="auth-account-menu" id="account-menu" hidden><div class="auth-menu-identity">${esc(s.email || "@" + s.login)}</div><button data-account-workspace>Workspace</button><a href="/connect">Manage connections</a><button data-account-switch>Use another account</button><button data-account-signout>Sign out</button></div></div>`;
+    const markup = `<div class="auth-account"><button class="user-chip" id="user-chip" aria-label="${esc(s.name || s.login || s.email)} ${s.provider === "github" ? "GitHub" : "Google"} account" aria-expanded="false" aria-controls="account-menu" ${state.authBusy ? "disabled" : ""}>${avatar(s.name || s.email || s.login, s.picture, 28)}<span><strong>${esc(s.name || s.login || s.email)}</strong><small>${s.provider === "github" ? "GitHub" : "Google"} account</small></span><span aria-hidden="true">⌄</span></button><div class="auth-account-menu" id="account-menu" hidden><div class="auth-menu-identity">${esc(s.email || "@" + s.login)}</div><button data-account-workspace>Workspace</button><a href="/connect">Manage connections</a><button data-account-switch>Use another account</button><button data-account-signout>Sign out</button></div></div>`;
+    // Config and session hydration can finish while the current menu is open.
+    const current = slot.firstElementChild;
+    if (current?.accountMarkup === markup && current.accountRevision === authIdentityRevision) return;
+    slot.innerHTML = markup;
+    slot.firstElementChild.accountMarkup = markup;
+    slot.firstElementChild.accountRevision = authIdentityRevision;
     const chip = $("#user-chip"), menu = $("#account-menu");
     chip.onclick = () => { menu.hidden = !menu.hidden; chip.setAttribute("aria-expanded", String(!menu.hidden)); if (!menu.hidden) menu.querySelector("button").focus(); };
     menu.querySelector('[data-account-workspace]').onclick = () => navigate("dashboard", { resetWorkspace: true });
