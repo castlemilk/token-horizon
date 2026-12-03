@@ -6,6 +6,7 @@ package files
 // and the annotation consolidators.
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
 	"github.com/castlemilk/token-horizon/daemons/go/internal/usage"
@@ -404,8 +405,8 @@ func TestPollerGating(t *testing.T) {
 
 func TestSharedAccountingContract(t *testing.T) {
 	var fixture struct {
-		Codex, Chat json.RawMessage
-		CodexTotal  int64
+		Codex, CodexUnreported, Chat json.RawMessage
+		CodexTotal                   int64
 	}
 	data, err := os.ReadFile("../../../../../clients/macos/Tests/TokenHorizonPerfTests/Fixtures/token-accounting.json")
 	if err != nil {
@@ -423,7 +424,13 @@ func TestSharedAccountingContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "fixture.jsonl"), append(line, '\n'), 0600); err != nil {
+	unreported, err := json.Marshal(fixture.CodexUnreported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An empty report between two equal cumulative snapshots must not reset the watermark.
+	records := bytes.Join([][]byte{line, unreported, line, nil}, []byte("\n"))
+	if err = os.WriteFile(filepath.Join(dir, "fixture.jsonl"), records, 0600); err != nil {
 		t.Fatal(err)
 	}
 	buckets := e.scanCodex([]string{"~/.codex/sessions"})

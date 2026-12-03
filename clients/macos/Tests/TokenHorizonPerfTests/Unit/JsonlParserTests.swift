@@ -18,6 +18,16 @@ final class JsonlParserTests: XCTestCase {
         let codex = try XCTUnwrap(fixture["codex"] as? [String: Any])
         let watermark = try XCTUnwrap(engine.parseCodexObject(codex)?.totals)
         XCTAssertEqual(watermark.displayTokens, fixture["codexTotal"] as? Int)
+        let missing = try XCTUnwrap(fixture["codexUnreported"] as? [String: Any])
+        XCTAssertNil(engine.parseCodexObject(missing)?.totals)
+        var state = UsageEngine.CodexFileState()
+        var total = 0
+        for event in [codex, missing, codex] {
+            if let parsed = engine.parseCodexObject(event), let cur = parsed.totals {
+                total += engine.codexAccept(cur, last: parsed.last ?? cur, state: &state)
+            }
+        }
+        XCTAssertEqual(total, fixture["codexTotal"] as? Int)
         var chat = try XCTUnwrap(fixture["chat"] as? [String: Any])
         chat["token_usage"] = chat["usage"]
         let parsed = try XCTUnwrap(engine.parseAdditiveObject(chat))

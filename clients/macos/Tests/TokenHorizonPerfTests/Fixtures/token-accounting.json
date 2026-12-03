@@ -65,5 +65,17 @@
   ],
   "codexTotal": 1200,
   "messageOutput": 85,
-  "messageTotal": 109
+  "messageTotal": 109,
+  "codexUnreported": {
+    "type": "event_msg",
+    "payload": {
+      "type": "token_count",
+      "info": {
+        "total_token_usage": {
+          "input_tokens": null,
+          "output_tokens": null
+        }
+      }
+    }
+  }
 }
