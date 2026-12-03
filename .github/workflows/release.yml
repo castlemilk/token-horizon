@@ -13,6 +13,10 @@ on:
         description: "Existing unreleased tag vX.Y.Z to resume or backfill. Leave version blank."
         required: false
         type: string
+      include_film:
+        description: "Render the product film from the release tag and include it in the draft if successful."
+        type: boolean
+        default: false
       desktop_installers:
         description: "Also build and attach Linux/Windows installers after the native Mac release."
         type: boolean
@@ -208,17 +212,27 @@ jobs:
           PY
           fi
           rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/keychains-before.txt" "$RUNNER_TEMP/signing-probe"
-      - name: Render product film (best effort)
+      - name: Render requested product film
+        id: film
+        if: github.event_name == 'workflow_dispatch' && inputs.include_film
+        continue-on-error: true
+        timeout-minutes: 10
+        working-directory: video
         run: |
-          if [ -d video ]; then
-            (cd video && npm ci --no-audit --no-fund && npx --no-install remotion render TokenHorizonFilm --output ../dist/TokenHorizon-film.mp4) || echo 'Film rendering skipped'
-          fi
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npx --no-install remotion render TokenHorizonFilm --output "$RUNNER_TEMP/TokenHorizon-film.mp4"
+          test -s "$RUNNER_TEMP/TokenHorizon-film.mp4"
+      - name: Report optional film failure
+        if: steps.film.outcome == 'failure'
+        run: echo '::warning::Product film render failed. See the render step for details. Publishing the validated native assets.'
       - name: Validate exact release assets
         id: assets
         env:
           RELEASE_VERSION: ${{ steps.ver.outputs.version }}
           RELEASE_TAG: ${{ steps.ver.outputs.tag }}
           RELEASE_COMMIT: ${{ steps.source.outputs.commit }}
+          FILM_READY: ${{ steps.film.outcome == 'success' }}
         run: |
           node scripts/release.mjs preflight "$RELEASE_VERSION" --tag --allow-backfill
           [ "$(git rev-parse HEAD)" = "$RELEASE_COMMIT" ]
@@ -237,7 +251,7 @@ jobs:
             if (!bytes.length || createHash('sha256').update(bytes).digest('hex') !== records.get(name)) throw new Error(`Checksum mismatch: ${name}`);
           }
           const paths = files.map(name => `dist/${name}`).concat(`dist/${prefix}.sha256`);
-          try { if (statSync('dist/TokenHorizon-film.mp4').size > 0) paths.push('dist/TokenHorizon-film.mp4'); } catch {}
+          if (process.env.FILM_READY === 'true') paths.push(`${process.env.RUNNER_TEMP}/TokenHorizon-film.mp4`);
           appendFileSync(process.env.GITHUB_OUTPUT, `files<<RELEASE_ASSETS\n${paths.join('\n')}\nRELEASE_ASSETS\n`);
           JS
       - name: Retain validated native archives for publication recovery
@@ -278,6 +292,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.ver.outputs.version }}
           RELEASE_TAG: ${{ steps.ver.outputs.tag }}
           RELEASE_ID: ${{ steps.draft.outputs.id }}
+          FILM_READY: ${{ steps.film.outcome == 'success' }}
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
@@ -292,12 +307,14 @@ jobs:
           assert.match(release.body || '', new RegExp(`^## Token Horizon v${version}`, 'm'), 'Curated release notes must lead the body');
           assert.ok((release.body || '').includes(`/compare/`), 'Release notes must link the full changelog');
           const assets = api(`repos/${repo}/releases/${id}/assets?per_page=100`);
-          for (const suffix of ['zip','dmg','sha256']) {
-            const name = `TokenHorizon-${version}.${suffix}`, matches = assets.filter(asset => asset.name === name);
+          const files = ['zip', 'dmg', 'sha256'].map(suffix => `dist/TokenHorizon-${version}.${suffix}`);
+          if (process.env.FILM_READY === 'true') files.push(`${process.env.RUNNER_TEMP}/TokenHorizon-film.mp4`);
+          for (const file of files) {
+            const name = file.split('/').pop(), matches = assets.filter(asset => asset.name === name);
             assert.equal(matches.length, 1, `Expected one uploaded ${name}`);
             assert.equal(matches[0].state, 'uploaded');
-            assert.equal(matches[0].size, statSync(`dist/${name}`).size);
-            const digest = 'sha256:' + createHash('sha256').update(readFileSync(`dist/${name}`)).digest('hex');
+            assert.equal(matches[0].size, statSync(file).size);
+            const digest = 'sha256:' + createHash('sha256').update(readFileSync(file)).digest('hex');
             assert.equal(matches[0].digest, digest, `Uploaded checksum mismatch: ${name}`);
           }
           const releases = JSON.parse(execFileSync('gh',['api','--paginate','--slurp',`repos/${repo}/releases?per_page=100`],{encoding:'utf8'})).flat();

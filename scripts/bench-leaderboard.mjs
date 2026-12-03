@@ -1,7 +1,8 @@
 import { resolveChromium } from './playwright.mjs';
 
 const chromium = await resolveChromium();
-import path from 'path';
+import path from 'node:path';
+import os from 'node:os';
 
 /**
  * Budget-gated benchmark for the Token Horizon dashboard chart/render pipeline.
@@ -150,6 +151,25 @@ function buildFixtures(entryCount = 120) {
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const p95 = (xs) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.ceil(xs.length * 0.95) - 1)];
 
+// Runs in the fixture page. Navigation setup stays outside the established
+// render measurement. Keep samples in execution order to distinguish the views.
+async function sampleViewSwitches(cycles) {
+  const samples = [];
+  for (let cycle = 0; cycle < cycles; cycle++) {
+    for (const view of ['models', 'leaderboard']) {
+      state.view = view;
+      renderNav();
+      const start = performance.now();
+      await render();
+      const elapsed = performance.now() - start;
+      samples.push({ view, elapsed, appRender: window.__thPerf.renderMs });
+    }
+  }
+  return samples;
+}
+
+const withinBudget = (measured, budget) => measured <= budget;
+
 async function main() {
   const fixtures = buildFixtures();
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -157,8 +177,8 @@ async function main() {
   const page = await context.newPage();
   const results = [];
   const record = (name, measured, budget, unit = 'ms', lowerIsBetter = true) => {
-    const pass = lowerIsBetter ? measured <= budget : measured >= budget;
-    results.push({ name, measured, budget, unit, pass });
+    const pass = lowerIsBetter ? withinBudget(measured, budget) : measured >= budget;
+    results.push({ name, measured, budget, unit, pass, operator: lowerIsBetter ? '<=' : '>=' });
   };
 
   await page.route('https://accounts.google.com/**', route => route.abort());   // no network in the bench
@@ -185,16 +205,16 @@ async function main() {
   const warm = await page.evaluate(() => ({ ...window.__thPerf }));
 
   // 2. View switch render cost.
-  const switchTimes = await page.evaluate(async () => {
-    const times = [];
-    for (let i = 0; i < 10; i++) {
-      state.view = 'models'; renderNav();
-      let t = performance.now(); await render(); times.push(performance.now() - t);
-      state.view = 'leaderboard'; renderNav();
-      t = performance.now(); await render(); times.push(performance.now() - t);
-    }
-    return times;
-  });
+  const switchSamples = await page.evaluate(sampleViewSwitches, 10);
+  const switchTimes = switchSamples.map(sample => sample.elapsed);
+  const { RUNNER_NAME, ImageOS, ImageVersion, GITHUB_SHA, GITHUB_RUN_ATTEMPT } = process.env;
+  console.log('View switch measurements', JSON.stringify({
+    revision: GITHUB_SHA, attempt: GITHUB_RUN_ATTEMPT, runner: RUNNER_NAME || 'local',
+    os: os.platform(), release: os.release(), arch: os.arch(), image: ImageOS, imageVersion: ImageVersion,
+    node: process.version, chrome: browser.version(), viewport: page.viewportSize(),
+    players: fixtures['/api/leaderboard'].total, models: fixtures['/api/models/catalog'].count,
+    days: DAYS, warmChartMounts: warm.chartMounts, samplesMs: switchSamples
+  }));
   record('view switch median', median(switchTimes), BUDGETS.viewSwitchMedian);
   record('view switch p95', p95(switchTimes), BUDGETS.viewSwitchP95);
 
@@ -228,7 +248,7 @@ async function main() {
     return { ms: performance.now() - started, changed, rendered: p.renders !== renders, skipped: p.skippedRenders - skipped };
   });
   record('idle tick (unchanged) elapsed', idle.ms, BUDGETS.idleTickNoRender);
-  record('idle tick skipped render', idle.changed === false && idle.rendered === false ? 1 : 0, 1, 'bool');
+  record('idle tick skipped render', idle.changed === false && idle.rendered === false ? 1 : 0, 1, 'bool', false);
 
   // 6. API GET cache serves a repeated load without a network call.
   const cache = await page.evaluate(async () => {
@@ -267,17 +287,32 @@ async function main() {
   await page.waitForTimeout(200);
   const deepRows = await page.evaluate(() => document.querySelectorAll('#mx-rows .mx-row').length);
   record('explorer DOM rows after deep scroll', deepRows, BUDGETS.explorerWindowRows, 'rows');
-  record('explorer deep scroll rendered rows', deepRows > 0 ? 1 : 0, 1, 'bool');
+  record('explorer deep scroll rendered rows', deepRows > 0 ? 1 : 0, 1, 'bool', false);
 
   const perf = await page.evaluate(() => ({ ...window.__thPerf }));
+  // Positive timings and structural counters are already captured. Delay the
+  // fixture renderer for one final round and check the same median gate.
+  await page.evaluate(delay => {
+    const originalRender = render;
+    render = async (...args) => {
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return originalRender(...args);
+    };
+  }, BUDGETS.viewSwitchMedian + 20);
+  const control = await page.evaluate(sampleViewSwitches, 1);
+  const controlMedian = median(control.map(sample => sample.elapsed));
   await browser.close();
+  if (withinBudget(controlMedian, BUDGETS.viewSwitchMedian)) {
+    throw new Error(`Injected render delay escaped the median budget (${controlMedian} ms)`);
+  }
+  console.log(`Injected render delay rejected at ${controlMedian.toFixed(1)} ms (limit ${BUDGETS.viewSwitchMedian} ms)`);
 
   console.log('\nToken Horizon dashboard bench (hermetic fixtures, 120 players)\n');
   console.log('scenario                            measured      budget   result');
   console.log('---------------------------------------------------------------');
   for (const r of results) {
     const measured = `${r.measured.toFixed(r.unit === 'ms' ? 1 : 0)} ${r.unit}`.padEnd(12);
-    const budget = `<= ${r.budget} ${r.unit}`.padEnd(10);
+    const budget = `${r.operator} ${r.budget} ${r.unit}`.padEnd(10);
     console.log(`${r.name.padEnd(35)} ${measured} ${budget} ${r.pass ? 'PASS' : 'FAIL'}`);
   }
   console.log('---------------------------------------------------------------');

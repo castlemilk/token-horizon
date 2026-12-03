@@ -186,10 +186,13 @@ Production releases fail when signing or notarization credentials are absent
 or incomplete. Unsigned development packaging remains available without
 `RELEASE_BUILD=1`.
 
-Manual dispatch supports an optional `version` (blank means next patch), an
-existing unreleased `release_tag` for recovery, and `desktop_installers`.
-The latter defaults off: native Mac releases do not build or publish
-Linux/Windows installers unless explicitly requested for that run.
+Manual dispatch accepts an optional `version` (blank selects the next patch)
+or an existing unreleased `release_tag` for recovery. Enable `desktop_installers`
+to build the Linux and Windows installers. Enable `include_film` to render the
+product film from the checked-out tag. Both options default off. A requested
+film that fails to render produces a workflow warning. A successful film is
+staged in the draft and verified by size and SHA-256 before publication.
+Published releases are immutable.
 
 Repository secrets (Settings → Secrets and variables → Actions):
 
