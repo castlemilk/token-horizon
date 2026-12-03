@@ -1843,7 +1843,13 @@ function renderAuthSlot() {
   if (state.googleSession && state.googleConfig === "ready" && !state.webSessions && !isGoogleSessionValid()) { setGoogleSession(null); return; }
   const s = isGoogleSessionValid() ? state.googleSession : null;
   if (s) {
-    slot.innerHTML = `<div class="auth-account"><button class="user-chip" id="user-chip" aria-label="${esc(s.name || s.login || s.email)} ${s.provider === "github" ? "GitHub" : "Google"} account" aria-expanded="false" aria-controls="account-menu" ${state.authBusy ? "disabled" : ""}>${avatar(s.name || s.email || s.login, s.picture, 28)}<span><strong>${esc(s.name || s.login || s.email)}</strong><small>${s.provider === "github" ? "GitHub" : "Google"} account</small></span><span aria-hidden="true">⌄</span></button><div class="auth-account-menu" id="account-menu" hidden><div class="auth-menu-identity">${esc(s.email || "@" + s.login)}</div><button data-account-workspace>Workspace</button><a href="/connect">Manage connections</a><button data-account-switch>Use another account</button><button data-account-signout>Sign out</button></div></div>`;
+    const markup = `<div class="auth-account"><button class="user-chip" id="user-chip" aria-label="${esc(s.name || s.login || s.email)} ${s.provider === "github" ? "GitHub" : "Google"} account" aria-expanded="false" aria-controls="account-menu" ${state.authBusy ? "disabled" : ""}>${avatar(s.name || s.email || s.login, s.picture, 28)}<span><strong>${esc(s.name || s.login || s.email)}</strong><small>${s.provider === "github" ? "GitHub" : "Google"} account</small></span><span aria-hidden="true">⌄</span></button><div class="auth-account-menu" id="account-menu" hidden><div class="auth-menu-identity">${esc(s.email || "@" + s.login)}</div><button data-account-workspace>Workspace</button><a href="/connect">Manage connections</a><button data-account-switch>Use another account</button><button data-account-signout>Sign out</button></div></div>`;
+    // Config and session hydration can finish while the current menu is open.
+    const current = slot.firstElementChild;
+    if (current?.accountMarkup === markup && current.accountRevision === authIdentityRevision) return;
+    slot.innerHTML = markup;
+    slot.firstElementChild.accountMarkup = markup;
+    slot.firstElementChild.accountRevision = authIdentityRevision;
     const chip = $("#user-chip"), menu = $("#account-menu");
     chip.onclick = () => { menu.hidden = !menu.hidden; chip.setAttribute("aria-expanded", String(!menu.hidden)); if (!menu.hidden) menu.querySelector("button").focus(); };
     menu.querySelector('[data-account-workspace]').onclick = () => navigate("dashboard", { resetWorkspace: true });
@@ -2165,7 +2171,7 @@ async function loadProfilePeers() {
 async function loadProviders() {
   if (state.providers) return state.providers;
   try { state.providers = await api("/api/providers?days=" + state.range); state.providersError = ""; }
-  catch (e) { state.providers = { providers: [], history: { providers: [], points: [] }, teams: [], insights: {}, total: 0 }; state.providersError = e.message; }
+  catch (e) { state.providers = { providers: [], history: { providers: [], points: [] }, teams: [], insights: {}, total: 0 }; state.providersError = e.status && !e.message.includes("HTTP " + e.status) ? "HTTP " + e.status + ": " + e.message : e.message; }
   return state.providers;
 }
 
@@ -3584,6 +3590,7 @@ async function renderLeagues(current = () => true) {
 async function renderProvidersTab(current = () => true) {
   const p = await loadProviders();
   if (!current()) return;
+  if (state.providersError) throw new Error(state.providersError);
   const rows = p.providers || [];
   const totalTokens = p.total || rows.reduce((s, r) => s + r.tokens, 0);
   const totalCost = rows.reduce((s, r) => s + r.cost, 0);
@@ -3720,9 +3727,12 @@ function mxCtx(k) {
   if (k <= 0) return "—";
   return k >= 1000 ? (k / 1000).toFixed(k % 1000 === 0 ? 0 : 1) + "M" : k + "k";
 }
+function mxRate(v) {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+}
 function mxCostText(v) {
-  v = Number(v);
-  if (!isFinite(v) || v <= 0) return "$0";
+  if (mxRate(v) == null) return "—";
+  if (v === 0) return "$0";
   if (v >= 1) return "$" + v.toFixed(2);
   return "$" + v.toPrecision(2);
 }
@@ -3743,12 +3753,11 @@ function mxPriceText(v, m) {
 /// `priceFrom`/`priceFromOutputPerM`/`priceFromProvider`.
 function mxCheapest(m) {
   if (m.priceKnown === false && (m.plan || m.plans?.length)) return { in:null, out:null, provider:null };
-  const fromIn = Number(m.priceFrom);
+  const fromIn = mxRate(m.priceFrom);
   if (!(fromIn > 0)) return { in: null, out: null, provider: null };
-  const canonicalIn = Number(m.inputPerM) || 0;
+  const canonicalIn = mxPriceKnown(m) ? mxRate(m.inputPerM) : null;
   if (canonicalIn > 0 && fromIn >= canonicalIn - 1e-9) return { in: null, out: null, provider: null };
-  const fromOut = Number(m.priceFromOutputPerM) || 0;
-  return { in: fromIn, out: fromOut > 0 ? fromOut : null, provider: m.priceFromProvider || "gateway" };
+  return { in: fromIn, out: mxRate(m.priceFromOutputPerM), provider: m.priceFromProvider || "gateway" };
 }
 function mxUsageKey(provider, model) {
   return String(provider || "").toLowerCase() + "|" + String(model || "").toLowerCase().replace(/_/g, "-");
@@ -3865,12 +3874,20 @@ function discoveryLoading(label, id) {
     <div class="loading-table" aria-hidden="true"><div class="loading-table-head"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></div>${Array.from({length: 7}, (_, i) => `<div class="loading-table-row" style="--delay:${i * 55}ms"><i class="skeleton loading-avatar"></i><span><i class="skeleton" style="width:${46 + i % 3 * 14}%"></i><i class="skeleton"></i></span><i class="skeleton"></i><i class="skeleton"></i></div>`).join("")}</div>
   </div>`;
 }
+const initialCatalogIntro = document.getElementById("catalog-intro");
 function mxLoadingHtml(error = "") {
-  return `<div class="discovery-title"><div><h1>Find your next model.</h1><p>Compare capabilities, pricing and providers in one place.</p></div></div>${mxTabBarHtml()}
-    ${error ? `<div class="card" id="mx-load-error" role="alert"><h2>Catalog temporarily unavailable</h2><p class="sub">We couldn't load the model directory. Your filters are saved.</p><p class="sub">${esc(error)}</p><button class="pill primary" id="mx-retry" type="button">Retry catalog</button></div>`
+  const intro = initialCatalogIntro?.dataset.tab === state.modelsTab ? initialCatalogIntro.outerHTML : "";
+  return (intro || `<div class="discovery-title"><div><h1>Find your next model.</h1><p>Compare capabilities, pricing and providers in one place.</p></div></div>`) + `${mxTabBarHtml()}
+    ${error ? `<div class="card" id="mx-load-error" role="alert"><h2>Catalog temporarily unavailable</h2><p class="sub">${state.modelsTab === "providers" ? "Provider activity is unavailable for this period." : "The interactive model directory could not load. Your filters are saved."}</p><p class="sub">${esc(error)}</p><button class="pill primary" id="mx-retry" type="button">Retry catalog</button></div>`
       : discoveryLoading("Loading " + (state.modelsTab === "providers" ? "provider activity" : "model catalog"), "mx-loading")}`;
 }
 function mxRetryLoad() {
+  if (state.modelsTab === "providers") {
+    state.providers = null;
+    apiCache.delete("GET /api/providers?days=" + state.range);
+    render();
+    return;
+  }
   const mx = mxState();
   mx.error = "";
   mx.catalog = null;
@@ -3890,11 +3907,15 @@ async function mxLoad() {
     };
     try {
       catalog = validate(await api("/api/models/catalog", { timeoutMs: 2500, priority: "high" }));
-    } catch (_) {
+    } catch (primary) {
       // The same committed app export is available without the Worker API.
-      const { response, text } = await fetchText("./data/models.json", { cache: "force-cache", priority: "high" }, 3000);
-      if (!response.ok) throw new Error("Catalog request failed (HTTP " + response.status + ").");
-      catalog = validate(JSON.parse(text));
+      try {
+        const { response, text } = await fetchText("./data/models.json", { cache: "force-cache", priority: "high" }, 3000);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        catalog = validate(JSON.parse(text));
+      } catch (fallback) {
+        throw new Error("Catalog API: " + (primary.status ? "HTTP " + primary.status : primary.message) + ". Static export: " + fallback.message);
+      }
     }
     mx.catalog = catalog;
     mx.error = "";
@@ -4263,8 +4284,14 @@ function mxUpdateBar() {
 function mxTabHtml(id, label) {
   return `<div class="tab ${(state.modelsTab || "explorer") === id ? "active" : ""}" data-models-tab="${id}" tabindex="0" role="tab" aria-selected="${(state.modelsTab || "explorer") === id}">${label}</div>`;
 }
+function mxCatalogDate() {
+  const millis = mxState().catalog?.generatedAt * 1000;
+  if (!Number.isFinite(millis) || millis <= 0 || millis > Date.now()) return "Catalog export date unavailable";
+  const day = new Date(millis).toISOString().slice(0, 10);
+  return "Catalog exported " + day + (Date.now() - millis > 86400000 ? " · over 24 hours old" : "");
+}
 function mxTabBarHtml() {
-  return `<div class="tabs" style="margin-bottom:18px">${mxTabHtml("explorer", "Explorer")}${mxTabHtml("cheapest", "Cheapest")}${mxTabHtml("providers", "Providers")}${mxTabHtml("plans", "Plans")}</div>`;
+  return `<div class="tabs" style="margin-bottom:18px">${mxTabHtml("explorer", "Explorer")}${mxTabHtml("cheapest", "Cheapest")}${mxTabHtml("providers", "Providers")}${mxTabHtml("plans", "Plans")}</div><p class="sub" style="margin:0 0 1rem"><a href="./blog/pricing-evidence#worked-comparison">Check pricing evidence</a> · <a href="./docs/#track-a-model">Track usage locally</a></p>`;
 }
 function mxWireTabs() {
   $$("[data-models-tab]").forEach(el => {
@@ -4284,8 +4311,7 @@ function mxCapChipHtml(key, label) {
 }
 function mxShellHtml() {
   const mx = mxState(), providers = mx.providers || [];
-  const refreshed = mx.catalog?.generatedAt ? new Date(mx.catalog.generatedAt * 1000).toLocaleDateString(undefined, {month:"short",day:"numeric",year:"numeric"}) : "Unavailable";
-  return `<div class="discovery-title"><div><h1>Find your next model.</h1><p>Compare capabilities, pricing and providers in one place.</p></div><span class="catalog-stamp">Catalog snapshot · <strong>${esc(refreshed)}</strong></span></div>${mxTabBarHtml()}
+  return `<div class="discovery-title"><div><h1>Find your next model.</h1><p>Compare capabilities, pricing and providers in one place.</p></div><span class="catalog-stamp"><strong>${esc(mxCatalogDate())}</strong></span></div>${mxTabBarHtml()}
     ${mx.error ? `<div class="notice err">Catalog unavailable (${esc(mx.error)}). <button class="pill" id="mx-retry">Retry</button></div>` : ""}
     <div class="mx-toolbar"><div class="mx-search"><input id="mx-q" type="search" placeholder="Search ${mx.models.length.toLocaleString()} models…" autocomplete="off" spellcheck="false" value="${esc(mx.query)}" aria-label="Search models"><span class="mx-kbd">/</span></div><select class="mx-select" id="mx-sort" aria-label="Sort models">${MX_SORTS.map(([k,l])=>`<option value="${k}" ${mx.sort===k?'selected':''}>${l}</option>`).join("")}</select></div>
     <div class="mx-workspace"><aside class="mx-filters"><div class="mx-filter-heading"><button type="button" id="mx-filter-toggle" aria-expanded="false" aria-controls="mx-filter-controls">Filters <span>⌄</span></button><button class="mx-clear" id="mx-clear" type="button">Reset</button></div>
@@ -4320,11 +4346,45 @@ function mxRenderCompareTray() {
   $("#mx-compare-clear").onclick=()=>{mxCompared.clear();mxRenderList(true);mxRenderCompareTray();};
   $("#mx-compare-open").onclick=()=>mxShowComparison(models);
 }
+// Only attach a dated source to the two direct listings reviewed in the methodology.
+function mxReviewedOffer(m) {
+  if (m.provider !== "anthropic" || !["anthropic/claude-haiku-4.5", "anthropic/claude-sonnet-4.6@default"].includes(m.id)) return null;
+  return { source: "https://platform.claude.com/docs/en/about-claude/pricing", observed: "2026-12-03",
+    terms: "Standard global direct API, on demand", comparison: "https://token-horizon.dev/blog/pricing-evidence#worked-comparison" };
+}
+function mxOfferLink(m) {
+  const offer = mxReviewedOffer(m);
+  return offer ? `<a href="${offer.source}">Anthropic rate table</a> · reviewed example ${offer.observed}` : "Individual offer date unavailable";
+}
+function mxSaveComparison(models) {
+  const listings = models.map(m => ({
+    provider: m.provider, id: m.id, name: m.name,
+    input: mxPriceKnown(m) ? mxRate(m.inputPerM) : null,
+    output: mxPriceKnown(m) ? mxRate(m.outputPerM) : null,
+    cacheRead: mxPriceKnown(m) ? mxRate(m.cacheReadPerM) : null,
+    reviewedExample: mxReviewedOffer(m),
+    plans: m.plans || (m.plan ? [m.plan] : [])
+  }));
+  const comparison = { schema: 1, savedAt: new Date().toISOString(), catalogExportEpoch: mxState().catalog?.generatedAt ?? null,
+    currency: "USD", unit: "per million tokens",
+    methodology: "https://token-horizon.dev/blog/pricing-evidence#worked-comparison", listings };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(comparison, null, 2)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "token-horizon-model-comparison.json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 function mxShowComparison(models) {
   $("#mx-comparison")?.remove();
   const rows = [
+    ["Listing ID",m=>esc(m.id)],
+    ["Offer evidence",m=>mxOfferLink(m)],
     ["Provider",m=>esc(m.providerName || providerLabel(m.provider))],
     ["Input / 1M",m=>mxPriceText(m.inputPerM,m)], ["Output / 1M",m=>mxPriceText(m.outputPerM,m)],
+    ["Cache read / 1M",m=>mxPriceText(m.cacheReadPerM,m)],
     ["Context",m=>mxCtx(m.contextK)], ["Deployment",m=>m.isLocal?"Local":"Cloud"],
     ...MX_CAPS.map(([key,label])=>[label,m=>m.capabilities?.[key]?"Yes":"—"]),
     ["SWE-bench",m=>m.benchmarks?.swe!=null?`${m.benchmarks.approx?'~':''}${Number(m.benchmarks.swe).toFixed(1)}%`:"Not reported"],
@@ -4332,8 +4392,9 @@ function mxShowComparison(models) {
     ["Benchmark source",m=>esc(m.benchmarks?.source || "Not reported")],
     ["Subscription coverage",m=>(m.plans || (m.plan?[m.plan]:[])).map(id=>esc(mxPlanName(id))).join(", ") || "—"]
   ];
-  document.body.insertAdjacentHTML("beforeend",`<dialog id="mx-comparison" aria-labelledby="mx-comparison-title"><div class="mx-comparison-head"><div><h2 id="mx-comparison-title">A closer look.</h2><p>Published direct rates. Missing values are not estimates.</p></div><button id="mx-comparison-close" aria-label="Close comparison">×</button></div><div class="mx-comparison-scroll" role="region" aria-label="Model comparison" tabindex="0"><table><thead><tr><th>Compare models</th>${models.map(m=>`<th>${providerLogo(m.provider,22,m.id)}<br>${esc(m.name)}</th>`).join("")}</tr></thead><tbody>${rows.map(([label,read])=>`<tr><th>${label}</th>${models.map(m=>`<td>${read(m)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></dialog>`);
+  document.body.insertAdjacentHTML("beforeend",`<dialog id="mx-comparison" aria-labelledby="mx-comparison-title"><div class="mx-comparison-head"><div><h2 id="mx-comparison-title">A closer look.</h2><p>Catalog rates in USD per million tokens. ${esc(mxCatalogDate())}. <a href="./blog/pricing-evidence#worked-comparison">Check offer terms and a worked example</a>.</p><button type="button" class="pill" id="mx-save-comparison">Save comparison</button> <a href="./docs/#track-a-model">Track usage locally</a></div><button id="mx-comparison-close" aria-label="Close comparison">×</button></div><div class="mx-comparison-scroll" role="region" aria-label="Model comparison" tabindex="0"><table><thead><tr><th>Compare models</th>${models.map(m=>`<th>${providerLogo(m.provider,22,m.id)}<br>${esc(m.name)}</th>`).join("")}</tr></thead><tbody>${rows.map(([label,read])=>`<tr><th>${label}</th>${models.map(m=>`<td>${read(m)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></dialog>`);
   const dialog=$("#mx-comparison");dialog.showModal();
+  $("#mx-save-comparison").onclick = () => mxSaveComparison(models);
   $("#mx-comparison-close").onclick=()=>dialog.close();
   dialog.addEventListener("close",()=>{$("#mx-compare-open")?.focus();dialog.remove();});
 }
@@ -4342,15 +4403,15 @@ function mxRowHtml(m) {
   const tags = [];
   if (m.capabilities?.reasoning) tags.push(`<span class="mx-tag hot">reasoning</span>`);
   if (m.isLocal) tags.push(`<span class="mx-tag free">local</span>`);
-  if (m.isFree) tags.push(`<span class="mx-tag free">free</span>`);
+  if (m.isFree && !m.isLocal) tags.push(`<span class="mx-tag free">zero-rate listing</span>`);
   if (m.discount) tags.push(`<span class="mx-tag">${esc(m.discount.label || (m.discount.percent ? "-" + m.discount.percent + "%" : "promo"))}</span>`);
   if (m.capabilities?.openWeights) tags.push(`<span class="mx-tag">open</span>`);
   if (m.plan || (m.plans || []).length) tags.push(`<span class="mx-tag plan" data-plan-tag="${esc(m.plan || m.plans[0])}" role="button" tabindex="0" title="Open the subscription plans view">plan</span>`);
   const cheapest = mxCheapest(m);
   const inText = cheapest.in != null ? `from ${mxCostText(cheapest.in)}` : mxPriceText(m.inputPerM, m);
-  const outText = cheapest.out != null ? `from ${mxCostText(cheapest.out)}` : mxPriceText(m.outputPerM, m);
+  const outText = cheapest.in != null ? (cheapest.out == null ? "—" : `from ${mxCostText(cheapest.out)}`) : mxPriceText(m.outputPerM, m);
   const priceTitle = cheapest.in != null
-    ? `Cheapest known listing: $${cheapest.in}/1M in, $${cheapest.out}/1M out via ${cheapest.provider}`
+    ? `Input ${mxCostText(cheapest.in)} / 1M · Output ${mxCostText(cheapest.out)} / 1M · ${cheapest.provider}`
     : "Published provider rate";
   return `<div class="mx-row ${mx.openId===m.id?'active':''}" data-mx-id="${esc(m.id)}" tabindex="0" role="option" aria-selected="${mx.openId===m.id}" aria-label="${esc(m.name)}">
     <label class="mx-compare-target"><input class="mx-compare-check" type="checkbox" data-compare="${esc(m.id)}" aria-label="Compare ${esc(m.name)}" ${mxCompared.has(m.id)?'checked':''}></label>
@@ -4526,7 +4587,7 @@ function mxDrawerHtml(m) {
 
   const listingRows = listings.map(x => `<div class="mx-listing-row ${x.id === m.id ? "active" : ""}" data-listing="${esc(x.id)}" tabindex="0" role="button" title="Open ${esc(x.id)}">
       <span style="display:flex;align-items:center;gap:7px;min-width:0">${providerLogo(x.provider, 15, x.id)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(providerLabel(x.provider))}</span></span>
-      <span class="num right">${mxCostText(x.inputPerM)} / ${mxCostText(x.outputPerM)}</span>
+      <span class="num right">${mxPriceText(x.inputPerM, x)} / ${mxPriceText(x.outputPerM, x)}</span>
       <span class="num right">${x.cacheReadPerM != null ? mxCostText(x.cacheReadPerM) : "—"}</span>
       <span class="num right">${mxCtx(x.contextK)}</span>
       <span class="num right">${x.discount?.label ? esc(x.discount.label) : (x.blendedNetCost ? mxCostText(x.blendedNetCost) : "—")}</span>
@@ -4549,7 +4610,7 @@ function mxDrawerHtml(m) {
           ${bench && bench.approx ? `<span class="chip orange" title="Approximate self-reported figures">approx</span>` : ""}
           ${(m.flags || []).includes("implausible_cache_price") ? `<span class="chip orange" title="Provider published a cache price above its input price; hidden rather than shown">cache price outlier</span>` : ""}
           ${m.discount ? `<span class="chip green" title="${esc(m.discount.detail || "")}">${esc(m.discount.label || ("-" + m.discount.percent + "%"))}</span>` : ""}
-          ${m.isFree || m.isLocal ? `<span class="chip green">${m.isLocal ? "local · free" : "free"}</span>` : ""}
+          ${m.isFree || m.isLocal ? `<span class="chip green">${m.isLocal ? "local inference" : "zero-rate listing"}</span>` : ""}
         </div>
       </div>
       <button class="mx-x" id="mx-drawer-close" type="button" aria-label="Close">✕</button>
@@ -4563,8 +4624,10 @@ function mxDrawerHtml(m) {
         </div>
       </div>
       <div class="mx-sec">
-        <h3>Pricing <span class="mini">per 1M tokens${priced && m.netSavingsPercent > 0 ? ` · ${m.netSavingsPercent}% net savings` : ""}</span></h3>
+        <h3>Pricing <span class="mini">USD per 1M tokens${priced && m.netSavingsPercent > 0 ? ` · ${m.netSavingsPercent}% estimated rate reduction` : ""}</span></h3>
         <div class="mx-price-grid">${priceCells.join("")}</div>
+        <p class="sub">${esc(mxCatalogDate())}. ${mxOfferLink(m)}. <a href="./blog/pricing-evidence#worked-comparison">Check rates and conditions</a>.</p>
+        <a href="./docs/#track-a-model">Track this provider’s usage locally</a>
         ${(m.plans || (m.plan ? [m.plan] : [])).length ? `<div class="notice" style="margin-top:10px">Included in ${(m.plans || [m.plan]).map(id => `<b>${esc(mxPlanName(id))}</b>`).join(", ")} — flat-rate subscription${(m.plans || []).length > 1 ? "s" : ""} with no per-token price. ${(m.plans || [m.plan]).map(id => `<button class="pill ghost" style="font-size:11px;margin-left:6px" data-plan-models="${esc(id)}">${esc(mxPlanName(id))} tiers</button>`).join("")}</div>`
           : (!priced ? `<div class="notice" style="margin-top:10px">Pricing isn't published for this listing — it may be subscription/plan-covered or not yet priced. Token counts still track.</div>` : "")}
         ${priced && m.discount?.detail ? `<div class="notice" style="margin-top:10px">${esc(m.discount.detail)}</div>` : ""}
@@ -4693,12 +4756,12 @@ function mxCheapestRows() {
   if (mx.cheapestStamp === mx.models.length + ":" + mx.primary) return mx.cheapest || [];
   const rows = [];
   for (const m of mxBase()) {
-    const directIn = mxPriceKnown(m) ? (Number(m.inputPerM) || 0) : null;
-    const directOut = mxPriceKnown(m) ? (Number(m.outputPerM) || 0) : null;
-    const bestIn = Number(m.priceFrom) > 0 ? Number(m.priceFrom) : (directIn > 0 ? directIn : null);
-    const bestOut = Number(m.priceFromOutputPerM) > 0
-      ? Number(m.priceFromOutputPerM)
-      : (bestIn != null ? directOut : null);
+    if (!mxPriceKnown(m) && (m.plan || m.plans?.length)) continue;
+    const directIn = mxPriceKnown(m) ? mxRate(m.inputPerM) : null;
+    const directOut = mxPriceKnown(m) ? mxRate(m.outputPerM) : null;
+    const alternative = mxCheapest(m);
+    const bestIn = alternative.in ?? directIn;
+    const bestOut = alternative.in != null ? alternative.out : directOut;
     if (!(bestIn > 0)) continue;
     const savings = directIn && directIn > 0 && bestIn < directIn
       ? Math.round((1 - bestIn / directIn) * 100)
@@ -4710,7 +4773,7 @@ function mxCheapestRows() {
       directIn,
       directOut,
       savings,
-      via: m.priceFromProvider || m.provider,
+      via: alternative.provider || m.provider,
       listings: Number(m.listingCount) || 1,
       perf: m.perfScore != null ? Number(m.perfScore) : null
     });
@@ -4745,8 +4808,8 @@ async function renderCheapestTab(current = () => true) {
   const biggest = all.reduce((best, r) => (r.savings != null && (best == null || r.savings > best.savings) ? r : best), null);
   const totalListings = all.reduce((s, r) => s + r.listings, 0);
   $("#view").innerHTML = pageHead(["Analytics", "Models"], "Cheapest Inference",
-      "Best price per model across every provider listing we track, with the discount against the direct rate.",
-      `${all.length} priced families · ${totalListings} listings`)
+      "Lowest positive input rate per model, in USD per million tokens. Output prices come from the same listing. Workload cost depends on both rates and cache usage.",
+      `${all.length} priced families · ${totalListings} listings · ${mxCatalogDate()}`)
     + mxTabBarHtml()
     + (flat ? `<div class="mx-chips" style="margin-bottom:14px"><button class="mx-chip" type="button" id="mx-back-models">← Models</button></div>` : "")
     + `<div class="grid kpis" style="margin-bottom:16px">

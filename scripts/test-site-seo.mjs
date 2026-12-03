@@ -381,3 +381,21 @@ test('AI discovery leads to crawlable public MCP instructions and keeps private 
     assert.ok(!robotsAllow(robots, 'Googlebot', path), 'Excluded from crawling: ' + path);
   }
 });
+
+test('direct or reseller price comparisons retain the output of the selected offer', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const html = files.get('leaderboard.html');
+  const functions = ['mxRate', 'mxCostText', 'mxPriceKnown', 'mxCheapest', 'mxCheapestRows'];
+  const source = functions.map(name => html.match(new RegExp('^function ' + name + '\\([^]*?^}', 'm'))[0]).join('\n');
+  const model = { id: 'lab/example', provider: 'lab', priceKnown: true, inputPerM: 3, outputPerM: 15,
+    priceFrom: 1, priceFromProvider: 'reseller' };
+  const rows = m => runInNewContext(source + '\nmxCheapestRows()', { mxState: () => ({ models: [m] }), mxBase: () => [m] });
+  assert.equal(rows(model)[0].bestOut, null);
+  assert.equal(rows({ ...model, priceFromOutputPerM: 2 })[0].bestOut, 2);
+  assert.equal(rows({ ...model, priceFromOutputPerM: 0 })[0].bestOut, 0);
+  const direct = rows({ ...model, priceFrom: 4, priceFromOutputPerM: 10 })[0];
+  assert.deepEqual([direct.via, direct.bestIn, direct.bestOut], ['lab', 3, 15]);
+  assert.equal(rows({ ...model, priceKnown: false, plan: 'flat' }).length, 0);
+  for (const v of [null, undefined, -1, NaN]) assert.equal(runInNewContext(source + '\nmxCostText(value)', { value: v }), '—');
+  assert.equal(runInNewContext(source + '\nmxCostText(0)'), '$0');
+});

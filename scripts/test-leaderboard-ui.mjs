@@ -336,6 +336,31 @@ async function verifyStartupResilience(browser, filePath) {
   }
 }
 
+async function verifyProviderFailure(browser) {
+  const { addCatalogIntro } = await import('../cloudflare/src/catalog-intro.js');
+  const url = 'https://token-horizon.dev/models?tab=providers';
+  const html = addCatalogIntro(await fs.readFile('docs/leaderboard.html', 'utf8'), url);
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    let allowed = false;
+    await page.route(url, route => route.fulfill({ contentType: 'text/html', body: html }));
+    await page.route('https://token-horizon.dev/api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/api/providers' && !allowed) return route.fulfill({ status: 403, json: { error: 'Unavailable' } });
+      return route.fulfill({ json: FIXTURES[path] || {} });
+    });
+    await page.goto(url);
+    await page.waitForSelector('#mx-load-error');
+    assert.match(await page.locator('#mx-load-error').innerText(), /HTTP 403/);
+    assert.equal(await page.locator('#catalog-intro h1').textContent(), 'AI model providers');
+    allowed = true;
+    await page.click('#mx-retry');
+    await page.getByRole('heading', { name: 'Provider Usage Breakdown' }).waitFor();
+    assert.equal(await page.locator('#mx-load-error, #catalog-intro').count(), 0);
+  } finally { await context.close(); }
+}
+
 // A response that resolves after navigation must not repaint the newer route,
 // including tab changes that keep state.view === "models".
 async function verifyRouteRaces(browser, filePath) {
@@ -498,6 +523,7 @@ async function run() {
   if (process.argv.includes('--startup-only')) {
     try {
       await verifyStartupResilience(browser, filePath);
+      await verifyProviderFailure(browser);
       await verifyRouteRaces(browser, filePath);
       await verifyStalledBodies(browser, filePath);
     }
@@ -1305,6 +1331,13 @@ async function run() {
   await page.waitForSelector('#mx-comparison[open]');
   const comparison = await page.locator('#mx-comparison').textContent();
   if (!selectedNames.slice(0,4).every(n => comparison.includes(n)) || !comparison.includes('Input / 1M') || !comparison.includes('SWE-bench')) throw new Error('Incomplete model comparison');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#mx-save-comparison')]);
+  const saved = JSON.parse(await fs.readFile(await download.path(), 'utf8'));
+  assert.equal(saved.listings.length, 4);
+  assert.equal(saved.currency, 'USD');
+  assert.ok(saved.listings.every(m => m.id && m.provider));
+  assert.ok(saved.listings.every(m => Object.hasOwn(m, 'reviewedExample')));
+  assert.equal(await page.locator('#mx-comparison a[href="./docs/#track-a-model"]').count(), 1);
   await page.keyboard.press('Escape');
   await page.waitForSelector('#mx-comparison', {state:'detached'});
   if (await page.evaluate(() => document.activeElement.id) !== 'mx-compare-open') throw new Error('Comparison lost keyboard focus');
@@ -1331,6 +1364,7 @@ async function run() {
   console.log('   filters, period reload, anonymous identity, comparison limit/persistence/focus, mobile controls and reduced motion passed');
 
   await verifyStartupResilience(browser, filePath);
+  await verifyProviderFailure(browser);
   await verifyRouteRaces(browser, filePath);
   await verifyStalledBodies(browser, filePath);
 

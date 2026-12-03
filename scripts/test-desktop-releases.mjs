@@ -429,3 +429,25 @@ test('desktop tracking links resolve and download buttons do not fabricate lates
   assert.equal(releasesURL, `${repository}/releases`);
   assert.equal(apiURL, 'https://api.github.com/repos/castlemilk/token-horizon/releases?per_page=20');
 });
+
+test('the local setup check separates a running build, existing history and newly observed activity', async () => {
+  const { sample, checkTracking } = await import('../docs/tools/check-tracking.mjs');
+  const health = { ok: true, name: 'token-horizon', build: { version: '1.2.3', commit: 'abc' } };
+  for (const name of ['token-horizon', 'token-horizon-daemon']) {
+    const seen = [];
+    const reading = await sample(async path => {
+      seen.push(path);
+      return path === '/health' ? { ...health, name } : { window: '1D', points: [], total: 100 };
+    });
+    assert.deepEqual(seen, ['/health', '/trends?window=1D']);
+    assert.equal(reading.total, 100);
+  }
+  await assert.rejects(sample(async () => ({ ...health, name: 'different-service' })), /identity/);
+  await assert.rejects(sample(async path => path === '/health' ? health : { points: [], total: null }), /activity/);
+  const run = readings => checkTracking({ observe: async () => readings.shift(), pause: async () => {}, attempts: 1, report() {} });
+  const initial = { build: 'v1', total: 100 };
+  assert.equal(await run([initial, initial]), false);
+  assert.equal(await run([initial, { ...initial, total: 101 }]), true);
+  await assert.rejects(run([initial, { ...initial, total: 0 }]), /baseline/);
+  await assert.rejects(run([initial, { ...initial, build: 'v2' }]), /baseline/);
+});

@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createTestHarness } from 'wrangler';
 import worker from './src/index.js';
 import { connectPage, pageHeaders } from './src/connect-page.js';
@@ -75,6 +76,27 @@ it('serves both blog articles through the configured Worker and static assets', 
 });
 
 describe('Server page metadata', () => {
+  it('serves a signed-out catalog answer on all four routes before JavaScript runs', async () => {
+    const html = await readFile(new URL('../docs/leaderboard.html', import.meta.url), 'utf8');
+    const f = environment();
+    f.env.ASSETS.fetch = async () => new Response(html, { headers: { 'Content-Type': 'text/html' } });
+    for (const [tab, title] of [['explorer', 'AI model explorer'], ['cheapest', 'Compare AI model prices'], ['providers', 'AI model providers'], ['plans', 'AI subscription plans']]) {
+      const path = tab === 'explorer' ? '/models' : '/models?tab=' + tab;
+      const page = await (await get(f.env, path)).text();
+      const body = page.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+      assert.equal((body.match(/<h1\b/gi) || []).length, 1, path);
+      assert.ok(body.includes('<h1>' + title + '</h1>'));
+      assert.ok(body.includes('id="catalog-intro" data-tab="' + tab + '"'));
+      assert.ok(body.includes('href="./docs/#track-a-model"'));
+      assert.equal(canonical(page), origin + path);
+    }
+    for (const path of ['/leaderboard', '/models?signin=1', '/leaderboard?view=dashboard']) {
+      const html = await (await get(f.env, path)).text();
+      assert.ok(!html.includes('<section class="card" id="catalog-intro"'), path);
+    }
+    assert.equal(f.reads, 0);
+  });
+
   it('unfurls model collections and tabs without fetching usage or the catalog', async () => {
     const f = environment();
     for (const [path, expected, title] of [

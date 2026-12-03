@@ -71,7 +71,7 @@
   <h2>The fix: evidence, not inference</h2>
 
   <ul>
-    <li><strong>Free requires explicit evidence.</strong> Local models (Ollama) are free. A listing whose name or id says <code>free</code> is free. Nothing else is, merely because its price parses as zero.</li>
+    <li><strong>Free requires explicit evidence.</strong> Local inference has no provider token charge. Hardware, electricity, hosting and licence terms still apply. A gateway name or <code>:free</code> suffix points to a possible offer. Check its current terms, limits and eligibility with the provider.</li>
     <li><strong>"Plan-covered" is its own state.</strong> When a model is available through a subscription (Copilot, Kimi Code, GLM Coding Plan, MiniMax Token Plan, OpenCode Zen, …), the row links to that plan, shows <code>—</code> instead of a per-token price, and carries a <code>PLAN</code> badge.</li>
     <li><strong>"Unpriced" is a third state.</strong> Video generators, embedding models and brand-new releases often have no public price yet. They show <code>—</code> and sort last in both price directions — they are not "cheapest".</li>
     <li><strong>Plans get a real view.</strong> A dedicated tab (and <code>/models?tab=plans</code>) renders each plan's usage tiers: prices, quota windows, included models, and a link to the provider's own docs — hand-curated, with the date we verified it.</li>
@@ -79,9 +79,22 @@
 
   <h2>What changed in the numbers</h2>
 
-  <p>On the day we fixed it, "free" rows dropped from <strong>543 to 75</strong> — every remaining one has explicit evidence. <strong>446 listings</strong> moved to "priced unknown" and stopped pretending to be $0.00/1M. And <strong>186 rows</strong> now link to the subscription plan that actually covers them.</p>
+  <p>On the day we fixed it, "free" rows dropped from <strong>543 to 75</strong> — these were the pipeline’s classifications on 15 September 2026. <strong>446 listings</strong> moved to "priced unknown" and stopped pretending to be $0.00/1M. And <strong>186 rows</strong> now link to the subscription plan that actually covers them.</p>
 
   <p>The lesson generalises: in observability, the dangerous number is never the missing one — it's the default. A zero that means "unknown" will quietly win every sort, every comparison, and every recommendation built on top of it. Evidence first, defaults never.</p>
+
+  <h2 id="worked-comparison">Reproduce a provider quote</h2>
+  <p>On 3 December 2026 we checked Anthropic’s standard global Claude API rates for the two catalog listings below. Rates are USD per million tokens. These examples use on-demand requests with no batch discount, regional premium or separate tool charges.</p>
+  <div style="overflow-x:auto" role="region" aria-label="Dated provider rate comparison" tabindex="0"><table>
+    <caption>Anthropic direct API · observed 3 December 2026</caption>
+    <thead><tr><th scope="col">Catalog listing</th><th scope="col">Input</th><th scope="col">Output</th><th scope="col">5 min cache write</th><th scope="col">1 hr cache write</th><th scope="col">Cache read</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="../models/?model=anthropic%2Fclaude-haiku-4.5">anthropic/claude-haiku-4.5</a></th><td>$1</td><td>$5</td><td>$1.25</td><td>$2</td><td>$0.10</td></tr>
+      <tr><th scope="row"><a href="../models/?model=anthropic%2Fclaude-sonnet-4.6%40default">anthropic/claude-sonnet-4.6@default</a></th><td>$3</td><td>$15</td><td>$3.75</td><td>$6</td><td>$0.30</td></tr>
+    </tbody>
+  </table></div>
+  <p>For one million uncached input tokens and 100,000 output tokens, the Haiku estimate is <code>1 × $1 + 0.1 × $5 = $1.50</code>. Sonnet is <code>1 × $3 + 0.1 × $15 = $4.50</code>. For cached inputs, use the applicable read or write category for those tokens. Actual billing depends on the provider, routing, account terms and workload. <a href="https://platform.claude.com/docs/en/about-claude/pricing">Check Anthropic’s current rate table and conditions</a>.</p>
+  <p>The Cheapest view ranks positive input rates. A missing output or cache rate stays unknown. The catalog shows its export date and flags exports older than 24 hours. A newer export does not reverify an individual offer. Check eligibility and availability at the source before choosing a model. <a href="https://github.com/castlemilk/token-horizon/issues/new">Report a correction</a> with the listing ID, source and observation date.</p>
 
   <p>You can explore the result at <a href="../models/">token-horizon.dev/models</a>, and ask an agent the same questions through our MCP tools (<code>search_models</code>, <code>get_plans</code>).</p>
 

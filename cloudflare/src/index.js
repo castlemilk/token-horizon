@@ -6,6 +6,7 @@
  * (resvg-wasm), and static asset webhosting.
  */
 
+import { addCatalogIntro } from './catalog-intro.js';
 import { handleWorkspaceReports } from './workspace-reports.js';
 import { handleTeamRequest, entryTeams, entryInTeam, applyTeamMemberships, getPublicTeam, getInviteTeam, enrichTeamAggregates, loadTeamLogoDataUri, linkVerifiedOwner } from './team-invites.js';
 import { publicEntry, recipientShare, ownerShare, ownerGroups, ownerActivity } from './profile-projection.js';
@@ -2918,7 +2919,8 @@ async function serveRoutePage(env, request, assetUrl, cacheControl) {
   const meta = routePageMetadata(new URL(request.url));
   const asset = await fetchCompleteOgAsset(env, assetUrl, request);
   if (!asset.ok) return new Response(request.method === 'HEAD' ? null : asset.body, { status: asset.status, headers: asset.headers });
-  const html = injectPageMetadata(await asset.text(), meta);
+  const document = injectPageMetadata(await asset.text(), meta);
+  const html = meta.private || meta.noindex ? document : addCatalogIntro(document, meta.url);
   const headers = new Headers(asset.headers);
   // Asset validators describe the unmodified SPA, not this route's document.
   for (const name of ['ETag', 'Last-Modified', 'Content-Length', 'Content-Encoding', 'Content-Range', 'Accept-Ranges']) headers.delete(name);
