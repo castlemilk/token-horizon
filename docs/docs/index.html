@@ -65,6 +65,7 @@
     <a href="#install-macos"><span class="platform-logo platform-logo--apple" aria-hidden="true"></span> macOS</a>
     <a href="#install-windows"><span class="platform-logo platform-logo--windows" aria-hidden="true"></span> Windows</a>
     <a href="#install-linux"><span class="platform-logo platform-logo--linux" aria-hidden="true"></span> Linux</a>
+    <a href="#track-a-model">Track a model locally</a>
     <a href="#desktop-capture">Desktop capture setup</a>
     <a href="#panel">The panel</a>
     <span class="group">Data</span>
@@ -122,6 +123,15 @@ token-horizon</code></pre>
     <pre><code># Ubuntu 24.04, if FUSE 2 is missing
 sudo apt install libfuse2t64</code></pre>
     <p>If your Debian or Ubuntu desktop restricts user namespaces and AppImage reports a sandbox error, install the <code>.deb</code> package. Its installer configures the bundled AppArmor profile and sandbox helper. Keep the app sandbox enabled.</p>
+
+    <h3 id="track-a-model">Track a model on your computer</h3>
+    <p>In the catalog, open two listings, compare their rates and choose <strong>Save comparison</strong> to keep a local copy of your decision. A catalog listing describes an offer. Tracking requires a supported provider history or a configured local meter.</p>
+    <ol>
+      <li>Install and launch the app for <a href="#install-macos">macOS on Apple silicon</a>, <a href="#install-windows">Windows x64</a> or <a href="#install-linux">Linux x64 or ARM64</a>. Open <code>http://127.0.0.1:8889/health</code> on the same computer and check the Token Horizon name and build version.</li>
+      <li>On macOS, open the Tokens tab and use a supported local history. On Windows or Linux, <a href="#desktop-capture">choose a capture method</a> and open the desktop dashboard. These platforms use their own desktop interface.</li>
+      <li>Note the local token count, use your configured provider and check for an increase. File import can take up to one refresh interval. The optional <a href="../tools/check-tracking.mjs" download>local setup check</a> automates this comparison. With Node.js 20 or later, run <code>node check-tracking.mjs</code> from its download folder. It watches the local core for up to 16 minutes. Press Ctrl+C to stop.</li>
+    </ol>
+    <p>The comparison file, running-build check and newly observed usage are separate results. Imported history or another client can also increase the count. The check keeps results on this machine and sends no analytics. Sharing a profile or team report requires a separate choice.</p>
 
     <h3 id="desktop-capture">First-run capture setup · Windows and Linux</h3>
     <p>A fresh desktop installation starts in <strong>point</strong> mode and counts requests routed through consented local meters. An empty activity view is expected until a meter is configured or you opt in to provider-file capture. The current desktop UI links to setup instructions; configure capture in the local files below.</p>
@@ -200,7 +210,7 @@ sudo apt install libfuse2t64</code></pre>
     <p>Pricing evidence is explicit, in three states:</p>
     <ul>
       <li><strong>Priced</strong> — published input/output/cache rates, with prompt-cache discounts applied to the blended net cost.</li>
-      <li><strong>Free</strong> — only with evidence: local models, or an explicit <code>free</code> listing.</li>
+      <li><strong>Free</strong> — a local run has no provider inference charge. Hardware, hosting, energy and licensing conditions still apply. A gateway label alone cannot verify eligibility for a zero-rate offer.</li>
       <li><strong>Plan-covered / unpriced</strong> — shown as <code>—</code>, sorted last, badged <code>PLAN</code> when a subscription covers it.</li>
     </ul>
     <p>Subscription plans live in a curated artifact with verified usage tiers (Copilot, Kimi Code, MiniMax Token Plan, GLM Coding Plan, OpenCode Zen, and more). See the <a href="../models/?tab=plans">Plans view</a> and the blog post <a href="../blog/pricing-evidence">Pricing evidence</a>.</p>
