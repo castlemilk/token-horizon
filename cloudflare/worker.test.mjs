@@ -375,6 +375,32 @@ describe('Account team invites', () => {
     assert.equal(published.data.entry.team, '');
   });
 
+  it('keeps legacy My teams links tied to the current intersection of publisher and reader crews', async () => {
+    const { token, call } = await teamFixture();
+    const owner = await token('crew-operator');
+    const publisher = await token('report-publisher');
+    const reader = await token('report-reader');
+    const crews = [];
+    for (const name of ['East', 'West']) {
+      const created = await call('/api/team/invites', owner, { name, create: true });
+      assert.equal(created.status, 200);
+      crews.push(created.data);
+      for (const person of [publisher, reader]) {
+        assert.equal((await call('/api/team/join', person, { token: created.data.invites[0].token })).status, 200);
+      }
+    }
+    assert.equal((await call('/api/leaderboard', publisher, { handle: 'crew-publisher', tokensAll: 10 })).status, 200);
+    const created = await call('/api/share/create', publisher, { handle: 'crew-publisher', scope: 'org' });
+    assert.equal(created.status, 200);
+    const path = '/api/shared/' + created.data.share.id;
+    assert.equal((await call(path, reader)).status, 200);
+
+    assert.equal((await call('/api/team/leave', publisher, { teamId: crews[0].team.id })).status, 200);
+    assert.equal((await call(path, reader)).status, 200, 'the second common crew still qualifies');
+    assert.equal((await call('/api/team/leave', reader, { teamId: crews[1].team.id })).status, 200);
+    assert.equal((await call(path, reader)).status, 403, 'both still belong to a crew, with no common membership');
+  });
+
   it('counts a published profile in each joined team and only once globally, with secondary-team filters and ranks', async () => {
     const { token, call } = await teamFixture();
     const owner = await token('totals-owner'), friend = await token('totals-friend'), outsider = await token('totals-outsider');
