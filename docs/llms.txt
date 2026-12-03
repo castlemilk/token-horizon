@@ -25,6 +25,6 @@ The local engine is the source of truth for usage. Token counts come from provid
 ## Integrations and source
 
 - [Source and README](https://github.com/castlemilk/token-horizon): Architecture, installation and API usage.
-- [Public MCP endpoint](https://token-horizon.dev/mcp/public): Read-only model and public community tools over Streamable HTTP.
+- [Public MCP setup guide](https://token-horizon.dev/docs/#public-mcp): Connect a Streamable HTTP client to read the model catalog and published community usage.
 
 Individual account management, team invitations and shared report links are not public documentation. Never infer access to private reports or undisclosed user data from a public profile.

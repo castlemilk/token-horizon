@@ -364,3 +364,20 @@ test('Robots advertises the sitemap and permits public rendering assets/data and
     for (const resource of publicResources) assert.ok(robotsAllow(groups, agent, resource), `${agent} can access ${resource}`);
   }
 });
+
+test('AI discovery leads to crawlable public MCP instructions and keeps private APIs out', async () => {
+  const index = await readFile(resolve(siteRoot, 'llms.txt'), 'utf8');
+  const robots = robotGroups(await readFile(resolve(siteRoot, 'robots.txt'), 'utf8'));
+  const urls = [...index.matchAll(/\]\((https?:[^)]+)\)/g)].map(m => new URL(m[1]));
+  const guide = urls.find(u => u.origin === origin && u.pathname === '/docs/' && u.hash === '#public-mcp');
+  assert.ok(guide, 'Discovery includes the hosted public MCP instructions');
+  const section = files.get('docs/index.html').match(/<h3 id="public-mcp">[\s\S]*?(?=<h[23]\b)/)?.[0];
+  assert.ok(section?.includes('<code>https://token-horizon.dev/mcp/public</code>'));
+  for (const url of urls.filter(u => u.origin === origin)) {
+    assert.ok(robotsAllow(robots, 'Googlebot', url.pathname + url.search), 'Discoverable page: ' + url.href);
+  }
+  for (const path of ['/mcp/public','/mcp','/oauth/authorize','/api/shared/fixture','/api/account/profiles',
+    '/private-workspaces/fixture/reports','/api/private-workspaces/fixture/reports']) {
+    assert.ok(!robotsAllow(robots, 'Googlebot', path), 'Excluded from crawling: ' + path);
+  }
+});
