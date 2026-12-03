@@ -136,6 +136,7 @@ test('real Worker grants coordinate refresh and keep legacy revocation authorita
 });
 
 test('workspace reports retain concurrent writes and honor audience revocation across Worker instances', async t => {
+  const workspaceOrigin = 'http://localhost';
   const { workspaceFixture, sessionCookie } = await import('./fixtures/workspace-reports.mjs');
   const { randomUUID } = await import('node:crypto');
   const shared = { modules: true, script: current, compatibilityDate: '2026-09-01',
@@ -151,8 +152,8 @@ test('workspace reports retain concurrent writes and honor audience revocation a
   const f = workspaceFixture();
   await bucket.put(f.key, JSON.stringify(f.state));
   const publisher = await sessionCookie(kv,'google','publisher'), reader = await sessionCookie(kv,'github','reader');
-  const create = target => target.fetch(origin + f.route, { method: 'POST',
-    headers: { Origin: origin, Cookie: publisher, 'Content-Type': 'application/json' },
+  const create = target => target.fetch(workspaceOrigin + f.route, { method: 'POST',
+    headers: { Origin: workspaceOrigin, Cookie: publisher, 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...f.body, requestId: randomUUID() }) });
   const writes = await Promise.all([create(first), create(second)]);
   const paths = [];
@@ -161,7 +162,7 @@ test('workspace reports retain concurrent writes and honor audience revocation a
     paths.push('/api' + (await write.json()).url);
   }
   assert.notEqual(paths[0], paths[1]);
-  const read = (target,path) => target.fetch(origin + path, { headers: { Cookie: reader } });
+  const read = (target,path) => target.fetch(workspaceOrigin + path, { headers: { Cookie: reader } });
   for (const path of paths) assert.equal((await read(second,path)).status, 200);
   const original = await bucket.get(f.key), state = await original.json();
   state.audiences[f.aud].revision++;
@@ -174,8 +175,8 @@ test('workspace reports retain concurrent writes and honor audience revocation a
   members.grants['google:operator'].owner = true;
   assert.ok(await bucket.put(f.key, JSON.stringify(members), { onlyIf: { etagMatches: latest.etag } }));
   const operator = await sessionCookie(kv,'google','operator');
-  const leave = (target,cookie) => target.fetch(origin + f.route.replace(/reports$/, 'membership'),
-    { method: 'DELETE', headers: { Origin: origin, Cookie: cookie } });
+  const leave = (target,cookie) => target.fetch(workspaceOrigin + f.route.replace(/reports$/, 'membership'),
+    { method: 'DELETE', headers: { Origin: workspaceOrigin, Cookie: cookie } });
   const departures = await Promise.all([leave(first,publisher),leave(second,operator)]);
   assert.deepEqual(departures.map(r => r.status).sort(), [200,409]);
   const after = await (await bucket.get(f.key)).json();
