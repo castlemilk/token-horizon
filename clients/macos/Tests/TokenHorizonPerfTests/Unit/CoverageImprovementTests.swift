@@ -226,15 +226,7 @@ final class CoverageImprovementTests: XCTestCase {
 
     // MARK: - UsageEngine helpers
 
-    func testEstimatedToolCallChars_scalesWithContent() {
-        XCTAssertEqual(UsageEngine.estimatedToolCallChars("hello"), 5)
-        let small = UsageEngine.estimatedToolCallChars([["name": "a"]])
-        let big = UsageEngine.estimatedToolCallChars([["name": String(repeating: "x", count: 1000)]])
-        XCTAssertGreaterThan(big, small)
-        // Dict overhead: keys + structure counted
-        XCTAssertGreaterThan(UsageEngine.estimatedToolCallChars(["a": "b"]), 4)
-        XCTAssertEqual(UsageEngine.estimatedToolCallChars([]), 2)
-    }
+
 
     func testEstimateTokenCost_knownFamilies() {
         let claude = UsageEngine.estimateTokenCost(model: "claude-sonnet", inputTokens: 1_000_000,

@@ -246,7 +246,8 @@ final class UsageEngine {
         var cached = 0
         var reasoning = 0
 
-        var total: Int { input + output + cached + reasoning }
+        // Codex reports gross input and output. Cache and reasoning are subsets.
+        var total: Int { input + output }
         var displayTokens: Int { total }
 
         static func >= (l: CodexWatermark, r: CodexWatermark) -> Bool {
@@ -310,8 +311,7 @@ final class UsageEngine {
         ]
     }
 
-    static func configuredAgyModel() -> String {
-        let path = NSString(string: "~/.gemini/antigravity-cli/settings.json").expandingTildeInPath
+    static func configuredAgyModel(path: String = NSString(string: "~/.gemini/antigravity-cli/settings.json").expandingTildeInPath) -> String {
         if let data = FileManager.default.contents(atPath: path),
            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let m = obj["model"] as? String, !m.isEmpty {
@@ -1332,7 +1332,7 @@ final class UsageEngine {
 
         var loadedCodex: [String: CodexFileState] = [:]
         loadedCodex.reserveCapacity(payload.codexFiles.count)
-        for (path, stored) in payload.codexFiles {
+        for (path, stored) in payload.codexFiles where payload.version >= 6 {
             var buckets: [Int: HourBucket] = [:]
             for (hStr, b) in stored.buckets {
                 if let h = Int(hStr) {
@@ -1390,13 +1390,13 @@ final class UsageEngine {
             )
         }
 
-        self.claudeFiles = fromStoredAdditive(payload.claudeFiles)
+        self.claudeFiles = payload.version >= 6 ? fromStoredAdditive(payload.claudeFiles) : [:]
         // Kimi wire.jsonl migrated to flat `usage.record` events which the
         // old nested-schema parser never matched — pre-v5 persisted offsets
         // sit past uncounted history, so v4 payloads drop kimi file state and
         // the next scan reparses from 0 (one-time catch-up; v5+ loads keep it).
         self.kimiFiles = payload.version >= 5 ? fromStoredAdditive(payload.kimiFiles) : [:]
-        self.genericFiles = fromStoredAdditive(payload.genericFiles)
+        self.genericFiles = payload.version >= 6 ? fromStoredAdditive(payload.genericFiles) : [:]
         self.codexFiles = loadedCodex
     }
 
@@ -2294,7 +2294,7 @@ final class UsageEngine {
         }
 
         func watermark(_ dict: [String: Any]?) -> CodexWatermark? {
-            guard let u = dict else { return nil }
+            guard let u = dict, u["input_tokens"] is Int || u["output_tokens"] is Int else { return nil }
             let input = (u["input_tokens"] as? Int) ?? 0
             let output = (u["output_tokens"] as? Int) ?? 0
             let cachedA = (u["cached_input_tokens"] as? Int) ?? 0
@@ -2422,7 +2422,7 @@ final class UsageEngine {
     }
 
     /// Parses one generic/claude JSONL line (anthropic/openai/gemini usage
-    /// shapes, cost blocks, char-count fallback). Internal for hermetic tests.
+    /// shapes and cost blocks). Internal for hermetic tests.
     func parseAdditiveLine(_ line: Data) -> AdditiveParsedLine? {
         guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return nil }
         return parseAdditiveObject(obj)
@@ -2443,39 +2443,12 @@ final class UsageEngine {
     }
 
     func parseAdditiveObject(_ obj: [String: Any]) -> AdditiveParsedLine? {
-        var messageId: String?
-        var cacheRead = 0
-        var inputTokens = 0
-        var outputTokens = 0
-        var cacheWriteTokens = 0
+        let message = obj["message"] as? [String: Any]
+        var messageId = message?["id"] as? String
+        let blocks = [message?["usage"], obj["usage"], obj["token_usage"],
+                      obj["usageMetadata"], obj["usage_metadata"]]
+        let counts = blocks.lazy.compactMap { ($0 as? [String: Any]).flatMap(self.additiveBreakdown) }.first
         var explicitCost: Double?
-
-        if let msg = obj["message"] as? [String: Any] {
-            if let id = msg["id"] as? String { messageId = id }
-            if let usage = msg["usage"] as? [String: Any] {
-                let (inp, out, cw, cr) = anthropicBreakdown(usage)
-                inputTokens += inp
-                outputTokens += out
-                cacheWriteTokens += cw
-                cacheRead += cr
-            }
-        }
-        for key in ["usage", "token_usage", "usageMetadata", "usage_metadata"] {
-            if let usage = obj[key] as? [String: Any] {
-                let (aIn, aOut, aCw, aCr) = anthropicBreakdown(usage)
-                let (oIn, oOut) = openAIBreakdown(usage)
-                let (gIn, gOut, gCr) = geminiBreakdown(usage)
-                inputTokens += aIn + oIn + gIn
-                outputTokens += aOut + oOut + gOut
-                cacheWriteTokens += aCw
-                let cr = aCr + gCr
-                cacheRead += cr
-                if let details = usage["prompt_tokens_details"] as? [String: Any] {
-                    let dCr = (details["cached_tokens"] as? Int) ?? 0
-                    cacheRead += dCr
-                }
-            }
-        }
         if messageId == nil, let id = obj["id"] as? String, (obj["usage"] != nil || obj["token_usage"] != nil) {
             messageId = id
         }
@@ -2483,29 +2456,6 @@ final class UsageEngine {
             explicitCost = (explicitCost ?? 0.0) + total
         }
         if let c = obj["costUSD"] as? NSNumber { explicitCost = (explicitCost ?? 0.0) + c.doubleValue }
-
-        var tokens = inputTokens + outputTokens + cacheWriteTokens + cacheRead
-        if tokens == 0 && explicitCost == nil {
-            var charCount = 0
-            if let c = obj["content"] as? String { charCount += c.count }
-            if let th = obj["thinking"] as? String { charCount += th.count }
-            if let tc = obj["tool_calls"] as? [Any] {
-                // Previously re-encoded via JSONSerialization.data(withJSONObject:)
-                // just to count chars — an alloc per fallback line. Sum string
-                // content directly instead (same /4 token estimate).
-                charCount += Self.estimatedToolCallChars(tc)
-            }
-            if charCount > 0 {
-                let estTok = max(1, charCount / 4)
-                tokens = estTok
-                let isOutput = (obj["type"] as? String == "PLANNER_RESPONSE" || obj["source"] as? String == "MODEL")
-                if isOutput {
-                    outputTokens += estTok
-                } else {
-                    inputTokens += estTok
-                }
-            }
-        }
 
         var hour = currentHour()
         if let ts = obj["timestamp"] as? String {
@@ -2526,13 +2476,13 @@ final class UsageEngine {
             }
         }
 
-        guard tokens > 0 || explicitCost != nil else { return nil }
+        guard counts != nil || explicitCost != nil else { return nil }
         return AdditiveParsedLine(
             messageId: messageId,
-            inputTokens: inputTokens,
-            outputTokens: outputTokens,
-            cacheWriteTokens: cacheWriteTokens,
-            cacheReadTokens: cacheRead,
+            inputTokens: counts?.input ?? 0,
+            outputTokens: counts?.output ?? 0,
+            cacheWriteTokens: counts?.cacheWrite ?? 0,
+            cacheReadTokens: counts?.cacheRead ?? 0,
             explicitCost: explicitCost,
             hour: hour,
             model: model,
@@ -2540,46 +2490,38 @@ final class UsageEngine {
         )
     }
 
-    /// Approximate serialized char count for tool_calls without JSON re-encode.
-    /// Sums string content recursively with small per-container overhead so the
-    /// existing `charCount / 4` token fallback stays calibrated.
-    static func estimatedToolCallChars(_ value: Any) -> Int {
-        if let s = value as? String { return s.count }
-        if let arr = value as? [Any] {
-            var total = 2 // brackets
-            for el in arr { total += estimatedToolCallChars(el) + 1 }
-            return total
+    /// File buckets use disjoint categories. Select one wire format and count
+    /// cached input separately only after removing it from inclusive input.
+    private func additiveBreakdown(_ usage: [String: Any]) -> (input: Int, output: Int, cacheWrite: Int, cacheRead: Int)? {
+        func count(_ key: String, in block: [String: Any]) -> Int? {
+            guard let n = block[key] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
+            return max(0, n.intValue)
         }
-        if let dict = value as? [String: Any] {
-            var total = 2 // braces
-            for (k, v) in dict { total += k.count + 3 + estimatedToolCallChars(v) }
-            return total
+        func field(_ key: String) -> Int? { count(key, in: usage) }
+        func inclusive(_ input: Int?, _ output: Int?, _ cached: Int?) -> (Int, Int, Int, Int) {
+            let cache = cached ?? 0
+            return (max(0, (input ?? 0) - cache), output ?? 0, 0, cache)
         }
-        if value is NSNumber { return 8 }
-        return 4
-    }
-
-    private func anthropicBreakdown(_ usage: [String: Any]) -> (input: Int, output: Int, cacheWrite: Int, cacheRead: Int) {
-        let inp = (usage["input_tokens"] as? Int) ?? (usage["input_tokens"] as? NSNumber)?.intValue ?? 0
-        let out = (usage["output_tokens"] as? Int) ?? (usage["output_tokens"] as? NSNumber)?.intValue ?? 0
-        let cw = (usage["cache_creation_input_tokens"] as? Int) ?? (usage["cache_creation_input_tokens"] as? NSNumber)?.intValue ?? 0
-        let cr = (usage["cache_read_input_tokens"] as? Int) ?? (usage["cache_read_input_tokens"] as? NSNumber)?.intValue ?? 0
-        return (inp, out, cw, cr)
-    }
-
-    private func openAIBreakdown(_ usage: [String: Any]) -> (input: Int, output: Int) {
-        let inp = (usage["prompt_tokens"] as? Int) ?? (usage["prompt_tokens"] as? NSNumber)?.intValue ?? 0
-        let out = (usage["completion_tokens"] as? Int) ?? (usage["completion_tokens"] as? NSNumber)?.intValue ?? 0
-        return (inp, out)
-    }
-
-    private func geminiBreakdown(_ usage: [String: Any]) -> (input: Int, output: Int, cacheRead: Int) {
-        let inp = (usage["prompt_token_count"] as? Int) ?? (usage["promptTokenCount"] as? Int)
-            ?? (usage["prompt_tokens"] as? NSNumber)?.intValue ?? 0
-        let out = (usage["candidates_token_count"] as? Int) ?? (usage["candidatesTokenCount"] as? Int)
-            ?? (usage["completion_tokens"] as? NSNumber)?.intValue ?? 0
-        let cr = (usage["cached_content_token_count"] as? Int) ?? (usage["cachedContentTokenCount"] as? Int) ?? 0
-        return (inp, out, cr)
+        let prompt = field("prompt_tokens"), completion = field("completion_tokens")
+        if prompt != nil || completion != nil {
+            let details = usage["prompt_tokens_details"] as? [String: Any] ?? [:]
+            return inclusive(prompt, completion, count("cached_tokens", in: details))
+        }
+        let input = field("input_tokens"), output = field("output_tokens")
+        let read = field("cache_read_input_tokens"), write = field("cache_creation_input_tokens")
+        if read == nil, write == nil, let details = usage["input_tokens_details"] as? [String: Any],
+           input != nil || output != nil {
+            return inclusive(input, output, count("cached_tokens", in: details))
+        }
+        if input != nil || output != nil || read != nil || write != nil {
+            return (input ?? 0, output ?? 0, write ?? 0, read ?? 0)
+        }
+        let geminiInput = field("promptTokenCount") ?? field("prompt_token_count")
+        let geminiOutput = field("candidatesTokenCount") ?? field("candidates_token_count")
+        let thoughts = field("thoughtsTokenCount") ?? field("thoughts_token_count")
+        let cache = field("cachedContentTokenCount") ?? field("cached_content_token_count")
+        guard geminiInput != nil || geminiOutput != nil || thoughts != nil || cache != nil else { return nil }
+        return inclusive(geminiInput, (geminiOutput ?? 0) + (thoughts ?? 0), cache)
     }
 
     static func estimateTokenCost(

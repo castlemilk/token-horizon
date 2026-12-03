@@ -5,8 +5,8 @@ final class UsageEngineUnitTests: XCTestCase {
 
     func testCodexWatermark_totalAndDisplayTokens() {
         let wm = UsageEngine.CodexWatermark(input: 100, output: 50, cached: 25, reasoning: 10)
-        XCTAssertEqual(wm.total, 185)
-        XCTAssertEqual(wm.displayTokens, 185)
+        XCTAssertEqual(wm.total, 150)
+        XCTAssertEqual(wm.displayTokens, 150)
     }
 
     func testCodexWatermark_greaterThanOrEqual() {
@@ -28,7 +28,7 @@ final class UsageEngineUnitTests: XCTestCase {
         XCTAssertEqual(d.output, 20)
         XCTAssertEqual(d.cached, 15)
         XCTAssertEqual(d.reasoning, 10)
-        XCTAssertEqual(d.total, 95)
+        XCTAssertEqual(d.total, 70)
     }
 
     func testUsageEngine_windowLabel() {
@@ -147,10 +147,11 @@ final class UsageEngineUnitTests: XCTestCase {
         XCTAssertEqual(state.allTokens, 2 + 608 + 1234 + 89027)
     }
 
-    func testConfiguredAgyModel_detection() {
-        let model = UsageEngine.configuredAgyModel()
-        XCTAssertFalse(model.isEmpty)
-        // If settings.json exists with Gemini 3.8 Flash, it normalizes to gemini-3.8-flash, else fallback
-        XCTAssertTrue(model.contains("gemini") || model.contains("flash"))
+    func testConfiguredAgyModel_detection() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertEqual(UsageEngine.configuredAgyModel(path: url.path), "gemini-3.8-flash")
+        try Data(#"{"model":"Gemini 3.7 Flash"}"#.utf8).write(to: url)
+        XCTAssertEqual(UsageEngine.configuredAgyModel(path: url.path), "gemini-3.7-flash")
     }
 }

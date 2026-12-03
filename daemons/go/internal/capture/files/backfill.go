@@ -190,6 +190,37 @@ type additiveParsed struct {
 	model     string
 }
 
+// File logs sometimes expose the same report under multiple conventions.
+func fileUsage(fields map[string]any) (usage.TokenBreakdown, bool) {
+	has := func(keys ...string) bool {
+		for _, key := range keys {
+			if _, ok := fields[key].(float64); ok {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("prompt_tokens", "completion_tokens"):
+		return usage.OpenAIUsageBreakdown(fields), true
+	case has("cache_read_input_tokens", "cache_creation_input_tokens"):
+		return usage.AnthropicUsageBreakdown(fields), true
+	case has("input_tokens", "output_tokens"):
+		if _, ok := fields["input_tokens_details"].(map[string]any); ok {
+			return usage.OpenAIUsageBreakdown(fields), true
+		}
+		if details, ok := fields["output_tokens_details"].(map[string]any); ok && details["reasoning_tokens"] != nil {
+			return usage.OpenAIUsageBreakdown(fields), true
+		}
+		return usage.AnthropicUsageBreakdown(fields), true
+	case has("promptTokenCount", "prompt_token_count", "candidatesTokenCount", "candidates_token_count",
+		"thoughtsTokenCount", "thoughts_token_count", "cachedContentTokenCount", "cached_content_token_count", "totalTokenCount", "total_token_count"):
+		return usage.GeminiUsageBreakdown(fields), true
+	default:
+		return usage.TokenBreakdown{}, false
+	}
+}
+
 // parseAdditiveLine: UsageEngine.parseAdditiveLine port — claude + every
 // generic additive source. Handles message.usage, usage/token_usage/
 // usageMetadata blocks across anthropic/openai/gemini conventions, and
@@ -201,25 +232,13 @@ func (e *Engine) parseAdditiveLine(line []byte) *additiveParsed {
 	}
 	var breakdown usage.TokenBreakdown
 	cost := 0.0
-
-	add := func(b usage.TokenBreakdown) {
-		breakdown.Input += b.Input
-		breakdown.Output += b.Output
-		breakdown.Reasoning += b.Reasoning
-		breakdown.CacheRead += b.CacheRead
-		breakdown.CacheWrite += b.CacheWrite
-	}
-
-	if message, ok := obj["message"].(map[string]any); ok {
-		if u, ok := message["usage"].(map[string]any); ok {
-			add(usage.AnthropicUsageBreakdown(u))
-		}
-	}
-	for _, key := range []string{"usage", "token_usage", "usageMetadata", "usage_metadata"} {
-		if u, ok := obj[key].(map[string]any); ok {
-			add(usage.AnthropicUsageBreakdown(u))
-			add(usage.OpenAIUsageBreakdown(u))
-			add(usage.GeminiUsageBreakdown(u))
+	message, _ := obj["message"].(map[string]any)
+	var reported bool
+	for _, block := range []any{message["usage"], obj["usage"], obj["token_usage"], obj["usageMetadata"], obj["usage_metadata"]} {
+		fields, _ := block.(map[string]any)
+		breakdown, reported = fileUsage(fields)
+		if reported {
+			break
 		}
 	}
 	if costBlock, ok := obj["cost"].(map[string]any); ok {
@@ -255,7 +274,7 @@ func (e *Engine) parseAdditiveLine(line []byte) *additiveParsed {
 		model = "gemini-3.7-flash"
 	}
 
-	if breakdown.Total() <= 0 && cost <= 0 {
+	if !reported && cost <= 0 {
 		return nil
 	}
 	return &additiveParsed{breakdown, cost, hour, model}

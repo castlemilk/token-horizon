@@ -95,10 +95,11 @@ final class TraceStore: ObservableObject {
     func estimatedCost(provider: String, model: String, input: Int, output: Int, cached: Int) -> Double? {
         guard let entry = ModelCatalog.shared.lookup(id: model)
             ?? ModelCatalog.shared.lookup(id: "\(provider)/\(model)") else { return nil }
-        var cost = Double(input) * entry.inputPerM / 1_000_000
+        let pricedRead = entry.cacheReadPerM == nil ? 0 : min(input, cached)
+        var cost = Double(input - pricedRead) * entry.inputPerM / 1_000_000
         cost += Double(output) * entry.outputPerM / 1_000_000
         if cached > 0, let cacheRate = entry.cacheReadPerM {
-            cost += Double(cached) * cacheRate / 1_000_000
+            cost += Double(pricedRead) * cacheRate / 1_000_000
         }
         return cost
     }

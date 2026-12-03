@@ -6,6 +6,8 @@ import Foundation
 // ignored and absent keys decode as nil/zero.
 
 struct GatewayUsage: Codable, Equatable {
+    var uncachedInputTokens: Int?
+    var cacheWriteTokens: Int?
     var inputTokens: Int?
     var outputTokens: Int?
     var totalTokens: Int?
@@ -51,6 +53,7 @@ struct GatewayTrace: Codable, Equatable, Identifiable {
     var providerResponseId: String?
     var completionState: String?
     var usageCoverage: String?
+    var usageVersion: Int?
     var captureMode: String?
     var providerRequestId: String?
     var estCostUSD: Double?
@@ -59,7 +62,8 @@ struct GatewayTrace: Codable, Equatable, Identifiable {
     var isError: Bool { errorClass != "none" }
 
     func tokenCount(_ count: Int?) -> GatewayTokenCount {
-        let incomplete = usageCoverage == "partial" || (completionState.map { $0 != "complete" } ?? false)
+        let legacyMessages = endpoint == "messages" && (usageVersion ?? 0) == 0
+        let incomplete = legacyMessages || usageCoverage == "partial" || (completionState.map { $0 != "complete" } ?? false)
         return GatewayTokenCount(observation: count, partial: incomplete)
     }
 
@@ -142,6 +146,7 @@ struct GatewayModelStats: GatewayTokenRollup, Codable, Equatable, Identifiable {
     var errorCount: Int
     var inputTokens: Int
     var outputTokens: Int
+    var costBreakdownIncomplete: Bool?
     var cachedTokens: Int
     var avgTtftMs: Double?
     var avgTokPerSec: Double?

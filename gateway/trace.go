@@ -129,12 +129,14 @@ func (t *UnixTime) UnmarshalJSON(b []byte) error {
 func (t UnixTime) Time() time.Time { return time.Time(t) }
 
 type Usage struct {
-	InputTokens     *int        `json:"inputTokens,omitempty"`
-	OutputTokens    *int        `json:"outputTokens,omitempty"`
-	TotalTokens     *int        `json:"totalTokens,omitempty"`
-	CachedTokens    *int        `json:"cachedTokens,omitempty"`
-	ReasoningTokens *int        `json:"reasoningTokens,omitempty"`
-	Source          TokenSource `json:"source"`
+	UncachedInputTokens *int        `json:"uncachedInputTokens,omitempty"`
+	CacheWriteTokens    *int        `json:"cacheWriteTokens,omitempty"`
+	InputTokens         *int        `json:"inputTokens,omitempty"`
+	OutputTokens        *int        `json:"outputTokens,omitempty"`
+	TotalTokens         *int        `json:"totalTokens,omitempty"`
+	CachedTokens        *int        `json:"cachedTokens,omitempty"`
+	ReasoningTokens     *int        `json:"reasoningTokens,omitempty"`
+	Source              TokenSource `json:"source"`
 }
 
 type ToolCall struct {
@@ -143,6 +145,7 @@ type ToolCall struct {
 }
 
 type Trace struct {
+	UsageVersion       int        `json:"usageVersion,omitempty"`
 	RequestedModel     string     `json:"requestedModel,omitempty"`
 	ProviderResponseID string     `json:"providerResponseId,omitempty"`
 	CompletionState    string     `json:"completionState,omitempty"`
@@ -251,14 +254,15 @@ func (c *TokenCoverage) observe(t Trace) {
 	if t.Usage.CachedTokens != nil {
 		c.CachedReports++
 	}
-	if t.UsageCoverage != "reported" || t.CompletionState != "complete" {
+	if t.UsageCoverage != "reported" || t.CompletionState != "complete" || (t.Endpoint == EndpointMessages && t.UsageVersion == 0) {
 		c.NonfinalRequests++
 	}
 }
 
 // ModelStats is the per-(provider, model) efficiency cut.
 type ModelStats struct {
-	TokenCoverage TokenCoverage `json:"tokenCoverage"`
+	CostBreakdownIncomplete bool          `json:"costBreakdownIncomplete"`
+	TokenCoverage           TokenCoverage `json:"tokenCoverage"`
 
 	Provider          string   `json:"provider"`
 	Model             string   `json:"model"`

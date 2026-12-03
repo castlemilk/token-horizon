@@ -1,0 +1,69 @@
+{
+  "codex": {
+    "type": "event_msg",
+    "payload": {
+      "type": "token_count",
+      "info": {
+        "total_token_usage": {
+          "input_tokens": 1000,
+          "output_tokens": 200,
+          "cached_input_tokens": 800,
+          "reasoning_output_tokens": 50
+        }
+      }
+    }
+  },
+  "chat": {
+    "usage": {
+      "prompt_tokens": 1000,
+      "completion_tokens": 200,
+      "total_tokens": 1200,
+      "prompt_tokens_details": {
+        "cached_tokens": 800
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 50
+      }
+    }
+  },
+  "messages": [
+    {
+      "type": "message_start",
+      "message": {
+        "usage": {
+          "input_tokens": 10,
+          "cache_read_input_tokens": 8,
+          "cache_creation_input_tokens": 6,
+          "output_tokens": 1
+        }
+      }
+    },
+    {
+      "type": "message_delta",
+      "usage": {
+        "output_tokens": 30
+      }
+    },
+    {
+      "type": "message_delta",
+      "usage": {
+        "output_tokens": 85,
+        "output_tokens_details": {
+          "thinking_tokens": 5
+        }
+      }
+    },
+    {
+      "type": "message_delta",
+      "usage": {
+        "output_tokens": 85
+      }
+    },
+    {
+      "type": "message_stop"
+    }
+  ],
+  "codexTotal": 1200,
+  "messageOutput": 85,
+  "messageTotal": 109
+}

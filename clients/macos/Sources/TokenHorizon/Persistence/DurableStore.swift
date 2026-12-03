@@ -141,7 +141,8 @@ final class DurableStore {
         /// offsets sit past history the old nested-schema parser never
         /// counted. Older payloads fail decoding (missing keys) and trigger
         /// a one-time full reparse — the only way to recover complete history.
-        var version: Int = 5
+        /// v6 replays available Codex and additive logs with corrected token accounting.
+        var version: Int = 6
         var claudeFiles: [String: StoredAdditiveFile]
         var kimiFiles: [String: StoredAdditiveFile]
         var genericFiles: [String: StoredAdditiveFile]

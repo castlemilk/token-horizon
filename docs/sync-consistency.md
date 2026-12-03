@@ -43,3 +43,11 @@ on that original day. No model proportions or missing timestamps are guessed.
 cover original timestamps, coherent capture, retries, corrections, overlapping
 writes, ownership changes, model-group churn and chart date alignment. These
 checks run in CI and the native release gate.
+
+### Local parser history
+
+The Mac engine stores parser offsets and totals together. Version 6 replays
+available Codex, Claude and generic provider logs so inclusive cache and
+reasoning subsets are counted once. Kimi offsets remain valid. Aggregate
+history with no surviving source log cannot be reconstructed from a ratio.
+Gateway traces carry their own usage version and stay separate from file totals.

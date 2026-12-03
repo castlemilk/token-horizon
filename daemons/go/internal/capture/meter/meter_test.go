@@ -9,6 +9,7 @@ package meter
 import (
 	"bytes"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"github.com/castlemilk/token-horizon/daemons/go/internal/platform"
 	"github.com/castlemilk/token-horizon/daemons/go/internal/store"
@@ -892,5 +893,31 @@ func TestTraceBodyConsentAtStorage(t *testing.T) {
 	}
 	if m.Measured() != 6 {
 		t.Fatalf("unexpected usage count: %d", m.Measured())
+	}
+}
+
+func TestSharedMessagesAccountingContract(t *testing.T) {
+	var fixture struct {
+		Messages                    []json.RawMessage
+		MessageTotal, MessageOutput int64
+	}
+	data, err := os.ReadFile("../../../../../clients/macos/Tests/TokenHorizonPerfTests/Fixtures/token-accounting.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(data, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	var wire strings.Builder
+	for _, raw := range fixture.Messages {
+		var frame bytes.Buffer
+		if err = json.Compact(&frame, raw); err != nil {
+			t.Fatal(err)
+		}
+		wire.WriteString("data: " + frame.String() + "\n\n")
+	}
+	b := (anthropicFormat{}).usageFromSSE(wire.String())
+	if b == nil || b.Total() != fixture.MessageTotal || b.Output+b.Reasoning != fixture.MessageOutput || b.Reasoning != 5 || b.CacheRead != 8 || b.CacheWrite != 6 {
+		t.Fatalf("messages: %+v", b)
 	}
 }

@@ -251,7 +251,8 @@ func (h *ProxyHandler) finalize(ctx *requestContext) {
 		ttft = &v
 	}
 	trace := Trace{
-		ID: ctx.traceID, Provider: ctx.provider, Endpoint: ctx.endpoint,
+		UsageVersion: 1,
+		ID:           ctx.traceID, Provider: ctx.provider, Endpoint: ctx.endpoint,
 		Path: ctx.path, Model: ctx.model, StartedAt: UnixTime(ctx.start),
 		TTFTMs: ttft, DurationMs: durationMs, Stream: ctx.stream,
 		StatusCode: ctx.statusCode, Usage: usage,
@@ -283,7 +284,8 @@ func (h *ProxyHandler) finalize(ctx *requestContext) {
 	if usage.Source != TokenAbsent {
 		trace.UsageCoverage = "reported"
 	}
-	if cw.metadata.skipped || (ctx.stream && !cw.metadata.complete) {
+	incompleteCounts := trace.Endpoint == EndpointMessages && usage.Source != TokenAbsent && (usage.InputTokens == nil || usage.OutputTokens == nil)
+	if incompleteCounts || cw.metadata.skipped || (ctx.stream && !cw.metadata.complete) {
 		trace.UsageCoverage = "partial"
 	}
 	if !h.cfg.CaptureBodies {

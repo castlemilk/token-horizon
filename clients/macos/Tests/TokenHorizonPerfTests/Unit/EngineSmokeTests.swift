@@ -23,6 +23,24 @@ final class EngineSmokeTests: XCTestCase {
         XCTAssertEqual(fixture.engine.snapshot().tokensAllTime, 240, "Repeated collection must not double count")
     }
 
+    func testVersionFiveCodexOffsetsReplayAvailableLogsOnce() throws {
+        let fixture = try UsageEngineFixture()
+        defer { try? fixture.remove() }
+        XCTAssertEqual(fixture.engine.snapshot().tokensAllTime, 240)
+        fixture.store.flushEngineState()
+        let url = fixture.store.engineStateURL
+        var state = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var files = try XCTUnwrap(state["codexFiles"] as? [String: [String: Any]])
+        let path = try XCTUnwrap(files.keys.first)
+        files[path]?["allTokens"] = 2050
+        state["version"] = 5
+        state["codexFiles"] = files
+        try JSONSerialization.data(withJSONObject: state).write(to: url, options: .atomic)
+        let restored = UsageEngine(inputs: fixture.inputs, durableStore: fixture.store)
+        XCTAssertEqual(restored.snapshot().tokensAllTime, 240)
+        XCTAssertEqual(restored.snapshot().tokensAllTime, 240)
+    }
+
     func testHistory_pointCountAndStreak() throws {
         let fixture = try UsageEngineFixture()
         defer { try? fixture.remove() }
