@@ -48,3 +48,31 @@ Use synthetic people, two workspaces A and B, a common public crew and isolated 
 | Legacy publisher and reader share two crews, then leave different crews | Original link works while one common crew remains and denies after the last overlap ends. The Worker regression exercises this existing behavior. |
 
 The private cases are release gates. A checklist or an in-memory policy test alone cannot establish cross-instance revocation or transaction isolation. The existing public crew implementation and private pilot implementation should retain separate test evidence.
+
+## First implementation — aggregate report links
+
+The Worker exposes a publisher page at `/private-workspaces/{workspaceId}/reports`. An authorized publisher chooses an existing aggregate and an audience. The resulting page can be shared using its URL. A recipient signs in with a Token Horizon browser session and must still hold the effective read grant. Publishers can revoke a link from the same page.
+
+This implementation targets **provisioned workspaces**. An operator can bind a dedicated private R2 bucket as `PRIVATE_WORKSPACES` in an isolated environment. The production configuration omits that binding. Private requests then return 404. The public leaderboard and legacy shares use their existing storage.
+
+### Storage and publisher contract
+
+One uncached `workspaces/{workspaceId}.json` document holds a workspace's version 1 authority, approved aggregate periods and report bindings. Workspace, audience and snapshot identifiers are UUIDv4 values. The synthetic example in [the Worker fixture](../../cloudflare/fixtures/workspace-reports.mjs) shows the complete shape. Only a trusted authority writer may provision or revise this document.
+
+- Grants are keyed by verified provider and subject. Allocate monotonically increasing positive revisions, including across removal and rejoin. Grant aggregate read and report publishing separately. Membership and administration alone grant neither.
+- Each audience contains its label, revision, and an explicit map from principal to grant revision. Advance the audience revision on every membership change. Never reuse retired revisions or IDs. The publisher must also belong to the chosen audience.
+- An approved snapshot contains aggregate input and output counts, an exclusive ending hour, a starting hour (both epoch seconds aligned to UTC hours), and an absolute expiry in milliseconds. Source consent, origin and the retention decision belong to its trusted producer. Freeze snapshots or advance the revision on correction. Never seed them from personal history on join. The reporting API accepts no usage payloads, named dimensions or public crew data.
+- Authority writers must use conditional writes against the current R2 ETag, repeat their permission checks after conflicts and preserve concurrent report records. Readers load one authoritative object per request. Revoking the publisher, revising the audience or correcting/removing the snapshot invalidates the issued link. An unavailable authority returns no report.
+- The report expires at the earlier of seven days or the snapshot's expiry. A workspace supports at most 128 unexpired links and revocation tombstones within a 256 KiB authority document. Expired links are inaccessible immediately and removed at the next create. The upstream retention job remains responsible for physical deletion of expired snapshots and documents.
+
+The JSON endpoints use the same browser session and require a matching `Origin` on mutations.
+
+| Operation | Request |
+| --- | --- |
+| List eligible audiences, snapshots and the publisher's active links | `GET /api/private-workspaces/{workspaceId}/reports` |
+| Create a link | `POST` the collection with JSON fields `requestId`, `audienceId`, `audienceRevision`, `snapshotId` and `snapshotRevision`. Generate a new UUIDv4 request ID per intended link. Identical retries return the active original link. Reusing its request ID after revocation returns a conflict while the tombstone is retained. |
+| Open or revoke a link | `GET` or `DELETE /api/private-workspaces/{workspaceId}/reports/{reportId}`. Only the current authorized publisher can revoke it through this endpoint. |
+
+A signed-in member can leave using `DELETE /api/private-workspaces/{workspaceId}/membership` with a matching origin. This advances their grant revision, removes their permissions and keeps a tombstone for future regrant. An active owner is identified by `owner: true`. Two concurrent departures cannot remove the last owner. Existing contributions remain subject to workspace retention.
+
+The pilot still requires provisioning, invitations and role administration, source consent and ingest, retention enforcement and export authorization. The Worker tests exercise the report pages, access changes, retries and legacy routes. The runtime test uses two Worker instances against the same local R2 implementation for concurrent publication and revocation.

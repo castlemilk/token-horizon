@@ -134,3 +134,50 @@ test('real Worker grants coordinate refresh and keep legacy revocation authorita
     assert.equal(marker.initialized,true);assert.equal(marker.record,undefined);assert.equal(await kv.get(key),null);
   });
 });
+
+test('workspace reports retain concurrent writes and honor audience revocation across Worker instances', async t => {
+  const { workspaceFixture, sessionCookie } = await import('./fixtures/workspace-reports.mjs');
+  const { randomUUID } = await import('node:crypto');
+  const shared = { modules: true, script: current, compatibilityDate: '2026-09-01',
+    compatibilityFlags: ['nodejs_compat','global_fetch_strictly_public'],
+    kvNamespaces: { OAUTH_KV: 'private-report-sessions' }, r2Buckets: { PRIVATE_WORKSPACES: 'private-report-authority' } };
+  const mf = new Miniflare(convertV4MiniflareOptions({ workers: [
+    { ...shared, name: 'workspace-one' }, { ...shared, name: 'workspace-two' }
+  ], log: new Log(LogLevel.ERROR) }));
+  t.after(() => mf.dispose());
+  const first = await mf.getWorker('workspace-one'), second = await mf.getWorker('workspace-two');
+  const kv = await mf.getKVNamespace('OAUTH_KV','workspace-one');
+  const bucket = await mf.getR2Bucket('PRIVATE_WORKSPACES','workspace-one');
+  const f = workspaceFixture();
+  await bucket.put(f.key, JSON.stringify(f.state));
+  const publisher = await sessionCookie(kv,'google','publisher'), reader = await sessionCookie(kv,'github','reader');
+  const create = target => target.fetch(origin + f.route, { method: 'POST',
+    headers: { Origin: origin, Cookie: publisher, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...f.body, requestId: randomUUID() }) });
+  const writes = await Promise.all([create(first), create(second)]);
+  const paths = [];
+  for (const write of writes) {
+    assert.equal(write.status, 201, await write.clone().text());
+    paths.push('/api' + (await write.json()).url);
+  }
+  assert.notEqual(paths[0], paths[1]);
+  const read = (target,path) => target.fetch(origin + path, { headers: { Cookie: reader } });
+  for (const path of paths) assert.equal((await read(second,path)).status, 200);
+  const original = await bucket.get(f.key), state = await original.json();
+  state.audiences[f.aud].revision++;
+  assert.ok(await bucket.put(f.key, JSON.stringify(state), { onlyIf: { etagMatches: original.etag } }));
+  for (const target of [first,second]) {
+    for (const path of paths) assert.equal((await read(target,path)).status, 404);
+  }
+  const latest = await bucket.get(f.key), members = await latest.json();
+  members.grants['google:publisher'].owner = true;
+  members.grants['google:operator'].owner = true;
+  assert.ok(await bucket.put(f.key, JSON.stringify(members), { onlyIf: { etagMatches: latest.etag } }));
+  const operator = await sessionCookie(kv,'google','operator');
+  const leave = (target,cookie) => target.fetch(origin + f.route.replace(/reports$/, 'membership'),
+    { method: 'DELETE', headers: { Origin: origin, Cookie: cookie } });
+  const departures = await Promise.all([leave(first,publisher),leave(second,operator)]);
+  assert.deepEqual(departures.map(r => r.status).sort(), [200,409]);
+  const after = await (await bucket.get(f.key)).json();
+  assert.equal(Object.values(after.grants).filter(g => g.owner === true).length, 1);
+});

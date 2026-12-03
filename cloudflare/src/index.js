@@ -6,6 +6,7 @@
  * (resvg-wasm), and static asset webhosting.
  */
 
+import { handleWorkspaceReports } from './workspace-reports.js';
 import { handleTeamRequest, entryTeams, entryInTeam, applyTeamMemberships, getPublicTeam, getInviteTeam, enrichTeamAggregates, loadTeamLogoDataUri, linkVerifiedOwner } from './team-invites.js';
 import { publicEntry, recipientShare, ownerShare, ownerGroups, ownerActivity } from './profile-projection.js';
 import { passwordConfigured } from './password-identity.js';
@@ -801,6 +802,9 @@ export default {
     if (url.hostname !== hostname || url.pathname !== pathname) {
       return Response.redirect(url.href, 301);
     }
+
+    const workspaceResponse = await handleWorkspaceReports(request, env);
+    if (workspaceResponse) return workspaceResponse;
 
     const authResponse = await handleBrowserAuth(request, env, { verifyGoogleIdToken });
     if (authResponse) return authResponse;
