@@ -16,7 +16,7 @@ final class LocalServer {
     /// snapshot, history series, and Ollama telemetry summary to remote clients
     /// (the cross-platform shell) that can't read UIModel in-process.
     var localModelsProvider: (() -> [String: Any])?
-    private(set) var port: UInt16 = 8889
+    let port = InstanceGuard.port
 
     let onCacheReset: (() -> Void)?
 
@@ -57,7 +57,6 @@ final class LocalServer {
     /// with no API is worse than none (stale/missing data with no signal).
     /// Injectable so tests can record instead of exiting.
     var onBindFailure: (() -> Void)?
-    private var bindReady = false
 
     static func fatalBindError() {
         NSLog("TokenHorizon: FATAL — cannot serve 127.0.0.1:8889 (port held by another process?). Refusing to run API-less; exiting(1).")
@@ -70,24 +69,40 @@ final class LocalServer {
     func start() {
         let params = NWParameters.tcp
         params.allowLocalEndpointReuse = true
-        guard let p = NWEndpoint.Port(rawValue: InstanceGuard.port),
-              let l = try? NWListener(using: params, on: p) else {
+        guard let fixedPort = NWEndpoint.Port(rawValue: port) else {
             (onBindFailure ?? Self.fatalBindError)()
             return
         }
-        listener = l
-        port = InstanceGuard.port
-        l.newConnectionHandler = { [weak self] conn in self?.accept(conn) }
-        l.stateUpdateHandler = { [weak self] state in
-            if case .ready = state { self?.bindReady = true }
-            if case .failed = state {
-                // Pre-ready failure = we never served: fatal. Post-ready
-                // blips (sleep/wake) just drop the listener.
-                if self?.bindReady == false { (self?.onBindFailure ?? Self.fatalBindError)() }
-                else { self?.listener = nil }
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: fixedPort)
+        guard let listener = try? NWListener(using: params) else {
+            (onBindFailure ?? Self.fatalBindError)()
+            return
+        }
+        serve(listener)
+    }
+
+    /// Attach the HTTP path to a listener. Production supplies the fixed loopback
+    /// endpoint; integration tests own their ephemeral listener and its cancellation.
+    func serve(_ endpoint: NWListener, onReady: (() -> Void)? = nil, onCancelled: (() -> Void)? = nil) {
+        listener = endpoint
+        var wasReady = false
+        endpoint.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
+        endpoint.stateUpdateHandler = { [weak self, weak endpoint] state in
+            switch state {
+            case .ready:
+                wasReady = true
+                onReady?()
+            case .failed:
+                if self?.listener === endpoint { self?.listener = nil }
+                if !wasReady, let self { (self.onBindFailure ?? Self.fatalBindError)() }
+            case .cancelled:
+                if self?.listener === endpoint { self?.listener = nil }
+                onCancelled?()
+            default:
+                break
             }
         }
-        l.start(queue: DispatchQueue(label: "tokenhorizon.server"))
+        endpoint.start(queue: DispatchQueue(label: "tokenhorizon.server"))
     }
 
     private static let connQueue = DispatchQueue(label: "tokenhorizon.conn", attributes: .concurrent)
