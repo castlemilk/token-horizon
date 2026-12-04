@@ -4,7 +4,7 @@ How to validate changes locally. Start with `task --list`; the standard gates ar
 
 | Command | What it runs | When |
 |---|---|---|
-| `task validate` | `lint` + full `test` (mirrors CI) | Before every PR |
+| `task validate` | Swift lint, full XCTest suite and Go gateway checks | Before every PR |
 | `task lint` | SwiftLint, errors fail / warnings burn down | After touching Swift |
 | `task test` | Full XCTest suite (~2 min, run serially) | Before merging |
 | `task test-catalog` | Fast catalog/discovery slice | Iterating on models/pricing |
@@ -12,13 +12,17 @@ How to validate changes locally. Start with `task --list`; the standard gates ar
 | `task test-integration` | Loopback Ollama proxy round-trips | Touching telemetry proxy |
 | `task test-race` | Thread-sanitized suite (slow) | Concurrency-adjacent changes |
 | `task web-test` | Worker + MCP contract tests + Playwright UI suite + budgets (CI `web` job) | Touching `docs/`, `cloudflare/`, `mcp/` |
+| `task release-test` | Native release policy, installer and transport fixtures | Touching packaging or updates |
+| `make coverage` | Instrumented Swift tests followed by the coverage summary | Collecting native coverage |
 | `task bench-leaderboard` | Dashboard render/chart/search/explorer budgets | Touching `docs/leaderboard.html` |
 | `task models-refresh` | Regenerate `docs/data/models.json` from the app pipeline | Catalog export changes |
 | `task smoke` | Live checklist vs the running app | After `make-app.sh` relaunch |
 | `task doctor` | Toolchain + env check | New machine / weird failures |
 
-`make <target>` still works for `lint test test-race build app bench perf-test
-profile`; the Taskfile delegates to it so there is one implementation per command.
+CI and Task delegate to the Makefile for native, gateway, web and release policy checks.
+Run `npm ci` and `npm ci --prefix cloudflare --ignore-scripts` before `task web-test`.
+Coverage percentages are report-only. A missing or unreadable profile is reported
+as unavailable in CI, while a failure in the instrumented test suite fails the job.
 
 ## Layers
 
