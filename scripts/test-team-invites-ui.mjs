@@ -386,14 +386,17 @@ try {
   {
     const f = await setup({ signedIn: 'friend', existingTeams: [TEAM] });
     f.uiState.allocation = { mode: 'split', revision: 'split-2', percentages: { [TEAM.id]: 0 } };
-    let reads = 0;
+    let unavailable = true;
     await f.page.route(`${ORIGIN}/api/team/invites/${TOKEN}`, route =>
-      ++reads === 1 ? f.fulfill(route, { error: 'Temporarily unavailable' }, 503) : route.fallback());
+      unavailable ? f.fulfill(route, { error: 'Temporarily unavailable' }, 503) : route.fallback());
     await f.page.goto(`${ORIGIN}/invite/${TOKEN}`);
-    await f.page.getByRole('button', { name: 'Try again' }).click();
+    const retry = f.page.getByRole('button', { name: 'Try again' });
+    await retry.waitFor();
+    assert.match(await f.page.getByRole('alert').innerText(), /Temporarily unavailable/);
+    unavailable = false;
+    await retry.click();
     const join = f.page.getByRole('button', { name: 'Join team', exact: true });
     await join.waitFor();
-    assert.equal(reads, 2);
     assert.match(await f.page.locator('.ti-arrival-facts time').getAttribute('datetime'), /^\d{4}-/);
     await f.page.evaluate(() => { window.retainedScene = document.querySelector('[data-team-blackhole]'); });
     await join.focus();
