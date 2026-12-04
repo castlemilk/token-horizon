@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # A new push supersedes in-flight checks for the same pull request.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
@@ -14,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -24,17 +29,27 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Select Xcode
         run: |
-          # Pick the newest installed Xcode: pinned 16.2 (Swift 6.0) can no
-          # longer resolve grpc-swift 1.27+, which needs swift-tools 6.1.
-          XCODE="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)"
-          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE/Contents/Developer"; fi
+          # Respect the runner's Xcode override. Hosted macOS images can
+          # default to an older Xcode, so select locally for this job.
+          if [ -z "${DEVELOPER_DIR:-}" ]; then
+            shopt -s nullglob
+            xcodes=(/Applications/Xcode*.app)
+            if [ "${#xcodes[@]}" -gt 0 ]; then
+              xcode=$(printf '%s\n' "${xcodes[@]}" | sort -V | tail -1)
+              export DEVELOPER_DIR="$xcode/Contents/Developer"
+              printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+            fi
+          fi
           swift --version
 
       - name: Install SwiftLint
-        run: brew install swiftlint || brew upgrade swiftlint || true
+        run: |
+          if ! command -v swiftlint >/dev/null; then brew install swiftlint; fi
 
       - name: Lint (errors fail, warnings burn down)
         run: make lint
@@ -46,6 +61,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -67,6 +84,8 @@ jobs:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -94,13 +113,22 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Select Xcode
         run: |
-          # Pick the newest installed Xcode: pinned 16.2 (Swift 6.0) can no
-          # longer resolve grpc-swift 1.27+, which needs swift-tools 6.1.
-          XCODE="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)"
-          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE/Contents/Developer"; fi
+          # Respect the runner's Xcode override. Hosted macOS images can
+          # default to an older Xcode, so select locally for this job.
+          if [ -z "${DEVELOPER_DIR:-}" ]; then
+            shopt -s nullglob
+            xcodes=(/Applications/Xcode*.app)
+            if [ "${#xcodes[@]}" -gt 0 ]; then
+              xcode=$(printf '%s\n' "${xcodes[@]}" | sort -V | tail -1)
+              export DEVELOPER_DIR="$xcode/Contents/Developer"
+              printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+            fi
+          fi
           swift --version
 
       # Coverage is REPORT-ONLY by design: this suite exercises live
