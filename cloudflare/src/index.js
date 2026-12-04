@@ -11,7 +11,7 @@ import { handleWorkspaceReports } from './workspace-reports.js';
 import { handleTeamRequest, entryTeams, entryInTeam, applyTeamMemberships, getPublicTeam, getInviteTeam, enrichTeamAggregates, loadTeamLogoDataUri, linkVerifiedOwner } from './team-invites.js';
 import { publicEntry, recipientShare, ownerShare, ownerGroups, ownerActivity } from './profile-projection.js';
 import { copyUsageShare, hasCustomShare, usageShare } from './team-allocation.js';
-import { allocatedCount, publishedCount, teamHistoryEntry, teamLifetimeCoverage, teamReport } from './team-usage.js';
+import { allocatedCount, allocatedDailyTokens, publishedCount, teamHistoryEntry, teamLifetimeCoverage, teamReport } from './team-usage.js';
 import { passwordConfigured } from './password-identity.js';
 import { handleBrowserAuth, browserIdentity, identityOwnerId, identityOwns, githubConfigured, sessionsConfigured } from './browser-auth.js';
 import { handleDesktopAuth, desktopPublishIdentity, DesktopAuthError } from './desktop-auth.js';
@@ -2240,7 +2240,8 @@ function leaderboardUsage(entry, period, team, trendDays) {
       if (stamp !== null && count !== null) recent.set(Math.floor(stamp / 86400) * 86400, count);
     }
   }
-  const trend7d = trendDays.map(day => recent.has(day) ? share.tokens(recent.get(day)) : null);
+  const daily = hasCustomShare(team) ? allocatedDailyTokens(entry, team, trendDays.at(-1) / 86400) : recent;
+  const trend7d = trendDays.map(day => daily.get(day) ?? null);
   return {
     score,
     scoreFormatted: suffix && tokens === null ? '—' : formatTokens(score),

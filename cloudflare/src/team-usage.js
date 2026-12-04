@@ -53,7 +53,8 @@ function orderedModels(entry, normalizeProvider) {
   return sum <= (allocatedCount(entry, null, 'tokensAll') ?? 0) ? rows : [];
 }
 
-function dailyCounts(entry, firstDay, lastDay) {
+function dailyCounts(entry, lastDay) {
+  const firstDay = lastDay - 118;
   const result = new Map();
   for (const point of Array.isArray(entry.breakdown?.daily) ? entry.breakdown.daily : []) {
     const stamp = publishedCount(point?.day), count = publishedCount(point?.tokens);
@@ -72,6 +73,12 @@ function dailyCounts(entry, firstDay, lastDay) {
     offset += count;
     return { day, start, end: offset };
   });
+}
+
+export function allocatedDailyTokens(entry, team, lastDay) {
+  const { tokens } = usageShare(team);
+  return new Map(dailyCounts(entry, lastDay).map(({ day, start, end }) =>
+    [day * 86400, tokens(end) - tokens(start)]));
 }
 
 function newTotals() {
@@ -126,7 +133,7 @@ export function teamReport(entries, { normalizeProvider, formatTokens, formatCur
   for (const entry of entries) {
     const memberships = entryTeams(entry);
     if (detailId && !memberships.some(team => team.id === detailId)) continue;
-    const models = orderedModels(entry, normalizeProvider), daily = dailyCounts(entry, lastDay - 118, lastDay);
+    const models = orderedModels(entry, normalizeProvider), daily = dailyCounts(entry, lastDay);
     for (const [index, team] of (memberships.length ? memberships : [null]).entries()) {
       if (detailId && team?.id !== detailId) continue;
       const name = team?.name || (entry.team || '').trim() || 'Unassigned';
@@ -170,7 +177,7 @@ export function teamHistoryEntry(entry, teamId) {
   const share = usageShare(membership);
   if (share.percent === 100) return entry;
   const today = Math.floor(Date.now() / 86400000);
-  const offsets = new Map(dailyCounts(entry, today - 118, today).map(bucket => [bucket.day * 86400, bucket.start]));
+  const offsets = new Map(dailyCounts(entry, today).map(bucket => [bucket.day * 86400, bucket.start]));
   const models = [...(entry.breakdown?.modelHistory || [])].sort((a, b) =>
     compareKeys(JSON.stringify([a.provider, a.model]), JSON.stringify([b.provider, b.model])));
   const modelHistory = models.map(model => ({ ...model, points: model.points.map(point => {

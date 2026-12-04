@@ -459,6 +459,8 @@ describe('Account team invites', () => {
       assert.equal(stats.daily.at(-1).tokens, stats.tokensToday);
       assert.equal(stats.daily.slice(-7).reduce((sum, p) => sum + p.tokens, 0), stats.tokens7d);
       assert.equal(stats.providerHistory.points.reduce((sum, p) => sum + p.total, 0), 5);
+      const leaderboard = (await call('/api/leaderboard?period=week&team=' + team)).data.leaderboard;
+      assert.deepEqual(leaderboard.find(row => row.entry.handle === 'pennies').trend7d, stats.daily.slice(-7).map(p => p.tokens));
     }
   });
 
