@@ -2916,7 +2916,7 @@ async function serveTeamPage(env, request, id) {
   return servePageWithOg(env, request, {
     type: 'website', schemaType: 'ProfilePage', title: `${team.name} · ${team.memberCount} ${team.memberCount === 1 ? 'member' : 'members'} · Token Horizon`,
     description: `${team.name} on Token Horizon. ${summary}`,
-    alt: `${team.name} team card. ${summary}${team.logoUrl ? ' Includes the team icon.' : ''}`,
+    alt: `${team.name} team card. ${summary}${team.logoUrl ? ' Includes the custom team icon.' : ''}`,
     url: team.url, image
   });
 }

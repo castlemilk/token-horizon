@@ -922,14 +922,15 @@ try {
     } });
     await ui.page.goto(origin + '/t/' + TEAM_ID, { waitUntil: 'domcontentloaded' });
     const chart = ui.page.locator('.tm-usage-breakdown');
-    await chart.getByRole('button', { name: 'Next' }).click();
-    await chart.getByText('Profiles 51–52 of 52', { exact: true }).waitFor();
+    const pagination = chart.getByRole('navigation', { name: 'Published profile pages' });
+    await pagination.getByRole('button', { name: 'Next' }).click();
+    await pagination.getByText('Profiles 51–52 of 52', { exact: true }).waitFor();
     await chart.getByRole('combobox').selectOption('person-51');
     assert.equal(await chart.locator('[data-tm-scope-total]').innerText(), '10');
     await chart.getByRole('radio', { name: 'People' }).click();
     assert.match(await chart.locator('tbody').innerText(), /Other profiles \(50\)/);
-    await chart.getByRole('button', { name: 'Previous' }).click();
-    await chart.getByText('Profiles 1–50 of 52', { exact: true }).waitFor();
+    await pagination.getByRole('button', { name: 'Previous' }).click();
+    await pagination.getByText('Profiles 1–50 of 52', { exact: true }).waitFor();
     assert.equal(await chart.getByRole('radio', { name: 'People' }).getAttribute('aria-checked'), 'true');
     assert.equal(ui.requests.some(row => row.path.startsWith('/api/user/')), false);
     await ui.close();
@@ -1114,7 +1115,7 @@ try {
     await open(ui.page);
     await ui.page.locator('.tm-ranking').waitFor();
     await ui.page.waitForFunction(() => state.authStatus === 'checking');
-    assert.equal(await ui.page.locator('.team-invite-banner > div > strong').innerText(), 'Bring your friends into orbit.', 'Public team rankings must paint without awaiting a remembered account');
+    assert.equal(await ui.page.getByRole('heading', { name: 'The team standings' }).isVisible(), true, 'Public team rankings must paint without awaiting a remembered account');
     assert.equal(await ui.page.locator('.team-invite-banner').isVisible(), false, 'The duplicate invite banner stays hidden while remembered membership is unresolved');
     assert.equal(ui.requests.some(request => request.path === '/api/account/team'), false, 'Personal team data waits for verified authentication');
     const crew = ui.page.locator('.tm-directory-actions [data-team-hero-invite]');
