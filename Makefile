@@ -11,12 +11,13 @@ MACOS := clients/macos
 RELEASE_POLICY_TESTS := scripts/test-release.mjs scripts/test-install-release.mjs
 
 .PHONY: lint test test-race build app bench perf-test profile profile-sample help
-.PHONY: gateway-format gateway-vet-test gateway-test web-test bench-leaderboard release-policy-test release-test
+.PHONY: gateway-format gateway-vet-test gateway-test release-policy-test release-test
+.PHONY: web-pr-test web-test web-core-test web-extended-test bench-leaderboard
 .PHONY: coverage coverage-test coverage-report
 
 help:
 	@echo "Targets: lint | test | test-race | build | app | bench | perf-test | profile | profile-sample"
-	@echo "Checks: gateway-test | web-test | release-policy-test | release-test | coverage"
+	@echo "Checks: gateway-test | web-pr-test | web-test | release-policy-test | release-test | coverage"
 
 lint:
 	@if ! command -v $(SWIFTLINT) >/dev/null 2>&1; then \
@@ -37,9 +38,11 @@ gateway-test:
 	$(MAKE) gateway-format
 	$(MAKE) gateway-vet-test
 
-# CI and local validation run the same checks in order. Keep the benchmark
-# after the functional browser suites so their load cannot affect its budgets.
-web-test:
+# Fast PR gate: Worker/MCP contracts, primary browser flows and render budgets.
+web-pr-test: web-core-test
+	$(MAKE) bench-leaderboard
+
+web-core-test:
 	node --test cloudflare/worker.test.mjs cloudflare/usage-history.test.mjs cloudflare/leaderboard-storage.test.mjs cloudflare/connector.test.mjs cloudflare/race-runtime.test.mjs cloudflare/browser-auth.test.mjs cloudflare/password-identity.test.mjs cloudflare/desktop-auth.test.mjs cloudflare/og-card.test.mjs cloudflare/og-avatar.test.mjs cloudflare/og-team.test.mjs cloudflare/page-metadata.test.mjs
 	node --test scripts/test-usage-history.mjs
 	node scripts/test-og-avatar-worker.mjs
@@ -55,9 +58,13 @@ web-test:
 	node scripts/test-leaderboard-ui.mjs
 	node scripts/test-workspace-ui.mjs
 	node scripts/test-team-invites-ui.mjs
+	node scripts/test-share-preview-ui.mjs
+	node scripts/test-connect-ui.mjs
+
+# Extended interaction and presentation matrix runs on main and on demand.
+web-extended-test:
 	node scripts/test-team-flow-ui.mjs
 	node scripts/test-team-motion-ui.mjs
-	node scripts/test-share-preview-ui.mjs
 	node scripts/test-profile-ui.mjs
 	node scripts/test-login-ui.mjs
 	node scripts/test-navigation-ui.mjs
@@ -66,7 +73,10 @@ web-test:
 	node scripts/test-teams-ui.mjs
 	node scripts/test-branding-ui.mjs
 	node scripts/test-ui-updates.mjs
-	node scripts/test-connect-ui.mjs
+
+web-test:
+	$(MAKE) web-core-test
+	$(MAKE) web-extended-test
 	$(MAKE) bench-leaderboard
 
 bench-leaderboard:

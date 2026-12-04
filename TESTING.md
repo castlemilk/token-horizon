@@ -11,7 +11,8 @@ How to validate changes locally. Start with `task --list`; the standard gates ar
 | `task test-perf` | Budget-gated Models-pipeline guard | Touching pipeline/views |
 | `task test-integration` | Loopback Ollama proxy round-trips | Touching telemetry proxy |
 | `task test-race` | Thread-sanitized suite (slow) | Concurrency-adjacent changes |
-| `task web-test` | Worker + MCP contract tests + Playwright UI suite + budgets (CI `web` job) | Touching `docs/`, `cloudflare/`, `mcp/` |
+| `make web-pr-test` | Worker/MCP contracts, core Playwright flows and render budgets | PR feedback |
+| `task web-test` | PR checks plus extended browser scenarios | Main, manual CI and reviewing affected browser flows |
 | `task release-test` | Native release policy, installer and transport fixtures | Touching packaging or updates |
 | `make coverage` | Instrumented Swift tests followed by the coverage summary | Collecting native coverage |
 | `task bench-leaderboard` | Dashboard render/chart/search/explorer budgets | Touching `docs/leaderboard.html` |
@@ -20,9 +21,12 @@ How to validate changes locally. Start with `task --list`; the standard gates ar
 | `task doctor` | Toolchain + env check | New machine / weird failures |
 
 CI and Task delegate to the Makefile for native, gateway, web and release policy checks.
-Run `npm ci` and `npm ci --prefix cloudflare --ignore-scripts` before `task web-test`.
-Coverage percentages are report-only. A missing or unreadable profile is reported
-as unavailable in CI, while a failure in the instrumented test suite fails the job.
+Run `npm ci` and `npm ci --prefix cloudflare --ignore-scripts` before either web profile.
+The PR browser gate covers dashboard and model discovery, workspace isolation, invite routing,
+private report sharing, desktop/connector consent, and the MCP UI. Main and manual CI also
+run the extended browser suite.
+Swift runs once on PRs. Main and manual CI also collect report-only coverage. CI reports
+a missing or unreadable profile as unavailable. Failures in the instrumented suite fail the job.
 
 ## Layers
 
