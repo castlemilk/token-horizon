@@ -159,3 +159,37 @@ test('stacked chart keeps unknown measurements distinct from zero in bars and to
   assert.deepEqual(values('B'), ['0', '0']);
   assert.deepEqual(values('C'), ['Not reported', 'Not reported']);
 });
+
+test('team history counts publications in the selected UTC window, including measured zeroes', () => {
+  const daySeconds = 86400;
+  const today = day('2026-05-20');
+  const state = { providers: {} };
+  const view = { historyDays: 7 };
+  const lookup = runInNewContext(
+    ['reportedTeamCount', 'teamHasDailyHistory', 'teamDailyWindow', 'teamCommunityHistoryData'].map(extract).join('\n') + '\nteamCommunityHistoryData',
+    { state, teamAnalyticsView: view, document: { documentElement: {} },
+      getComputedStyle: () => ({ getPropertyValue: () => '' }),
+      Date: class extends Date { static now() { return today * 1000; } } }
+  );
+  const old = { team: 'Earlier', daily: [{ day: today - 7 * daySeconds, tokens: 17 }] };
+  const zero = { team: 'Zero', daily: [{ day: today - 6 * daySeconds, tokens: 0 }] };
+  const invalid = { team: 'Missing', daily: [null, { day: today, tokens: null }, { day: today, tokens: '' }, { day: today + daySeconds, tokens: 90 }] };
+
+  assert.equal(lookup([invalid]).hasHistory, false);
+  const outside = lookup([old, invalid]);
+  assert.equal(outside.hasHistory, true);
+  assert.equal(outside.hasReports, false);
+  assert.equal(outside.reportingTeams, 0);
+  assert(outside.totals.every(value => value === null));
+
+  state.providers.teamUsage = { daily: [...old.daily, ...zero.daily] };
+  const mixed = lookup([old, zero, invalid]);
+  assert.equal(mixed.reportingTeams, 1);
+  assert.equal(mixed.hasReports, true);
+  assert.deepEqual(plain(mixed.totals), [0, null, null, null, null, null, null]);
+
+  view.historyDays = 30;
+  const longer = lookup([old, zero, invalid]);
+  assert.equal(longer.reportingTeams, 2);
+  assert.equal(longer.total, 17);
+});

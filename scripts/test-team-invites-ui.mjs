@@ -38,7 +38,7 @@ async function setup({ signedIn = '', existingTeams = [], rejectedInvite = false
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   const requests = [];
-  const uiState = { team: existingTeams[0] || null, teams: [...existingTeams], invites: [], joins: [], pendingJoin: null };
+  const uiState = { team: existingTeams[0] || null, teams: [...existingTeams], allocation: { mode: 'all', revision: 'fixture-1' }, invites: [], joins: [], pendingJoin: null };
   const fulfill = (route, value, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(value) });
   await page.route('https://accounts.google.com/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: `window.google={accounts:{id:{initialize(options){window.testGoogleCallback=options.callback},renderButton(host){const button=document.createElement('button');button.textContent='Continue with test Google';button.onclick=()=>window.testGoogleCallback({credential:${JSON.stringify(credential('friend'))}});host.append(button)},prompt(){},disableAutoSelect(){}}}};` }));
   await page.route(`${ORIGIN}/**`, async route => {
@@ -51,7 +51,13 @@ async function setup({ signedIn = '', existingTeams = [], rejectedInvite = false
       : fulfill(route, { ok: true, team: TEAM, expiresAt: invite.expiresAt });
     if (url.pathname === '/api/account/team') {
       const team = uiState.teams.find(team => team.id === url.searchParams.get('teamId')) || uiState.team;
-      return fulfill(route, { ok: true, teams: uiState.teams, team, invites: team?.role === 'owner' ? uiState.invites : [] });
+      return fulfill(route, { ok: true, teams: uiState.teams, team, ...(team && { allocation: uiState.allocation }), invites: team?.role === 'owner' ? uiState.invites : [] });
+    }
+    if (url.pathname === '/api/team/allocation' && req.method() === 'POST') {
+      if (item.body.revision !== uiState.allocation.revision) return fulfill(route, { error: 'Your teams or allocation changed.' }, 409);
+      uiState.allocation = { mode: item.body.mode, ...(item.body.percentages && { percentages: item.body.percentages }),
+        revision: 'fixture-' + requests.length };
+      return fulfill(route, { ok: true, team: uiState.team, teams: uiState.teams, allocation: uiState.allocation, invites: [] });
     }
     if (url.pathname === '/api/team/invites' && req.method() === 'POST') {
       uiState.team = { ...TEAM, id: uiState.teams.length ? 'c'.repeat(32) : TEAM.id, name: item.body.name || TEAM.name, role: 'owner', memberCount: 1 };
@@ -72,9 +78,10 @@ async function setup({ signedIn = '', existingTeams = [], rejectedInvite = false
       uiState.joins.push(item);
       if (holdJoin) { uiState.pendingJoin = route; return; }
 
+      const alreadyMember = uiState.teams.some(team => team.id === TEAM.id);
       uiState.team = { ...TEAM };
-      if (!uiState.teams.some(team => team.id === TEAM.id)) uiState.teams.push(uiState.team);
-      return fulfill(route, { ok: true, team: uiState.team, invites: [], alreadyMember: false });
+      if (!alreadyMember) uiState.teams.push(uiState.team);
+      return fulfill(route, { ok: true, team: uiState.team, allocation: uiState.allocation, invites: [], alreadyMember });
     }
     if (url.pathname === '/api/account/profiles') return fulfill(route, { profiles: [] });
     if (url.pathname === '/api/providers') return fulfill(route, { providers: [], teams: [], total: 0, history: { providers: [], points: [] }, insights: {} });
@@ -96,6 +103,91 @@ async function openInvite(page) {
 }
 
 try {
+  console.log('Allocation: validate a partial split, recover a stale draft and restore full sharing...');
+  {
+    const earth = { ...TEAM, id: 'e'.repeat(32), name: 'Earth Crew' };
+    const { page, context, uiState, requests } = await setup({ signedIn: 'friend', existingTeams: [TEAM, earth] });
+    await page.goto(ORIGIN + '/teams');
+    await page.getByRole('button', { name: 'Usage allocation', exact: true }).click();
+    const full = page.getByLabel('Full usage for every team');
+    await full.waitFor();
+    assert.equal(await full.evaluate(el => el === document.activeElement), true);
+    assert.match(await page.locator('[data-ti-full-note]').innerText(), /Moonshot Club/);
+    assert.match(await page.locator('[data-ti-full-note]').innerText(), /Earth Crew/);
+    await page.getByLabel('Custom split').check();
+    const percent = id => page.locator(`[data-ti-percent="${id}"]`);
+    const save = page.getByRole('button', { name: 'Save allocation' });
+    await percent(TEAM.id).fill('70');
+    await percent(earth.id).fill('');
+    assert.equal(await percent(earth.id).getAttribute('aria-invalid'), 'true');
+    assert.match(await percent(earth.id).evaluate(el => document.getElementById(el.getAttribute('aria-describedby')).textContent), /whole percentage/);
+    assert.equal(await page.locator('[data-ti-track]').isVisible(), false);
+    assert.equal(await page.locator('[data-ti-remainder-label]').isVisible(), false);
+    await percent(earth.id).fill('40');
+    assert.equal(await save.isDisabled(), true);
+    assert.match(await page.locator('[data-ti-balance]').innerText(), /Reduce.*10%/);
+    await percent(earth.id).fill('20');
+    assert.match(await page.locator('[data-ti-balance]').innerText(), /10% outside team totals/);
+    const proportions = await page.locator('[data-ti-track]').evaluate(track =>
+      Array.from(track.children, segment => 100 * segment.getBoundingClientRect().width / track.getBoundingClientRect().width));
+    [70, 20, 10].forEach((value, i) => assert.ok(Math.abs(proportions[i] - value) < 0.1));
+    // A second tab saved after this dialog opened.
+    uiState.allocation.revision = 'other-tab';
+    await save.click();
+    await page.getByRole('button', { name: 'Reload allocation' }).waitFor();
+    assert.equal(await page.locator('[data-ti-reload]').evaluate(el => el === document.activeElement), true);
+    assert.equal(await percent(TEAM.id).inputValue(), '70');
+    assert.equal(await save.isDisabled(), true);
+    await page.getByRole('button', { name: 'Reload allocation' }).click();
+    await page.getByText('Latest allocation loaded.', { exact: true }).waitFor();
+    await page.getByLabel('Custom split').check();
+    await percent(TEAM.id).fill('70');
+    await percent(earth.id).fill('20');
+    await save.click();
+    await page.getByText('Allocation saved.', { exact: true }).waitFor();
+    assert.deepEqual(uiState.allocation.percentages, { [TEAM.id]: 70, [earth.id]: 20 });
+    assert.equal(requests.filter(r => r.path === '/api/team/allocation').at(-1).body.revision, 'other-tab');
+    assert.equal(await page.locator('[data-ti-draft-status]').evaluate(el => el === document.activeElement), true);
+    await page.getByRole('button', { name: 'Split evenly' }).click();
+    assert.equal(await page.locator('[data-ti-draft-status]').innerText(), 'Unsaved changes');
+    assert.equal(await save.isEnabled(), true);
+    assert.equal(await percent(TEAM.id).inputValue(), '50');
+    await page.getByLabel('Full usage for every team').check();
+    await save.click();
+    await page.getByText('Allocation saved.', { exact: true }).waitFor();
+    assert.equal(uiState.allocation.mode, 'all');
+    await context.close();
+  }
+
+  console.log('Allocation: fit long team names, numeric fields and actions on narrow screens in both themes...');
+  {
+    const longName = 'FieldNotes'.repeat(12);
+    const { page, context } = await setup({ signedIn: 'friend', existingTeams: [TEAM, { ...TEAM, id: 'e'.repeat(32), name: longName }] });
+    await page.goto(ORIGIN + '/teams');
+    await page.getByRole('button', { name: 'Usage allocation', exact: true }).click();
+    await page.getByLabel('Custom split').check();
+    for (const [width, height, theme] of [[390, 844, 'light'], [320, 640, 'dark']]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+      await page.evaluate(() => document.fonts.ready);
+      const layout = await page.locator('dialog').evaluate(dialog => {
+        const percent = dialog.querySelector('[data-ti-percent]');
+        const targets = dialog.querySelectorAll('.ti-mode-options label, [data-ti-percent], [data-ti-even], [data-ti-save], [data-ti-close]');
+        return {
+          horizontallyFits: dialog.scrollWidth <= dialog.clientWidth + 1,
+          touchHeight: Math.min(...Array.from(targets, node => node.getBoundingClientRect().height)),
+          fontSize: parseFloat(getComputedStyle(percent).fontSize)
+        };
+      });
+      assert.equal(layout.horizontallyFits, true);
+      assert.ok(layout.touchHeight >= 44);
+      assert.ok(layout.fontSize >= 16);
+      await page.getByRole('spinbutton', { name: longName + ' share in percent' }).fill('23');
+      assert.equal(await page.locator('[data-ti-remainder]').innerText(), '27%');
+    }
+    await context.close();
+  }
+
   console.log('Invites: public nested route loads independently; no membership mutation on arrival...');
   {
     const { page, context, requests } = await setup({ stallConfig: true });
@@ -192,7 +284,7 @@ try {
     await page.locator('[data-invite-friends]').click();
     await page.waitForSelector('[data-ti-select]');
     await page.locator('[data-ti-select]').selectOption(earth.id);
-    await page.waitForFunction(() => document.querySelector('.ti-team-details h3')?.textContent === 'Earth Crew');
+    await page.getByRole('heading', { name: 'Earth Crew', exact: true }).waitFor();
     assert.equal(await page.locator('[data-ti-leave]').count(), 0, 'owner can leave an owned team');
     await page.locator('[data-ti-select]').selectOption(TEAM.id);
     await page.waitForSelector('[data-ti-leave]');
@@ -206,15 +298,64 @@ try {
     }
     await page.locator('[data-ti-leave]').click();
     await page.locator('[data-ti-confirm-leave]').click();
-    await page.waitForFunction(() => document.querySelector('.ti-team-details h3')?.textContent === 'Earth Crew');
+    await page.getByRole('heading', { name: 'Earth Crew', exact: true }).waitFor();
     assert.deepEqual(uiState.teams.map(team => team.id), [earth.id]);
     assert.equal(requests.find(row => row.path === '/api/team/leave').body.teamId, TEAM.id);
     await page.locator('[data-ti-add-team]').click();
     await page.locator('[name="teamName"]').fill('New orbit');
     await page.locator('[data-ti-create] button[type="submit"]').click();
-    await page.waitForFunction(() => document.querySelector('.ti-team-details h3')?.textContent === 'New orbit');
+    await page.getByRole('heading', { name: 'New orbit', exact: true }).waitFor();
     assert.equal(uiState.teams.length, 2);
     assert.equal(requests.filter(row => row.path === '/api/team/invites' && row.method === 'POST').at(-1).body.create, true);
+    await context.close();
+  }
+
+  console.log('Manager: failed team switches retry the requested membership and isolate clipboard feedback...');
+  {
+    const owner = { id: 'e'.repeat(32), name: 'Earth Crew', memberCount: 2, role: 'owner' };
+    const { page, context, uiState, fulfill } = await setup({ signedIn: 'friend', existingTeams: [owner, TEAM] });
+    uiState.invites = [invite];
+    uiState.allocation = { mode: 'split', revision: 'fixture-2', percentages: { [owner.id]: 70, [TEAM.id]: 20 } };
+    await page.goto(`${ORIGIN}/teams`);
+    await page.locator('[data-invite-friends]').click();
+    const dialog = page.getByRole('dialog');
+    const picker = dialog.getByRole('combobox', { name: 'Your teams' });
+    await dialog.getByRole('heading', { name: owner.name, exact: true }).waitFor();
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => new Promise(resolve => { window.completeManagerCopy = resolve; });
+    });
+    await dialog.getByRole('button', { name: 'Copy invite link' }).click();
+    const requestsForMember = [];
+    await page.route(`**/api/account/team?teamId=${TEAM.id}`, route => {
+      requestsForMember.push(route.request().method());
+      return requestsForMember.length === 1 ? fulfill(route, { error: 'Fixture read failed.' }, 400) : route.fallback();
+    });
+    await picker.focus();
+    await picker.selectOption(TEAM.id);
+    await dialog.getByRole('alert').waitFor();
+    assert.match(await dialog.getByRole('alert').innerText(), /Moonshot Club.*Still showing Earth Crew/);
+    await dialog.getByRole('heading', { name: owner.name, exact: true }).waitFor();
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await dialog.getByRole('heading', { name: TEAM.name, exact: true }).waitFor();
+    await page.evaluate(() => window.completeManagerCopy());
+    assert.deepEqual(requestsForMember, ['GET', 'GET']);
+    assert.equal(await dialog.locator('[data-ti-copy], [data-ti-logo]').count(), 0);
+    assert.match(await dialog.locator('[data-ti-allocation]').innerText(), /20% to this team/);
+    assert.equal(await dialog.locator('[data-ti-feedback]').textContent(), '');
+    await dialog.locator('[data-ti-allocation]').click();
+    await dialog.locator(`[data-ti-percent="${TEAM.id}"]`).fill('25');
+    uiState.allocation.revision = 'another-tab';
+    await dialog.getByRole('button', { name: 'Save allocation' }).click();
+    await dialog.getByRole('button', { name: 'Reload allocation' }).click();
+    await page.waitForFunction(() => document.querySelector('[data-ti-draft-status]')?.textContent === 'Latest allocation loaded.');
+    await dialog.locator('[data-ti-back-teams]').click();
+    await dialog.getByRole('heading', { name: TEAM.name, exact: true }).waitFor();
+    assert.deepEqual(requestsForMember, ['GET', 'GET', 'GET']);
+    await picker.focus();
+    await picker.selectOption(owner.id);
+    await dialog.getByRole('button', { name: 'Copy invite link' }).waitFor();
+    await page.waitForFunction(() => document.activeElement?.hasAttribute('data-ti-select'));
+    assert.match(await dialog.locator('[data-ti-allocation]').innerText(), /70% to this team/);
     await context.close();
   }
 
@@ -233,11 +374,41 @@ try {
     await context.close();
     const rejected = await setup({ rejectedInvite: true });
     await rejected.page.goto(`${ORIGIN}/invite/${TOKEN}`);
-    await rejected.page.waitForSelector('[data-ti-retry]');
-    assert.match(await rejected.page.locator('#view').innerText(), /fresh link/);
+    await rejected.page.getByRole('heading', { name: 'Invitation revoked' }).waitFor();
+    assert.match(await rejected.page.locator('#view').innerText(), /fresh invitation link/);
+    assert.equal(await rejected.page.locator('[data-ti-retry]').count(), 0);
     assert.equal(await rejected.page.locator('[data-ti-join]').count(), 0);
     assert.equal(rejected.uiState.joins.length, 0);
     await rejected.context.close();
+  }
+
+  console.log('Invites: retry a temporary read, retain the scene and confirm an existing membership with its real allocation...');
+  {
+    const f = await setup({ signedIn: 'friend', existingTeams: [TEAM] });
+    f.uiState.allocation = { mode: 'split', revision: 'split-2', percentages: { [TEAM.id]: 0 } };
+    let unavailable = true;
+    await f.page.route(`${ORIGIN}/api/team/invites/${TOKEN}`, route =>
+      unavailable ? f.fulfill(route, { error: 'Temporarily unavailable' }, 503) : route.fallback());
+    await f.page.goto(`${ORIGIN}/invite/${TOKEN}`);
+    const retry = f.page.getByRole('button', { name: 'Try again' });
+    await retry.waitFor();
+    assert.match(await f.page.getByRole('alert').innerText(), /Temporarily unavailable/);
+    unavailable = false;
+    await retry.click();
+    const join = f.page.getByRole('button', { name: 'Join team', exact: true });
+    await join.waitFor();
+    assert.match(await f.page.locator('.ti-arrival-facts time').getAttribute('datetime'), /^\d{4}-/);
+    await f.page.evaluate(() => { window.retainedScene = document.querySelector('[data-team-blackhole]'); });
+    await join.focus();
+    await join.press('Enter');
+    await f.page.getByText('Already a member', { exact: true }).waitFor();
+    assert.match(await f.page.locator('.ti-arrival-facts').innerText(), /0%/);
+    assert.equal(await f.page.evaluate(() => window.retainedScene === document.querySelector('[data-team-blackhole]')), true);
+    assert.equal(await f.page.evaluate(() => document.activeElement?.hasAttribute('data-ti-invite-heading')), true);
+    const profile = f.page.getByRole('link', { name: 'View team profile' });
+    assert.equal(await profile.evaluate(node => new URL(node.href).pathname), '/t/' + TEAM.id);
+    assert.equal(f.uiState.joins.length, 1);
+    await f.context.close();
   }
 
   console.log('Invites: refreshing the same identity cannot leave a successful join spinning...');

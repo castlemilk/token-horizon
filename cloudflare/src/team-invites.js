@@ -2,6 +2,7 @@ import { boundedText } from './request-body.js';
 import { identityOwnerId, identityOwns } from './browser-auth.js';
 import { validatedRasterDataUri } from './og-avatar.js';
 import { updateProfileEntries } from './leaderboard-storage.js';
+import { accountAllocation, teamUsageMemberships } from './team-allocation.js';
 
 // Membership belongs to an immutable provider subject, never to a public label or email.
 // Independent account keys make simultaneous friends joining a team additive.
@@ -201,7 +202,7 @@ async function invitesFor(env, team) {
   }));
 }
 async function summary(env, key, selected) {
-  const { teams } = await accountTeam(env, key);
+  const { teams, current } = await accountTeam(env, key);
   // Repair secondary indexes after partial storage failures. Account records
   // remain authoritative for counts and access, including after leaving.
   for (const team of teams) {
@@ -214,6 +215,10 @@ async function summary(env, key, selected) {
   const team = rows.find(team => team.id === selected?.id) || rows[0] || null;
   return {
     ok: true, teams: rows, team,
+    ...(rows.length ? { allocation: {
+      ...accountAllocation(current.value, rows.map(row => row.id)),
+      revision: await hash(key + ':' + current.etag)
+    } } : {}),
     invites: team?.role === 'owner' ? await invitesFor(env, teams.find(row => row.id === team.id)) : []
   };
 }
@@ -238,7 +243,8 @@ async function changeMembership(env, key, teamId, join) {
     const ids = membershipIds(current);
     const next = join ? [...new Set([...ids, teamId])] : ids.filter(id => id !== teamId);
     const result = await put(env, `${PREFIX}accounts/${key}.json`, {
-      version: 2, teamIds: next, teamId: next[0] || '', updatedAt: Date.now()
+      version: 2, teamIds: next, teamId: next[0] || '', updatedAt: Date.now(),
+      allocation: accountAllocation(current?.value, next)
     }, current?.etag ? { etagMatches: current.etag } : { etagDoesNotMatch: '*' });
     if (result === null) continue;
     invalidateTeams(env);
@@ -252,7 +258,7 @@ async function changeMembership(env, key, teamId, join) {
 }
 
 export async function handleTeamRequest(request, env, { parseGoogleAuth, jsonResponse, getTeamStats }) {
-  const { pathname } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
   const isTeamRoute = pathname === '/api/account/team' || pathname.startsWith('/api/team/');
   if (!isTeamRoute) return null;
   try {
@@ -261,7 +267,9 @@ export async function handleTeamRequest(request, env, { parseGoogleAuth, jsonRes
     if (request.method === 'GET' && publicDetails) {
       const team = await getPublicTeam(env, publicDetails[1]);
       if (!team) throw new TeamError(404, 'team_not_found', 'This team could not be found.');
-      const stats = await getTeamStats(team);
+      const page = Number(searchParams.get('profilePage') || 0);
+      if (!Number.isSafeInteger(page) || page < 0) throw new TeamError(400, 'invalid_page', 'Choose a valid profile page.');
+      const stats = await getTeamStats(team, page);
       return jsonResponse({ ok: true, team, stats }, 200, { 'Cache-Control': 'public, max-age=15, s-maxage=30', 'Referrer-Policy': 'no-referrer' });
     }
     const publicLogo = pathname.match(/^\/api\/team\/([a-f0-9]{32})\/logo$/);
@@ -288,7 +296,7 @@ export async function handleTeamRequest(request, env, { parseGoogleAuth, jsonRes
     }
     let body = {};
     if (request.method === 'POST') {
-      try { body = JSON.parse(await boundedText(request, pathname === '/api/team/logo' ? LOGO_BODY_LIMIT : 8192)); }
+      try { body = JSON.parse(await boundedText(request, pathname === '/api/team/logo' ? LOGO_BODY_LIMIT : pathname === '/api/team/allocation' ? 65536 : 8192)); }
       catch (error) { throw new TeamError(error instanceof RangeError ? 413 : 400, 'invalid_request', error instanceof RangeError ? 'Team request is too large.' : 'Send a valid JSON team request.'); }
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new TeamError(400, 'invalid_request', 'Send a valid JSON invite request.');
     }
@@ -299,8 +307,30 @@ export async function handleTeamRequest(request, env, { parseGoogleAuth, jsonRes
     await linkVerifiedOwners(env, auth);
     const key = await accountKey(identityOwnerId(auth));
     const selectedId = body.teamId || new URL(request.url).searchParams.get('teamId');
-    const { teams, team } = await accountTeam(env, key, selectedId, pathname !== '/api/team/logo');
+    const { current, teams, team } = await accountTeam(env, key, selectedId, !['/api/team/logo', '/api/team/allocation'].includes(pathname));
     if (request.method === 'GET' && pathname === '/api/account/team') {
+      return jsonResponse(await summary(env, key, team), 200, NO_STORE);
+    }
+    if (request.method === 'POST' && pathname === '/api/team/allocation') {
+      const conflict = () => new TeamError(409, 'allocation_changed', 'Your teams or allocation changed. Reload your allocation and try again.');
+      if (!team || !current || body.revision !== await hash(key + ':' + current.etag)) throw conflict();
+      let allocation = { mode: 'all' };
+      if (body.mode === 'split') {
+        const values = body.percentages;
+        const ids = membershipIds(current);
+        if (!values || typeof values !== 'object' || Array.isArray(values) || Object.keys(values).length !== ids.length ||
+            !ids.every(id => Object.hasOwn(values, id) && Number.isInteger(values[id]) && values[id] >= 0 && values[id] <= 100) ||
+            Object.values(values).reduce((sum, value) => sum + value, 0) > 100) {
+          throw new TeamError(400, 'invalid_allocation', 'Enter a whole percentage for each team, adding up to 100% or less.');
+        }
+        allocation = { mode: 'split', percentages: values };
+      } else if (body.mode !== 'all') {
+        throw new TeamError(400, 'invalid_allocation', 'Choose full usage or a custom split.');
+      }
+      const result = await put(env, `${PREFIX}accounts/${key}.json`, { ...current.value, allocation },
+        { etagMatches: current.etag });
+      if (result === null) throw conflict();
+      invalidateTeams(env);
       return jsonResponse(await summary(env, key, team), 200, NO_STORE);
     }
     if (request.method === 'POST' && pathname === '/api/team/logo') {
@@ -461,10 +491,12 @@ export async function applyTeamMemberships(env, entries, { fresh = false } = {})
       const key = await accountKey(owner);
       const current = await membership(env, key);
       if (!current) return null;
-      return (await mapConcurrent(membershipIds(current), async id => {
+      const ids = membershipIds(current);
+      const records = (await mapConcurrent(ids, async id => {
         if (!teams.has(id)) teams.set(id, fresh ? teamRecord(env, id) : cachedTeamRecord(env, id));
         return await teams.get(id);
       })).filter(Boolean);
+      return teamUsageMemberships(records, accountAllocation(current.value, ids));
     };
     try {
       const team = fresh ? await load() : await cachedPublicTeam(env, owner, load);
@@ -481,7 +513,7 @@ export async function applyTeamMemberships(env, entries, { fresh = false } = {})
     const owner = membershipOwnerId(entry);
     const memberships = owner && entry.claimed === true ? byOwner.get(owner) || [] : [];
     if (memberships.length) {
-      entry.teams = memberships.map(team => ({ id: team.id, name: team.name }));
+      entry.teams = memberships;
       entry.team = memberships[0].name; entry.teamId = memberships[0].id;
     } else {
       if (entry.teamId || entry.teams?.length || owner && (unavailable.has(owner) || byOwner.get(owner)?.length === 0)) entry.team = '';

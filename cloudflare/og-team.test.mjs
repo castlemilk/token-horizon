@@ -52,6 +52,18 @@ test('unavailable counts remain unavailable and malformed values never create in
   }
 });
 
+test('team cards distinguish missing lifetime coverage, partial reports and measured zero', () => {
+  const stats = { publishedProfiles: 1, allTimeProfiles: 0, completeAllTimeProfiles: 0, tokens: 0 };
+  const card = overrides => renderTeamOgSvg(team, { ...stats, ...overrides });
+  assert.match(card({}), /data-team-tokens="true"[^>]*>—<\/text>/);
+  const partial = card({ allTimeProfiles: 1, tokens: 21 });
+  assert.match(partial, /data-team-tokens="true"[^>]*>21<\/text>/);
+  assert.match(partial, /PARTIAL COVERAGE/);
+  const zero = card({ allTimeProfiles: 1, completeAllTimeProfiles: 1 });
+  assert.match(zero, /data-team-tokens="true"[^>]*>0<\/text>/);
+  assert.doesNotMatch(zero, /PARTIAL COVERAGE/);
+});
+
 test('provider share is measured, totals are preserved, and lower providers group into Other', () => {
   const model = buildTeamOgModel(team, stats);
   assert.equal(model.mix.length, 5);

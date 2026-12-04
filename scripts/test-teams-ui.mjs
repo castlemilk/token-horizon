@@ -28,7 +28,7 @@ const teams = [
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.avif': 'image/avif' };
 const browser = await (await resolveChromium()).launch({ channel: 'chrome', headless: true });
 
-async function fixture({ data = teams, width = 1440, colorScheme = 'light', reducedMotion = 'reduce', hold = false, fail = false, role = '', holdSession = false, holdAccount = false, holdMotion = false, daily = dailyHistory, charts = true, motion = true, hasTouch = false, iconActions = true } = {}) {
+async function fixture({ data = teams, width = 1440, colorScheme = 'light', reducedMotion = 'reduce', hold = false, fail = false, role = '', holdSession = false, holdAccount = false, holdMotion = false, daily = dailyHistory, charts = true, motion = true, hasTouch = false, iconActions = true, detailStats = {}, teamUsage } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 1100 }, colorScheme, locale: 'en-US', reducedMotion, hasTouch });
   const page = await context.newPage(), errors = [], requests = [];
   let release, releaseSession, releaseAccount, releaseMotion, failure = fail;
@@ -60,10 +60,10 @@ async function fixture({ data = teams, width = 1440, colorScheme = 'light', redu
     if (url.pathname === '/api/team/' + TEAM_ID) return json(route, {
       ok: true,
       team: { id: TEAM_ID, name: 'Aurora', memberCount: 18 },
-      stats: { ...teams[1], publishedProfiles: teams[1].members, daily }
+      stats: { ...teams[1], publishedProfiles: teams[1].members, daily, ...(typeof detailStats === "function" ? detailStats(url) : detailStats) }
     });
     if (url.pathname === '/api/providers') {
-      const send = () => failure ? json(route, { error: 'Usage is temporarily unavailable.' }, 503) : json(route, { teams: data, providers: [], history: { points: [], providers: [] } });
+      const send = () => failure ? json(route, { error: 'Usage is temporarily unavailable.' }, 503) : json(route, { teams: data, teamUsage, providers: [], history: { points: [], providers: [] } });
       if (hold) { release = send; return; }
       return send();
     }
@@ -742,6 +742,29 @@ try {
 
   console.log('Teams: incomplete shared history is labelled partial and missing history is distinct from reported zero…');
   {
+    const unknown = { ...teams[1], tokens: 0, allTimeProfiles: 0, completeAllTimeProfiles: 0, daily: [dailyHistory[0]] };
+    const zero = { ...teams[4], tokens: 0, allTimeProfiles: 1, completeAllTimeProfiles: 1, daily: [{ day: today, tokens: 0 }] };
+    const ui = await fixture({ data: [unknown], teamUsage: { ...unknown } });
+    await open(ui.page);
+    assert.equal(await ui.page.locator('.tm-row-tokens strong').innerText(), '—');
+    assert.match(await ui.page.locator('.tm-rank').innerText(), /unranked/i);
+    assert.equal(await ui.page.locator('.tm-leader').count(), 0);
+    await ui.page.locator('[data-team-analytics-view="history"]').click();
+    const history = ui.page.locator('[data-team-community-history]');
+    assert.equal(await history.locator('[data-team-community-total]').innerText(), '—');
+    await history.locator('[data-team-community-days="119"]').click();
+    assert.equal(await history.locator('[data-team-community-total]').innerText(), '90.0k');
+    await ui.close();
+
+    const mixed = await fixture({ data: [unknown, zero] });
+    await open(mixed.page);
+    assert.equal(await mixed.page.locator('.tm-leader-team h2').innerText(), zero.team);
+    assert.deepEqual(await mixed.page.locator('.tm-row-tokens strong').allTextContents(), ['0', '—']);
+    await mixed.page.locator('[data-team-analytics-view="history"]').click();
+    assert.match(await mixed.page.locator('[data-team-community-history] .tm-comparison-summary').innerText(), /1 of 2 teams published daily values/);
+    await mixed.close();
+  }
+  {
     const data = [{ ...teams[1] }, { ...teams[2], daily: [] }, { ...teams[4], daily: [{ day: today, tokens: 0 }] }];
     const ui = await fixture({ data });
     await open(ui.page); await ui.page.locator('[data-team-analytics-view="history"]').click();
@@ -860,6 +883,56 @@ try {
     await modelRow.scrollIntoViewIfNeeded();
     assert.match(await modelRow.innerText(), /Fixture Anthropic Model/, 'The real visible catalog row names the filtered model');
     assert(new URL(ui.page.url()).pathname.startsWith(prefix + '/'), 'Provider navigation preserves its site namespace');
+    await ui.close();
+  }
+
+  console.log('Teams: drill into allocated models and profiles with one detail request...');
+  {
+    const subject = { handle: 'pilot', tokensAll: 700, models: [{ provider: 'openai', model: 'Model A', tokens: 550 }], unattributedTokens: 150 };
+    const detailStats = { tokens: 1000, users: [subject, { handle: 'lunar', tokensAll: 300, models: [], unattributedTokens: 300 }],
+      publishedProfiles: 2, models: subject.models, unattributedTokens: 450, otherModelTokens: 0 };
+    const ui = await fixture({ detailStats });
+    await ui.page.goto(origin + '/t/' + TEAM_ID, { waitUntil: 'domcontentloaded' });
+    const chart = ui.page.locator('.tm-usage-breakdown');
+    await chart.waitFor();
+    const values = () => chart.locator('tbody tr').evaluateAll(rows => rows.map(row => row.cells[1].textContent));
+    assert.deepEqual(await values(), ['550', '450']);
+    await chart.getByRole('combobox').selectOption('pilot');
+    assert.deepEqual(await values(), ['550', '150']);
+    assert.equal(await chart.locator('[data-tm-scope-total]').innerText(), '700');
+    const group = chart.getByRole('radiogroup', { name: 'Breakdown by' });
+    await selectRadioKey(group, 'data-team-dimension', 'Home', 'people');
+    assert.deepEqual(await values(), ['700', '300']);
+    assert.equal(await chart.getByRole('combobox').count(), 0);
+    assert.equal(await chart.locator('[data-tm-scope-total]').innerText(), '1,000');
+    await selectRadioKey(group, 'data-team-dimension', 'End', 'models');
+    assert.deepEqual(await values(), ['550', '150']);
+    assert.equal(ui.requests.filter(row => row.path === '/api/team/' + TEAM_ID).length, 1);
+    assert.equal(ui.requests.some(row => row.path.startsWith('/api/user/')), false);
+    await ui.close();
+  }
+
+  {
+    const named = Array.from({ length: 52 }, (_, i) => ({ handle: 'person-' + i, tokensAll: 10,
+      models: [{ model: 'Model A', provider: 'openai', tokens: 10 }], unattributedTokens: 0 }));
+    const ui = await fixture({ detailStats: url => {
+      const page = Number(url.searchParams.get('profilePage') || 0);
+      return { teamId: TEAM_ID, tokens: 520, publishedProfiles: 52, profilePage: page, profilePageSize: 50,
+        users: named.slice(page * 50, (page + 1) * 50), models: [{ model: 'Model A', provider: 'openai', tokens: 520 }] };
+    } });
+    await ui.page.goto(origin + '/t/' + TEAM_ID, { waitUntil: 'domcontentloaded' });
+    const chart = ui.page.locator('.tm-usage-breakdown');
+    const pagination = chart.getByRole('navigation', { name: 'Published profile pages' });
+    await pagination.getByRole('button', { name: 'Next' }).click();
+    await pagination.getByText('Profiles 51–52 of 52', { exact: true }).waitFor();
+    await chart.getByRole('combobox').selectOption('person-51');
+    assert.equal(await chart.locator('[data-tm-scope-total]').innerText(), '10');
+    await chart.getByRole('radio', { name: 'People' }).click();
+    assert.match(await chart.locator('tbody').innerText(), /Other profiles \(50\)/);
+    await pagination.getByRole('button', { name: 'Previous' }).click();
+    await pagination.getByText('Profiles 1–50 of 52', { exact: true }).waitFor();
+    assert.equal(await chart.getByRole('radio', { name: 'People' }).getAttribute('aria-checked'), 'true');
+    assert.equal(ui.requests.some(row => row.path.startsWith('/api/user/')), false);
     await ui.close();
   }
 
@@ -1042,7 +1115,7 @@ try {
     await open(ui.page);
     await ui.page.locator('.tm-ranking').waitFor();
     await ui.page.waitForFunction(() => state.authStatus === 'checking');
-    assert.equal(await ui.page.locator('.team-invite-banner > div > strong').innerText(), 'Bring your friends into orbit.', 'Public team rankings must paint without awaiting a remembered account');
+    assert.equal(await ui.page.getByRole('heading', { name: 'The team standings' }).isVisible(), true, 'Public team rankings must paint without awaiting a remembered account');
     assert.equal(await ui.page.locator('.team-invite-banner').isVisible(), false, 'The duplicate invite banner stays hidden while remembered membership is unresolved');
     assert.equal(ui.requests.some(request => request.path === '/api/account/team'), false, 'Personal team data waits for verified authentication');
     const crew = ui.page.locator('.tm-directory-actions [data-team-hero-invite]');
