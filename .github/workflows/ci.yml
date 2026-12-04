@@ -68,6 +68,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.27.4'
+          cache: false # The gateway uses only the standard library.
 
       - name: Format check
         run: make gateway-format
@@ -92,6 +93,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            cloudflare/package-lock.json
 
       - name: Install dev tooling (vendored bundles + Playwright client)
         run: npm ci
