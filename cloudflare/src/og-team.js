@@ -2,6 +2,7 @@
 // aggregates, reads optional logo bytes from its own R2 bucket, then rasterizes
 // this SVG with the same bundled fonts and resvg instance as profile cards.
 import { validatedRasterDataUri } from './og-avatar.js';
+import { teamLifetimeCoverage } from './team-usage.js';
 
 export const TEAM_OG_VERSION = 'team-horizon-1';
 
@@ -90,13 +91,15 @@ export function buildTeamOgModel(team = {}, stats = {}) {
   const total = rows.reduce((sum, row) => sum + row.tokens, 0);
   const visible = rows.slice(0, 4);
   if (rows.length > 4) visible.push({ provider: 'other', tokens: rows.slice(4).reduce((sum, row) => sum + row.tokens, 0) });
+  const coverage = teamLifetimeCoverage(stats);
   return {
     id: /^[a-f0-9]{32}$/.test(team.id || '') ? team.id : '',
     name: clean(team.name).trim() || 'Your team',
     members: Math.floor(number(team.memberCount)),
     memberCountAvailable: hasNumber(team.memberCount),
     tokens: number(stats.tokens),
-    tokensAvailable: hasNumber(stats.tokens),
+    tokensAvailable: coverage !== 'unreported',
+    tokensPartial: coverage === 'partial',
     publishedProfiles: Math.floor(number(stats.publishedProfiles)),
     profilesAvailable: hasNumber(stats.publishedProfiles),
     providerCount: rows.length,
@@ -179,8 +182,11 @@ export function renderTeamOgSvg(team = {}, stats = {}, { logoDataUri = '' } = {}
   const members = `<g data-team-members="${vm.memberCountAvailable ? vm.members : 'unavailable'}"><rect x="878" y="92" width="274" height="152" rx="20" fill="#17241B" stroke="#354A3B"/>${text(1015, 171, memberValue, memberValue.length > 5 ? 58 : 76, C.mint, 600, 'text-anchor="middle"')}${mono(1015, 204, vm.members === 1 ? 'MEMBER' : 'MEMBERS', 14, '#D0DED2', 'text-anchor="middle"')}${mono(1015, 225, 'JOINED THE HORIZON', 10, '#99AE9E', 'text-anchor="middle"')}</g>`;
   const tokenValue = vm.tokensAvailable ? compact(vm.tokens) : '—';
   const profileValue = vm.profilesAvailable ? compact(vm.publishedProfiles) : '—';
-  const usageNote = vm.profilesAvailable && vm.publishedProfiles === 0 ? 'Your team’s story starts with its first public profile.' : 'Measured usage from your team’s public profiles.';
-  const statsPanel = `<rect x="24" y="278" width="1152" height="268" rx="24" fill="${C.paper}"/>${mono(48, 318, 'TEAM TOKENS / ALL TIME')}${text(48, 398, tokenValue, 80, C.ink, 600, 'data-team-tokens="true"')}${mono(520, 318, 'PUBLIC PROFILES')}${text(520, 392, profileValue, 62, C.ink, 600, 'data-team-profiles="true"')}${mono(842, 318, 'PROVIDERS')}${text(842, 392, compact(vm.providerCount), 62, C.ink, 600, 'data-team-provider-count="true"')}<path d="M486 307V404M808 307V404" stroke="${C.line}"/>`;
+  let usageNote = 'Measured usage from your team’s public profiles.';
+  if (!vm.tokensAvailable) usageNote = 'Lifetime usage is unavailable for these profiles.';
+  if (vm.profilesAvailable && vm.publishedProfiles === 0) usageNote = 'Your team’s story starts with its first public profile.';
+  const tokenLabel = vm.tokensPartial ? 'REPORTED TOKENS / PARTIAL COVERAGE' : 'TEAM TOKENS / ALL TIME';
+  const statsPanel = `<rect x="24" y="278" width="1152" height="268" rx="24" fill="${C.paper}"/>${mono(48, 318, tokenLabel)}${text(48, 398, tokenValue, 80, C.ink, 600, 'data-team-tokens="true"')}${mono(520, 318, 'PUBLIC PROFILES')}${text(520, 392, profileValue, 62, C.ink, 600, 'data-team-profiles="true"')}${mono(842, 318, 'PROVIDERS')}${text(842, 392, compact(vm.providerCount), 62, C.ink, 600, 'data-team-provider-count="true"')}<path d="M486 307V404M808 307V404" stroke="${C.line}"/>`;
   let bar = '', legend = '';
   if (vm.mix.length) {
     let offset = 0;
@@ -197,7 +203,7 @@ export function renderTeamOgSvg(team = {}, stats = {}, { logoDataUri = '' } = {}
     }).join('');
   } else {
     bar = `<path d="M48 432H1152" stroke="${C.line}"/>`;
-    legend = horizon(48, 468, 34, C.forest) + text(98, 489, vm.tokensAvailable && vm.tokens > 0 ? 'Provider breakdown not published' : 'Ready for your first shared milestone.', 21, C.ink, 600) + text(98, 515, usageNote, 14, C.muted);
+    legend = horizon(48, 468, 34, C.forest) + text(98, 489, vm.publishedProfiles > 0 ? 'Provider breakdown not published' : 'Ready for your first shared milestone.', 21, C.ink, 600) + text(98, 515, usageNote, 14, C.muted);
   }
   const href = vm.id ? `token-horizon.dev/t/${vm.id.slice(0, 8)}…` : 'token-horizon.dev';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="team-og-title"><title id="team-og-title">${escape(vm.name)} · ${escape(vm.memberCountAvailable ? `${vm.members} joined ${vm.members === 1 ? 'member' : 'members'}` : 'Team profile')} · Token Horizon</title><rect width="1200" height="630" fill="${C.dark}"/><path d="M36 264H1164" stroke="#2E4134"/>${horizon(48, 38, 30, C.mint)}${text(90, 62, 'Token Horizon', 23, C.white, 600)}${mono(1152, 61, 'BUILD TOGETHER. GO FURTHER.', 11, '#A3B5A8', 'text-anchor="end"')}${identity}${name}${members}${statsPanel}${bar}${legend}${text(48, 593, 'Your crew. One shared horizon.', 21, C.white, 600)}${mono(1152, 591, href, 12, '#A3B5A8', 'text-anchor="end"')}</svg>`;

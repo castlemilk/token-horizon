@@ -304,14 +304,4 @@
 .tm-page .tm-team-quick-actions .th-icon-action{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;gap:0;font-size:inherit}
 .tm-page .th-icon-action>svg{width:24px;height:24px;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:round}
 .tm-page .team-invite-banner{flex-direction:row;align-items:center;gap:16px}
-.tm-team-quick-actions{display:flex;align-items:start;flex-wrap:wrap;gap:8px;margin-top:20px}
-.tm-team-quick-actions>[data-team-manage-slot]:empty{display:none}
-.tm-page .tm-icon-share{flex:none;width:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible}
-.tm-page .tm-icon-share>summary{display:inline-flex;gap:0;color:var(--th-text);border:1px solid var(--th-rule-strong);background:var(--th-surface)}
-.tm-page .tm-icon-share>summary::after{display:none}
-.tm-page .tm-icon-share[open]{order:10;width:100%}
-.tm-page .tm-icon-share[open]>summary{background:var(--th-selected);color:var(--th-accent);border-color:var(--th-accent)}
-.tm-page .tm-icon-share .tm-share-body{margin-top:12px;padding:18px 0 0;border-top:1px solid var(--th-rule)}
-.tm-page .tm-team-membership[hidden]{display:none}
-.tm-page .tm-team-membership{margin:14px 0 0}
-@media(max-width:700px){.tm-page .tm-directory-head{gap:16px}.tm-page .tm-directory-actions{align-self:flex-start}.tm-page .team-invite-banner{padding:14px 16px}.tm-team-quick-actions{margin-top:16px}}
+@media(max-width:700px){.tm-page .tm-directory-head{gap:16px}.tm-page .tm-directory-actions{align-self:flex-start}.tm-page .team-invite-banner{padding:14px 16px}}

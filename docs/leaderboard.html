@@ -629,7 +629,7 @@ body.th-flat .mx-flat-score{display:none}
 <link rel="stylesheet" href="./auth.css?v=20261002-mobile-1" data-ui-style />
 <link rel="stylesheet" href="./workspace.css?v=20261002-purpose-1" data-ui-style />
 <script src="./ui-updates.js?v=20261001" defer></script>
-<link rel="stylesheet" href="./teams.css?v=20261002-icons-1" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261002-purpose-1" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261002-mobile-1" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261002-mobile-1" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261001-5" data-ui-style />
+<link rel="stylesheet" href="./teams.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261002-purpose-1" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261002-mobile-1" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261001-5" data-ui-style />
 <script src="./icon-actions.js?v=20261002-icons-1"></script>
 <link rel="stylesheet" href="./explore-nav.css?v=20261002-mobile-1" data-ui-style /><script src="./explore-nav.js?v=20261002-purpose-1" defer></script>
 </head>
@@ -1447,6 +1447,7 @@ function communityHistoryChartData(payload, days) {
 /* ---------- API (GET cache + in-flight dedupe) ---------- */
 const apiCache = new Map();      // "GET path" → { at, ttl, text }
 const apiInflight = new Map();   // "GET path" → Promise<text>
+let apiCacheGeneration = 0, teamUsageChangedAt = 0;
 const API_DEFAULT_TTL = 30000;
 const API_READ_TIMEOUT = 5000;
 
@@ -1487,12 +1488,12 @@ function fnv1a(str) {
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(16);
 }
-function clearApiCache() { apiCache.clear(); }
+function clearApiCache() { apiCache.clear(); apiInflight.clear(); apiCacheGeneration++; }
 
 async function api(path, opts = {}) {
   const method = (opts.method || "GET").toUpperCase();
   const isGet = method === "GET";
-  const key = method + " " + path;
+  const key = method + " " + path, generation = apiCacheGeneration;
   const headers = new Headers(opts.headers);
   const publicTeamRead = method === "GET" && /^\/api\/team\/[a-f0-9]{32}$/.test(path.split("?")[0]);
   const privateRead = opts.auth === true || headers.has("Authorization") || headers.has("X-Google-Token") || (!publicTeamRead && /^\/api\/(?:auth(?:\/|$)|account\/|profile\/|team(?:\/|$)|groups(?:\/|$)|share\/)/.test(path.split("?")[0]));
@@ -1513,6 +1514,8 @@ async function api(path, opts = {}) {
   perf.apiRequests++;
   const request = (async () => {
     const { timeoutMs, auth, ...fetchOptions } = opts;
+    if (isGet && !privateRead && !fetchOptions.cache && teamUsageChangedAt && Date.now() - teamUsageChangedAt < API_DEFAULT_TTL &&
+        /^\/api\/(?:team(?:s|\/[a-f0-9]{32})|providers|leaderboard|user\/[^?]+)(?:\?|$)/.test(path)) fetchOptions.cache = "reload";
     const { response: res, text } = await fetchText(destination.href,
       privateRead ? { ...fetchOptions, credentials: "same-origin", redirect: "error", cache: "no-store" } : fetchOptions,
       isGet ? (timeoutMs ?? API_READ_TIMEOUT) : (timeoutMs ?? 0));
@@ -1541,7 +1544,7 @@ async function api(path, opts = {}) {
     JSON.parse(text); // Never cache an invalid/truncated response.
     if (isGet && !privateRead && opts.cache !== "no-store" && !/\b(?:private|no-store)\b/i.test(res.headers.get("cache-control") || "")) {
       const ttl = parseMaxAge(res.headers.get("cache-control")) ?? API_DEFAULT_TTL;
-      apiCache.set(key, { at: Date.now(), ttl, text });
+      if (generation === apiCacheGeneration) apiCache.set(key, { at: Date.now(), ttl, text });
     }
     return text;
   })();
@@ -2356,6 +2359,12 @@ function th(key, label, title = "") {
 }
 function filterRows(rows) {
   let out = rows.filter(r => (state.leagueFilter === "all" || r.league === state.leagueFilter) && (state.teamFilter === "all" || profileTeams(r.entry).some(team => team.id === state.teamFilter)));
+  if (state.teamFilter !== "all") {
+    const teamRows = out.map(row => ({ ...row, ...row.teamUsage?.[state.teamFilter] }))
+      .sort((a, b) => b.score - a.score || a.entry.handle.localeCompare(b.entry.handle));
+    const max = teamRows[0]?.score || 1;
+    out = teamRows.map((row, i) => ({ ...row, rank: i + 1, rankDelta7d: null, relativePercent: row.score / max * 100 }));
+  }
   if (state.search) {
     const q = state.search;
     out = out.filter(r => r.entry.handle.toLowerCase().includes(q) || profileTeams(r.entry).some(team => team.name.toLowerCase().includes(q)) || (r.entry.topModel || "").toLowerCase().includes(q));
@@ -2534,9 +2543,13 @@ function syncDiscoveryMetadata(profile = null) {
     if (!team && document.querySelector('link[rel="canonical"]')?.href === origin + path) return;
     if (team) {
       title = team.name + " — Team profile";
-      description = `${team.name} on Token Horizon. ${fmtNum(team.memberCount)} ${Number(team.memberCount) === 1 ? "member" : "members"}, ${fmtTokens(detail.stats?.tokens)} published tokens. Different models. Shared horizons.`;
-      image = origin + "/api/og/team/" + team.id + ".png?v=" + encodeURIComponent(team.logoUpdatedAt || "0");
-      imageAlt = `${team.name}: team icon, ${fmtNum(team.memberCount)} members and published AI token usage`;
+      const stats = detail.stats || {}, tokens = teamLifetimeTokens(stats);
+      const members = reportedTeamCount(team.memberCount) ?? reportedTeamCount(stats.memberCount);
+      const headcount = members === null ? "" : fmtNum(members) + (members === 1 ? " member" : " members");
+      const usage = tokens === null ? "All-time usage hasn’t been reported" : `${fmtTokens(tokens)} ${teamLifetimeLabel(stats).toLowerCase()}`;
+      description = [team.name + " on Token Horizon", headcount, usage].filter(Boolean).join(". ") + ".";
+      image = teamOgUrl(team, stats);
+      imageAlt = [team.name, headcount, "published AI token usage"].filter(Boolean).join(" · ");
       noindex = false;
       schema = { "@context": "https://schema.org", "@type": "ProfilePage", name: team.name, url: origin + path, mainEntity: { "@type": "Organization", name: team.name, url: origin + path } };
     }
@@ -3151,11 +3164,11 @@ function loadTeamModule() {
   if (teamModuleFlight) return teamModuleFlight;
   teamModuleFlight = new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "./team-invites.js?v=20261018-multi-team-1";
+    script.src = "./team-invites.js?v=20261202-team-invitation";
     script.async = true;
     const style = document.createElement("link");
     style.rel = "stylesheet";
-    style.href = "./team-invites.css?v=20261018-multi-team-1";
+    style.href = "./team-invites.css?v=20261202-team-invitation";
     const timer = setTimeout(() => finish(new Error("Invites took too long to load. Please retry.")), 5000);
     function finish(error) {
       clearTimeout(timer);
@@ -3174,6 +3187,7 @@ function teamInviteToken() {
   return path ? path[1] : new URLSearchParams(location.search).get("invite") || "";
 }
 function invalidateTeamData() {
+  teamUsageChangedAt = Date.now();
   state.teamDetail = null;
   clearApiCache();
   state.data = null;
@@ -3181,10 +3195,10 @@ function invalidateTeamData() {
   state.providers = null;
   workspaceAccount = null;
 }
-async function openInviteFriends(selectedTeamId) {
+async function openInviteFriends(selectedTeamId, editAllocation = false) {
   selectedTeamId = typeof selectedTeamId === "string" ? selectedTeamId : state.view === "team" ? state.teamId : "";
   if (state.googleConfig === "loading") await loadAuthConfig();
-  if (!requireSignIn({ action: "Invite friends to your team", onSuccess: openInviteFriends })) return;
+  if (!requireSignIn({ action: "Invite friends to your team", onSuccess: () => openInviteFriends(selectedTeamId, editAllocation) })) return;
   const identity = sessionIdentity(state.googleSession), identityRevision = authIdentityRevision;
   let module;
   try { module = await loadTeamModule(); }
@@ -3193,32 +3207,67 @@ async function openInviteFriends(selectedTeamId) {
   teamManager?.close();
   let manager;
   let changed = false;
-  let managerState = { signedIn: true, loading: true, team: null, teams: [], invites: [] };
+  let managerState = { signedIn: true, loading: true, membershipsLoaded: false, team: null, teams: [], invites: [] };
   const current = () => identity === sessionIdentity(state.googleSession) && identityRevision === authIdentityRevision && manager === teamManager;
   const paint = values => { managerState = { ...managerState, ...values }; if (current()) manager.update({ state: managerState }); };
+  const acceptAccount = (account, requestedId) => {
+    selectedTeamId = account.team?.id || "";
+    paint({ team: account.team, teams: account.teams || (account.team ? [account.team] : []),
+      membershipNotice: requestedId && requestedId !== selectedTeamId
+        ? (account.team ? `Your memberships changed. Showing ${account.team.name}.` : "You no longer belong to a team.") : "",
+      invites: account.invites || [], allocation: account.allocation || null, membershipsLoaded: true, loading: false, readErrorFor: null, error: "" });
+  };
+  const readAccount = async teamId => {
+    const get = id => api("/api/account/team" + (id ? "?teamId=" + encodeURIComponent(id) : ""),
+      { headers: googleHeaders(), cache: "no-store" });
+    try { return await get(teamId); }
+    catch (error) {
+      if (!teamId || !current() || error.status !== 404 || error.code !== "team_not_found") throw error;
+      return get("");
+    }
+  };
   const refresh = async (teamId = selectedTeamId) => {
     if (!current()) return;
-    paint({ loading: true, error: "" });
+    paint({ loading: true, readErrorFor: null, membershipNotice: "", error: "" });
     try {
-      const account = await api("/api/account/team" + (teamId ? "?teamId=" + encodeURIComponent(teamId) : ""), { headers: googleHeaders(), cache: "no-store" });
-      selectedTeamId = account.team?.id || "";
-      paint({ team: account.team, teams: account.teams || (account.team ? [account.team] : []), invites: account.invites || [], loading: false });
-    } catch (error) { paint({ loading: false, error: error.message }); }
+      const account = await readAccount(teamId);
+      if (current()) acceptAccount(account, teamId);
+    } catch (error) {
+      if (!current()) return;
+      const target = managerState.teams.find(team => team.id === teamId);
+      const scope = target && managerState.team && target.id !== managerState.team.id
+        ? `Couldn’t load ${target.name}. Still showing ${managerState.team.name}. `
+        : managerState.membershipsLoaded ? "" : "Couldn’t load your teams. ";
+      paint({ loading: false, readErrorFor: teamId, error: scope + error.message });
+    }
   };
   const mutate = async (path, body) => {
     if (!current()) return;
     if (!isGoogleSessionValid()) { paint({ loading: false, error: "Your sign-in has expired. Close this dialog and sign in again." }); return; }
-    paint({ loading: true, error: "" });
+    paint({ loading: true, readErrorFor: null, membershipNotice: "", error: "" });
     try {
       const account = await api(path, { method: "POST", headers: googleHeaders(), body: JSON.stringify(body), timeoutMs: 12000 });
       if (!current()) return;
-      selectedTeamId = account.team?.id || "";
       changed = true;
       invalidateTeamData();
-      await refresh();
+      if (Array.isArray(account.teams) && Array.isArray(account.invites) && Object.hasOwn(account, "team") &&
+          (!account.team || account.allocation?.revision)) acceptAccount(account);
+      else await refresh(account.team?.id || "");
     } catch (error) { paint({ loading: false, error: error.message }); }
   };
-  manager = module.openManager({ state: managerState,
+  manager = module.openManager({ state: managerState, editAllocation,
+    onReloadAllocation: async () => {
+      const requestedId = selectedTeamId;
+      const account = await readAccount(requestedId);
+      if (current()) acceptAccount(account, requestedId);
+    },
+    onAllocation: async body => {
+      if (!current() || !isGoogleSessionValid()) throw new Error("Sign in again to save your allocation.");
+      const account = await api("/api/team/allocation", { method: "POST", headers: googleHeaders(),
+        body: JSON.stringify({ ...body, teamId: selectedTeamId }), timeoutMs: 12000 });
+      if (!current()) return;
+      changed = true; invalidateTeamData(); acceptAccount(account);
+    },
     onCreate: (name, creationId) => mutate("/api/team/invites", { name, create: true, creationId }),
     onInvite: () => mutate("/api/team/invites", { teamId: managerState.team.id }),
     onSelect: teamId => refresh(teamId),
@@ -3235,7 +3284,7 @@ async function openInviteFriends(selectedTeamId) {
       invalidateTeamData();
       await refresh();
     },
-    onRetry: refresh, onClose: () => {
+    onRetry: () => refresh(managerState.readErrorFor ?? selectedTeamId), onClose: () => {
       const refreshView = changed && current() && ["teams", "team"].includes(state.view);
       if (teamManager === manager) teamManager = null;
       if (refreshView) render();
@@ -3246,13 +3295,14 @@ async function openInviteFriends(selectedTeamId) {
 async function renderTeamInvite(current = () => true) {
   const host = $("#view");
   const token = teamInviteToken();
-  const metadataRead = api("/api/team/invites/" + encodeURIComponent(token), { cache: "no-store" })
+  const readInvite = () => api("/api/team/invites/" + encodeURIComponent(token), { cache: "no-store" })
     .then(value => ({ value }), error => ({ error }));
+  const metadataRead = readInvite();
   let module;
   try { module = await loadTeamModule(); }
   catch (error) {
     if (!current()) return;
-    host.innerHTML = `<div class="card" role="alert"><h1>Join your crew</h1><p>${esc(error.message)}</p><button class="pill" id="invite-retry">Try again</button></div>`;
+    host.innerHTML = `<div class="card" role="alert"><h1>Couldn’t open the invitation</h1><p>${esc(error.message)}</p><button class="pill" id="invite-retry">Try again</button></div>`;
     $("#invite-retry").onclick = () => render();
     return;
   }
@@ -3261,40 +3311,47 @@ async function renderTeamInvite(current = () => true) {
   let inviteState = { loading: true, signedIn: isGoogleSessionValid(), invite: null };
   let view;
   const paint = values => { inviteState = { ...inviteState, ...values }; if (current()) view.update({ state: inviteState }); };
-  const join = async () => {
+  const refreshInvite = async read => {
     if (!current()) return;
+    const metadata = await read;
+    if (!current()) return;
+    const receipt = teamInviteResult?.token === token && teamInviteResult.identity === identity() ? teamInviteResult : null;
+    const team = receipt?.team || metadata.value?.team;
+    state.teamInviteMetadata = team ? { token, team } : null;
+    syncDiscoveryMetadata();
+    paint({ loading: false, invite: metadata.value || null, readError: metadata.error || null, signedIn: isGoogleSessionValid(),
+      ...(receipt ? { joined: true, team: receipt.team, allocation: receipt.allocation, alreadyMember: receipt.alreadyMember } : {}) });
+  };
+  const join = async () => {
+    if (!current() || inviteState.joining || inviteState.joined) return;
     if (state.googleConfig === "loading") await loadAuthConfig();
-    if (state.view !== "invite" || teamInviteToken() !== token) return;
-    if (!requireSignIn({ action: `Join ${inviteState.invite?.team?.name || "your friends’ team"}`,
+    if (!current() || state.view !== "invite" || teamInviteToken() !== token || inviteState.joining || inviteState.joined) return;
+    if (!requireSignIn({ action: `Join ${inviteState.invite?.team?.name || "this team"}`,
       onSuccess: () => { if (state.view === "invite" && teamInviteToken() === token) joinTeamAfterSignIn(token); } })) return;
     const joinIdentity = identity(), joinRevision = authIdentityRevision;
-    paint({ loading: true, error: "", signedIn: true });
+    paint({ joining: true, joinError: null, signedIn: true });
     try {
       const result = await api("/api/team/join", { method: "POST", headers: googleHeaders(),
         body: JSON.stringify({ token }), timeoutMs: 12000 });
       if (!current() || joinIdentity !== identity() || joinRevision !== authIdentityRevision || teamInviteToken() !== token) return;
-      teamInviteResult = { token, identity: identity(), team: result.team };
+      const membership = { team: result.team, allocation: result.allocation || null, alreadyMember: result.alreadyMember === true };
+      teamInviteResult = { token, identity: identity(), ...membership };
       invalidateTeamData();
-      paint({ loading: false, joined: true, signedIn: true, team: result.team });
+      paint({ loading: false, joining: false, joined: true, signedIn: true, ...membership });
     } catch (error) {
       if (!current() || joinIdentity !== identity() || joinRevision !== authIdentityRevision) return;
-      paint({ loading: false, error: error.message,
-        invalid: error.status === 404 || error.status === 410 });
+      paint({ loading: false, joining: false, joinError: error });
     }
   };
-  view = module.renderInvite({ host, state: inviteState, onJoin: join,
-    onRetry: () => render(), onContinue: () => navigate("teams"), onPaint: mountTeamMotion });
+  view = module.renderInvite({ host, state: inviteState, onJoin: join, motionVisual: teamMotionVisualHtml(),
+    profileOrigin: location.protocol === "file:" || publicSiteBase().pathname !== "/" ? CANONICAL_API : "",
+    onRetry: () => { paint({ loading: true, readError: null, joinError: null }); return refreshInvite(readInvite()); },
+    onContinue: () => navigate("teams"), onPaint: (scope, sceneChanged) => { if (sceneChanged) mountTeamMotion(scope); } });
   teamInvitePage = view;
   // The resumed action always calls the latest route's controller, avoiding a
   // closed modal or navigation leaving an old join callback active.
   activeTeamJoin = { token, join, current };
-  const metadata = await metadataRead;
-  if (!current()) return;
-  state.teamInviteMetadata = metadata.value?.team ? { token, team: metadata.value.team } : null;
-  syncDiscoveryMetadata();
-  const joined = teamInviteResult?.token === token && teamInviteResult.identity === identity();
-  paint({ loading: false, invite: metadata.value || null, error: metadata.error?.message || "",
-    signedIn: isGoogleSessionValid(), joined: Boolean(joined), team: joined ? teamInviteResult.team : null });
+  await refreshInvite(metadataRead);
 }
 let activeTeamJoin;
 function joinTeamAfterSignIn(token) {
@@ -5232,26 +5289,45 @@ function teamNameHtml(team) {
   return id ? `<a href="/t/${id}" data-team-page="${id}">${teamDisplayName(name)}</a>` : teamDisplayName(name);
 }
 function teamOgUrl(team, stats = {}) {
-  return CANONICAL_API + "/api/og/team/" + teamIdentity(team) + ".png?v=" + fnv1a(JSON.stringify([team.logoUpdatedAt, team.memberCount, stats.tokens, stats.publishedProfiles]));
+  return CANONICAL_API + "/api/og/team/" + teamIdentity(team) + ".png?v=" + fnv1a(JSON.stringify([team.logoUpdatedAt, team.memberCount, stats.tokens, stats.publishedProfiles, stats.allTimeProfiles, stats.completeAllTimeProfiles, stats.providers]));
 }
 function teamPublicShareHtml(team, stats = {}) {
   const id = teamIdentity(team);
   if (!id) return "";
   const url = CANONICAL_API + "/t/" + id;
-  return `<details class="tm-share-panel tm-icon-share">${teamActionHtml("share", "Share team", "Show the public team link and its share preview. This link does not invite people to join.", { tag: "summary" })}<div class="tm-share-body"><h2>A little crew pride.</h2><p>Share your team name, ${fmtNum(team.memberCount)} ${Number(team.memberCount) === 1 ? "member" : "members"} and custom icon in one link.</p><img src="${esc(teamOgUrl(team, stats))}" width="1200" height="630" loading="lazy" alt="${esc(team.name || team.team)} team share preview with member count, team icon and published token usage"/><div class="tm-share-copy"><label class="tm-visually-hidden" for="tm-share-link">Public team profile link</label><input id="tm-share-link" readonly value="${esc(url)}"/><button type="button" data-team-copy-public>Copy team link</button></div>${typeof navigator.share === "function" ? '<button type="button" class="tm-text-action" data-team-native-share>Share with friends</button>' : ""}<p class="tm-share-status" role="status"></p><small>Invite links join people to the team. This profile link shows your crew’s public page.</small></div></details>`;
+  const cardAlt = reportedTeamCount(team.memberCount) === null ? "team share preview" : "team share preview with member count, team icon and published token usage";
+  return `<details class="tm-share-panel tm-icon-share">
+    ${teamActionHtml("share", "Share team", "Copy the public profile link or preview its share card.", { tag: "summary" })}
+    <div class="tm-share-body"><div>
+      <h2>Share this profile</h2><p>Anyone with this link can view the team’s published usage. Joining requires a separate invitation.</p>
+      <label for="tm-share-link">Public profile link</label>
+      <div class="tm-share-copy"><input id="tm-share-link" readonly value="${esc(url)}"/><button type="button" data-team-copy-public>Copy link</button></div>
+      ${typeof navigator.share === "function" ? '<button type="button" class="tm-text-action" data-team-native-share>More sharing options</button>' : ""}
+      <p class="tm-share-status" role="status"></p></div>
+      <img data-team-share-image="${esc(teamOgUrl(team, stats))}" width="1200" height="630" alt="${esc(team.name || team.team)} ${cardAlt}"/>
+      <p data-team-share-image-error hidden>The share image couldn’t load. You can still copy the link.</p>
+    </div></details>`;
 }
 function wireTeamPublicShare(team) {
   const input = $("#tm-share-link");
   if (!input) return;
-  const status = $(".tm-share-status");
+  const panel = input.closest("details"), preview = panel.querySelector("[data-team-share-image]");
+  const status = panel.querySelector(".tm-share-status");
+  preview.onerror = () => {
+    preview.hidden = true;
+    panel.querySelector("[data-team-share-image-error]").hidden = false;
+  };
+  panel.ontoggle = () => {
+    if (panel.open && !preview.hasAttribute("src")) preview.src = preview.dataset.teamShareImage;
+  };
   $("[data-team-copy-public]").onclick = async () => {
-    try { if (!navigator.clipboard?.writeText) throw new Error("No clipboard"); await navigator.clipboard.writeText(input.value); status.textContent = "Team link copied. Your share preview travels with it."; }
-    catch (_) { input.focus(); input.select(); status.textContent = "Select and copy your team profile link."; }
+    try { if (!navigator.clipboard?.writeText) throw new Error("No clipboard"); await navigator.clipboard.writeText(input.value); status.textContent = "Profile link copied."; }
+    catch (_) { input.focus(); input.select(); status.textContent = "Select and copy the profile link."; }
   };
   const share = $("[data-team-native-share]");
   if (share) share.onclick = async () => {
-    try { await navigator.share({ title: (team.name || team.team) + " on Token Horizon", text: `${fmtNum(team.memberCount)} members. Different models. Shared horizons.`, url: input.value }); }
-    catch (error) { if (error.name !== "AbortError") status.textContent = "Copy your team link to share it."; }
+    try { await navigator.share({ title: (team.name || team.team) + " on Token Horizon", url: input.value }); }
+    catch (error) { if (error.name !== "AbortError") status.textContent = "Copy the profile link to share it."; }
   };
 }
 async function normalizeTeamIcon(file) {
@@ -5294,7 +5370,7 @@ function updateTeamAction(button, label, description, icon) {
   else { button.setAttribute("aria-label", label); button.title = description; button.innerHTML = `${esc(label)} ${TEAM_ARROW}`; }
 }
 function teamsHeroHtml() {
-  return `<header class="tm-directory-head"><div><h1>Teams.</h1><p>Compare the usage your crew chooses to publish.</p></div><div class="tm-directory-actions" role="group" aria-label="Team actions">${teamActionHtml("rankings", "Rankings", "Compare all-time token totals from published team profiles.", { href: teamAnchorUrl('tm-rankings-title'), attributes: { "data-team-anchor": "tm-rankings-title" } })}${teamActionHtml("analytics", "Analytics", "Explore team comparisons, daily usage and the all-time provider mix.", { href: teamAnchorUrl('tm-analytics'), attributes: { "data-team-anchor": "tm-analytics" } })}${teamActionHtml("invite", "Create your crew", "Create a team and invite friends after signing in.", { className: "tm-invite-button", attributes: { "data-team-hero-invite": "" } })}${teamActionHtml("about", "About teams", "Learn how crews join together and choose what usage to publish.", { attributes: { "data-team-intro-toggle": "", "aria-expanded": teamIntroductionOpen, "aria-controls": "tm-introduction" } })}</div></header><section id="tm-introduction" class="tm-orbit-hero tm-introduction" data-team-hero aria-label="About teams"${teamIntroductionOpen ? "" : " hidden"}>${teamActionHtml("close", "Close team introduction", "Hide this introduction. Your preference is remembered on this device.", { className: "tm-intro-close", attributes: { "data-team-intro-close": "" } })}<div class="tm-orbit-copy"><h2>Build in<br/>good company.</h2><p>Claude, Codex, Gemini. Different models, shared momentum. Bring your friends into one orbit and see what your crew builds together.</p><div class="tm-hero-actions"><button type="button" class="tm-invite-button" data-team-hero-invite>Create your crew ${TEAM_ARROW}</button><a href="${esc(teamAnchorUrl('tm-rankings-title'))}" data-team-anchor="tm-rankings-title">Explore team rankings ${TEAM_ARROW}</a><a href="${esc(teamAnchorUrl('tm-analytics'))}" data-team-anchor="tm-analytics">Explore team analytics ${TEAM_ARROW}</a></div><p class="tm-hero-note">One invite link. Your friends join after sign-in.</p></div><div class="tm-orbit-visual">${teamMotionVisualHtml()}<span class="tm-orbit-caption">Every provider. One shared horizon.</span></div></section>`;
+  return `<header class="tm-directory-head"><div><h1>Teams.</h1><p>Compare the usage your crew chooses to publish.</p></div><div class="tm-directory-actions" role="group" aria-label="Team actions">${teamActionHtml("rankings", "Rankings", "Compare all-time token totals from published team profiles.", { href: teamAnchorUrl('tm-rankings-title'), attributes: { "data-team-anchor": "tm-rankings-title" } })}${teamActionHtml("analytics", "Analytics", "Explore team comparisons, daily usage and the all-time provider mix.", { href: teamAnchorUrl('tm-analytics'), attributes: { "data-team-anchor": "tm-analytics" } })}${teamActionHtml("invite", "Create your crew", "Create a team and invite friends after signing in.", { className: "tm-invite-button", attributes: { "data-team-hero-invite": "" } })}${teamActionHtml("about", "About teams", "Learn how crews join together and choose what usage to publish.", { attributes: { "data-team-intro-toggle": "", "aria-expanded": teamIntroductionOpen, "aria-controls": "tm-introduction" } })}</div></header><section id="tm-introduction" class="tm-orbit-hero tm-introduction" data-team-hero aria-label="About teams"${teamIntroductionOpen ? "" : " hidden"}>${teamActionHtml("close", "Close team introduction", "Hide this introduction. Your preference is remembered on this device.", { className: "tm-intro-close", attributes: { "data-team-intro-close": "" } })}<div class="tm-orbit-copy"><h2>Build in<br/>good company.</h2><p>Claude, Codex, Gemini. Different models, shared momentum. Bring your friends into one orbit and see what your crew builds together.</p><div class="tm-hero-actions"><button type="button" class="tm-invite-button" data-team-hero-invite>Create your crew ${TEAM_ARROW}</button><a href="${esc(teamAnchorUrl('tm-rankings-title'))}" data-team-anchor="tm-rankings-title">Explore team rankings ${TEAM_ARROW}</a><a href="${esc(teamAnchorUrl('tm-analytics'))}" data-team-anchor="tm-analytics">Explore team analytics ${TEAM_ARROW}</a></div><p class="tm-hero-note">One invite link. Your friends join after sign-in.</p></div><div class="tm-orbit-visual">${teamMotionVisualHtml()}</div></section>`;
 }
 const TEAM_INTRO_STORAGE_KEY = "th-teams-introduction";
 let teamIntroductionOpen = false;
@@ -5360,12 +5436,26 @@ function wireTeamChoices(group, select) {
   });
 }
 const TEAM_WINDOWS = { today: { label: "Today", field: "tokensToday" }, week: { label: "Last 7 days", field: "tokens7d" }, all: { label: "All time", field: "tokens" } };
+function reportedTeamCount(value) {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
+  const count = Number(value);
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+function teamLifetimeTokens(team) {
+  if (team.allTimeProfiles === 0 && (team.publishedProfiles ?? team.members) > 0) return null;
+  return reportedTeamCount(team.tokens);
+}
+function teamLifetimeLabel(team) {
+  if (teamLifetimeTokens(team) === null) return "Lifetime usage unreported";
+  const profiles = team.publishedProfiles ?? team.members;
+  return team.completeAllTimeProfiles != null && team.completeAllTimeProfiles < profiles ? "Reported tokens · partial coverage" : "All-time tokens";
+}
 function teamWindowTokens(team) {
-  const value = team[TEAM_WINDOWS[teamAnalyticsView.window].field];
-  return value == null || !Number.isFinite(Number(value)) || !teamWindowProfiles(team) ? null : Math.max(0, Number(value));
+  const count = reportedTeamCount(team[TEAM_WINDOWS[teamAnalyticsView.window].field]);
+  return teamWindowProfiles(team) ? count : null;
 }
 function teamWindowProfiles(team) {
-  const count = teamAnalyticsView.window === "all" ? team.members : team.recentWindowProfiles?.[teamAnalyticsView.window];
+  const count = teamAnalyticsView.window === "all" ? team.allTimeProfiles : team.recentWindowProfiles?.[teamAnalyticsView.window];
   return count == null ? team.members : Math.min(team.members, Math.max(0, Number(count) || 0));
 }
 function teamComparisonHtml(teams) {
@@ -5376,13 +5466,14 @@ function teamComparisonHtml(teams) {
     return { team, total, profiles, value: total == null || perProfile && !profiles ? null : perProfile ? total / profiles : total };
   }).sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || String(a.team.team).localeCompare(String(b.team.team)));
   const peak = Math.max(1, ...rows.map(row => row.value || 0));
-  const total = rows.reduce((sum, row) => sum + (row.total || 0), 0), missing = rows.filter(row => row.total == null).length;
+  const unique = state.providers?.teamUsage;
+  const total = unique ? unique[TEAM_WINDOWS[teamAnalyticsView.window].field] : rows.reduce((sum, row) => sum + (row.total || 0), 0), missing = rows.filter(row => row.total == null).length;
   const partial = rows.filter(row => row.total != null && row.profiles < row.team.members).length;
-  return `<div class="tm-comparison-summary" aria-live="polite"><strong data-team-window-total>${missing === rows.length ? "—" : fmtTokens(total)}</strong><span>published tokens · ${scope.toLowerCase()}${missing ? ` · ${missing} team${missing === 1 ? "" : "s"} missing this window` : ""}${partial ? ` · ${partial} team${partial === 1 ? "" : "s"} with partial coverage` : ""}</span></div><ol class="tm-comparison" aria-label="${scope} team token comparison${perProfile ? ' per published profile' : ''}">${rows.map(({ team, value, profiles }) => `<li data-team-comparison data-team-key="${esc(teamKey(team))}"><div class="tm-comparison-label"><span class="tm-comparison-name">${teamLogoHtml(team, "tm-comparison-icon")}<span>${teamNameHtml(team)}${names.get(team.team) > 1 ? `<small>${team.teamId ? "Invite team" : "Published label"}</small>` : ""}${value != null && profiles < team.members ? `<small>${profiles} of ${fmtNum(team.members)} profiles shared this window</small>` : ""}</span></span><strong data-team-comparison-value>${value == null ? "Not published" : fmtTokens(value)}${perProfile && value != null ? '<small> / profile</small>' : ""}</strong></div><div class="tm-comparison-track" aria-hidden="true"><i style="width:${(value || 0) / peak * 100}%"></i></div></li>`).join("")}</ol><p class="tm-board-note">${perProfile ? "Tokens divided by profiles with published totals for this window. " : ""}Profiles in several teams contribute to each team. Window totals reflect each profile’s last publish. Token volume describes activity, not productivity.</p>`;
+  return `<div class="tm-comparison-summary" aria-live="polite"><strong data-team-window-total>${missing === rows.length ? "—" : fmtTokens(total)}</strong><span>${unique ? "unique team tokens" : "team token contributions"} · ${scope.toLowerCase()}${missing ? ` · ${missing} team${missing === 1 ? "" : "s"} missing this window` : ""}${partial ? ` · ${partial} team${partial === 1 ? "" : "s"} with partial coverage` : ""}</span></div><ol class="tm-comparison" aria-label="${scope} team token comparison${perProfile ? ' per published profile' : ''}">${rows.map(({ team, value, profiles }) => `<li data-team-comparison data-team-key="${esc(teamKey(team))}"><div class="tm-comparison-label"><span class="tm-comparison-name">${teamLogoHtml(team, "tm-comparison-icon")}<span>${teamNameHtml(team)}${names.get(team.team) > 1 ? `<small>${team.teamId ? "Invite team" : "Published label"}</small>` : ""}${value != null && profiles < team.members ? `<small>${profiles} of ${fmtNum(team.members)} profiles shared this window</small>` : ""}</span></span><strong data-team-comparison-value>${value == null ? "Not published" : fmtTokens(value)}${perProfile && value != null ? '<small> / profile</small>' : ""}</strong></div><div class="tm-comparison-track" aria-hidden="true"><i style="width:${(value || 0) / peak * 100}%"></i></div></li>`).join("")}</ol><p class="tm-board-note">${perProfile ? "Tokens divided by profiles with published totals for this window. " : ""}Each row uses the allocation chosen by its members. Window totals reflect each profile’s latest publication.${unique?.completeAllTimeProfiles < unique?.members && teamAnalyticsView.window === "all" ? " Lifetime coverage is partial." : ""}</p>`;
 }
 function teamsAnalyticsHtml(teams) {
-  const providers = {};
-  teams.forEach(team => teamProviders(team).forEach(([provider, value]) => { providers[provider] = (providers[provider] || 0) + Number(value); }));
+  const providers = Object.assign(Object.create(null), state.providers?.teamUsage?.providers);
+  if (!state.providers?.teamUsage) teams.forEach(team => teamProviders(team).forEach(([provider, value]) => { providers[provider] = (providers[provider] || 0) + Number(value); }));
   return `<section class="tm-analytics" aria-labelledby="tm-analytics"><div class="tm-analytics-head"><div><h2 id="tm-analytics" tabindex="-1">The team picture</h2><p>Compare shared usage, then explore the people and providers behind it.</p></div></div><div class="tm-analytics-grid"><div class="tm-comparison-panel"><div class="tm-panel-head tm-comparison-view-head"><h3>${TEAM_USAGE_ICON}Usage by team</h3>${teamChoiceHtml("Team analytics view", [["comparison", "Comparison"], ["history", "Over time"]], teamAnalyticsView.mode, "data-team-analytics-view")}</div><div class="tm-comparison-controls"${teamAnalyticsView.mode === "history" ? " hidden" : ""}>${teamChoiceHtml("Team comparison window", Object.entries(TEAM_WINDOWS).map(([key, window]) => [key, window.label]), teamAnalyticsView.window, "data-team-window")}${teamChoiceHtml("Team comparison metric", [["total", "Total tokens"], ["profile", "Per profile"]], teamAnalyticsView.metric, "data-team-metric")}</div><p class="tm-visually-hidden" role="status" data-team-community-status></p><div id="tm-comparison-body">${teamAnalyticsView.mode === "history" ? teamCommunityHistoryHtml(teams) : teamComparisonHtml(teams)}</div></div><aside class="tm-mix-panel"><div class="tm-provider-heading"><h3>Providers across teams</h3><span>All time</span></div><p>All published teams. Select a provider to inspect its all-time share.</p>${teamProviderInstrumentHtml({ providers })}</aside></div></section>`;
 }
 function updateTeamAnalyticsUrl() {
@@ -5433,15 +5524,19 @@ function teamCommunityHistoryData(teams) {
   teams.forEach(team => names.set(team.team, (names.get(team.team) || 0) + 1));
   const style = getComputedStyle(document.documentElement);
   const colors = [style.getPropertyValue("--th-accent").trim(), "#2666f0", style.getPropertyValue("--th-warning").trim(), style.getPropertyValue("--th-plan").trim(), style.getPropertyValue("--th-muted").trim()];
-  const rows = teams.map(team => ({ team, values: teamDailyWindow(team, days).map(point => point.reported ? point.tokens : null), available: Array.isArray(team.daily) && team.daily.length > 0 }));
+  const rows = teams.map(team => ({ team, values: teamDailyWindow(team, days).map(point => point.reported ? point.tokens : null) }));
   const series = rows.slice(0, 4).map((row, index) => ({
     name: row.team.team + (names.get(row.team.team) > 1 ? row.team.teamId ? " · " + row.team.teamId.slice(0, 6) : " · published label" : ""),
     team: row.team, color: colors[index], values: row.values
   }));
   const other = rows.slice(4);
   if (other.length) series.push({ name: `Other (${other.length} team${other.length === 1 ? "" : "s"})`, color: colors[4], isOther: true, values: points.map((_, index) => other.some(row => row.values[index] != null) ? other.reduce((sum, row) => sum + (row.values[index] || 0), 0) : null) });
-  const totals = points.map((_, index) => rows.some(row => row.values[index] != null) ? rows.reduce((sum, row) => sum + (row.values[index] || 0), 0) : null);
-  return { points, series, totals, total: totals.reduce((sum, value) => sum + (value || 0), 0), available: rows.filter(row => row.available).length, hasReports: totals.some(value => value != null) };
+  const unique = state.providers?.teamUsage;
+  const totals = unique ? teamDailyWindow(unique, days).map(point => point.reported ? point.tokens : null) :
+    points.map((_, index) => rows.some(row => row.values[index] != null) ? rows.reduce((sum, row) => sum + (row.values[index] || 0), 0) : null);
+  const reportingTeams = rows.filter(row => row.values.some(value => value != null)).length;
+  return { points, series, totals, total: totals.reduce((sum, value) => sum + (value || 0), 0),
+    hasHistory: reportingTeams > 0 || teams.some(teamHasDailyHistory), hasReports: totals.some(value => value != null), reportingTeams };
 }
 function teamCommunityDayReading(data, index) {
   const date = new Date(data.points[index].day * 1000).toISOString().slice(0, 10);
@@ -5454,9 +5549,9 @@ function teamCommunityHistoryHtml(teams) {
   const data = teamCommunityHistoryData(teams), days = teamAnalyticsView.historyDays;
   let index = data.points.findIndex(point => point.day === teamAnalyticsView.historyDay);
   if (index < 0) index = data.points.length - 1;
-  const chart = data.hasReports ? stackedUsageChart({ labels: data.points.map(point => teamDayLabel(point.day)), series: data.series }, { kind: "line", height: 270, hideLegend: true, preserveColors: true, ariaLabel: `Published daily team tokens over ${days} days in UTC. Gaps are unreported dates.` }) : `<div class="tm-history-empty"><h3>${data.available ? "No reported usage in this window." : "Daily team history hasn’t been published yet."}</h3><p>${data.available ? "Try a longer window to explore published daily usage." : "Use Comparison for published totals. Daily history appears when profiles share it."}</p></div>`;
-  const missing = teams.length - data.available;
-  return `<div data-team-community-history>${teamChoiceHtml("Team history window", [[7, "7 days"], [30, "30 days"], [119, "17 weeks"]], days, "data-team-community-days")}<p class="tm-history-scope">Daily reported tokens · UTC. Gaps mean no report; coverage can be partial.</p><div class="tm-comparison-summary"><strong data-team-community-total>${data.available ? fmtTokens(data.total) : "—"}</strong><span>published tokens over ${days} days${missing && data.available ? ` · partial history: ${data.available} of ${teams.length} teams published daily values` : ""}</span></div><div class="tm-community-chart">${chart}</div>${data.hasReports ? `<div class="tm-history-legend" aria-label="Team time series">${data.series.map(series => `<span title="${esc(series.name)}"><i style="border-color:${series.color}"${series.isOther ? ' class="is-other"' : ""}></i>${series.team && teamIdentity(series.team) ? `<a href="/t/${teamIdentity(series.team)}" data-team-page="${teamIdentity(series.team)}">${esc(series.name)}</a>` : esc(series.name)}</span>`).join("")}</div><div class="tm-day-inspector"><div class="tm-day-inspector-head"><label for="tm-community-day-inspector">Inspect a day</label><button type="button" data-team-community-peak>${TEAM_USAGE_ICON}Jump to peak day</button></div><output data-team-community-day-reading for="tm-community-day-inspector" aria-live="off">${teamCommunityDayReading(data, index)}</output><input id="tm-community-day-inspector" type="range" data-team-community-day-inspector min="0" max="${days - 1}" step="1" value="${index}" aria-valuetext="${teamCommunityDayReading(data, index)}"/><div class="tm-day-inspector-dates" aria-hidden="true"><span>${teamDayLabel(data.points[0].day)}</span><span>${teamDayLabel(data.points.at(-1).day)}</span></div><div data-team-community-day-values>${teamCommunityDayValuesHtml(data, index)}</div></div><details class="tm-daily-values"><summary>View daily values</summary><div role="region" aria-label="Daily team token values" tabindex="0"><table><caption class="tm-visually-hidden">Published daily team tokens in UTC; Not reported means publication coverage is unknown</caption><thead><tr><th scope="col">Date (UTC)</th>${data.series.map(series => `<th scope="col">${esc(series.name)}</th>`).join("")}<th scope="col">Reported Total</th></tr></thead><tbody>${data.points.map((point, index) => `<tr><th scope="row">${new Date(point.day * 1000).toISOString().slice(0, 10)}</th>${data.series.map(series => `<td>${series.values[index] == null ? "Not reported" : fmtNum(series.values[index])}</td>`).join("")}<td>${data.totals[index] == null ? "Not reported" : fmtNum(data.totals[index])}</td></tr>`).join("")}</tbody></table></div></details>` : ""}<p class="tm-board-note">Each line is daily published usage, not productivity. Profiles in several teams contribute to each line. Other combines the remaining teams. The provider view stays all time across all published teams.</p></div>`;
+  const chart = data.hasReports ? stackedUsageChart({ labels: data.points.map(point => teamDayLabel(point.day)), series: data.series }, { kind: "line", height: 270, hideLegend: true, preserveColors: true, ariaLabel: `Published daily team tokens over ${days} days in UTC. Gaps are unreported dates.` }) : `<div class="tm-history-empty"><h3>${data.hasHistory ? "No reported usage in this window." : "Daily team history hasn’t been published yet."}</h3><p>${data.hasHistory ? "Try a longer window to explore published daily usage." : "Use Comparison for published totals. Daily history appears when profiles share it."}</p></div>`;
+  const missing = teams.length - data.reportingTeams;
+  return `<div data-team-community-history>${teamChoiceHtml("Team history window", [[7, "7 days"], [30, "30 days"], [119, "17 weeks"]], days, "data-team-community-days")}<p class="tm-history-scope">Daily reported tokens · UTC. Gaps mean no report; coverage can be partial.</p><div class="tm-comparison-summary"><strong data-team-community-total>${data.hasReports ? fmtTokens(data.total) : "—"}</strong><span>${state.providers?.teamUsage ? "unique team tokens" : "team token contributions"} over ${days} days${missing && data.reportingTeams ? ` · partial history: ${data.reportingTeams} of ${teams.length} teams published daily values in this window` : ""}</span></div><div class="tm-community-chart">${chart}</div>${data.hasReports ? `<div class="tm-history-legend" aria-label="Team time series">${data.series.map(series => `<span title="${esc(series.name)}"><i style="border-color:${series.color}"${series.isOther ? ' class="is-other"' : ""}></i>${series.team && teamIdentity(series.team) ? `<a href="/t/${teamIdentity(series.team)}" data-team-page="${teamIdentity(series.team)}">${esc(series.name)}</a>` : esc(series.name)}</span>`).join("")}</div><div class="tm-day-inspector"><div class="tm-day-inspector-head"><label for="tm-community-day-inspector">Inspect a day</label><button type="button" data-team-community-peak>${TEAM_USAGE_ICON}Jump to peak day</button></div><output data-team-community-day-reading for="tm-community-day-inspector" aria-live="off">${teamCommunityDayReading(data, index)}</output><input id="tm-community-day-inspector" type="range" data-team-community-day-inspector min="0" max="${days - 1}" step="1" value="${index}" aria-valuetext="${teamCommunityDayReading(data, index)}"/><div class="tm-day-inspector-dates" aria-hidden="true"><span>${teamDayLabel(data.points[0].day)}</span><span>${teamDayLabel(data.points.at(-1).day)}</span></div><div data-team-community-day-values>${teamCommunityDayValuesHtml(data, index)}</div></div><details class="tm-daily-values"><summary>View daily values</summary><div role="region" aria-label="Daily team token values" tabindex="0"><table><caption class="tm-visually-hidden">Published daily team tokens in UTC; Not reported means publication coverage is unknown</caption><thead><tr><th scope="col">Date (UTC)</th>${data.series.map(series => `<th scope="col">${esc(series.name)}</th>`).join("")}<th scope="col">${state.providers?.teamUsage ? "Unique team tokens" : "Reported Total"}</th></tr></thead><tbody>${data.points.map((point, index) => `<tr><th scope="row">${new Date(point.day * 1000).toISOString().slice(0, 10)}</th>${data.series.map(series => `<td>${series.values[index] == null ? "Not reported" : fmtNum(series.values[index])}</td>`).join("")}<td>${data.totals[index] == null ? "Not reported" : fmtNum(data.totals[index])}</td></tr>`).join("")}</tbody></table></div></details>` : ""}<p class="tm-board-note">Team lines follow members’ allocations. Full sharing can overlap across lines. Other combines the remaining teams. The provider view covers all time.${state.providers?.teamUsage ? " The unique total counts shared tokens once." : ""}</p></div>`;
 }
 function wireTeamCommunityHistory(teams) {
   wireTeamChoices($("[aria-label='Team history window']"), button => { teamAnalyticsView.historyDays = Number(button.dataset.teamCommunityDays); updateTeamAnalyticsUrl(); paintTeamAnalytics(teams, true); });
@@ -5471,13 +5566,7 @@ function wireTeamCommunityHistory(teams) {
     if (announce) $("[data-team-community-status]").textContent = reading.textContent;
   };
   input.oninput = () => select(false); input.onchange = () => select(true);
-  $("[data-team-community-peak]").onclick = () => { input.value = String(data.totals.reduce((best, value, index) => (value || 0) > (data.totals[best] || 0) ? index : best, 0)); select(true); input.focus({ preventScroll: true }); };
-}
-
-function reportedTeamCount(value) {
-  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
-  const count = Number(value);
-  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+  $("[data-team-community-peak]").onclick = () => { input.value = String(data.totals.reduce((best, value, index) => value != null && (best < 0 || value > data.totals[best]) ? index : best, -1)); select(true); input.focus({ preventScroll: true }); };
 }
 
 function teamHasDailyHistory(stats) {
@@ -5511,7 +5600,7 @@ function teamHistoryHtml(stats) {
   return `<dl class="tm-history-stats"><div><dt>Tokens in this window</dt><dd data-team-history-total>${hasReports ? fmtTokens(total) : "—"}</dd></div><div><dt>Average per reported day</dt><dd>${hasReports ? fmtTokens(total / reports.length) : "—"}</dd></div><div><dt>Days reported</dt><dd>${reports.length}<small> / ${points.length}</small></dd></div><div><dt>Peak day</dt><dd>${peak ? fmtTokens(peak.tokens) : "—"}</dd>${peak ? `<small>${teamDayLabel(peak.day)}</small>` : ""}</div></dl><div class="tm-history-chart"${total ? ` role="img" aria-label="Daily team tokens over ${points.length} days: ${fmtNum(total)} published tokens across ${reports.length} reported days. Coverage may be partial. Daily values are available below."` : ""}>${chart}</div>${hasReports ? teamDayInspectorHtml(points) : ""}<p class="tm-board-note">Days use UTC. A team total includes the profiles that reported that day.</p>${table}`;
 }
 function teamDetailAnalyticsHtml(stats) {
-  return `<section class="tm-analytics tm-detail-analytics" aria-labelledby="tm-analytics"><div class="tm-analytics-head"><div><h2 id="tm-analytics" tabindex="-1">The crew over time</h2><p>Published daily usage · UTC. Missing dates mean no reported usage; coverage can be partial.</p></div>${teamChoiceHtml("Team activity window", [[7, "7 days"], [30, "30 days"], [119, "17 weeks"]], teamAnalyticsView.days, "data-team-days")}</div><p class="tm-visually-hidden" data-team-history-status role="status"></p><div id="tm-history-body">${teamHistoryHtml(stats)}</div></section>`;
+  return `<section class="tm-analytics tm-detail-analytics" aria-labelledby="tm-analytics"><div class="tm-analytics-head"><div><h2 id="tm-analytics" tabindex="-1">Daily usage</h2><p>Tokens allocated to this team by UTC date. Gaps mark days without a report.</p></div>${teamChoiceHtml("Team activity window", [[7, "7 days"], [30, "30 days"], [119, "17 weeks"]], teamAnalyticsView.days, "data-team-days")}</div><p class="tm-visually-hidden" data-team-history-status role="status"></p><div id="tm-history-body">${teamHistoryHtml(stats)}</div></section>`;
 }
 function teamDayReading(point) {
   return `${new Date(point.day * 1000).toISOString().slice(0, 10)} UTC — ${point.reported ? fmtNum(point.tokens) + " reported tokens" : "No reported usage"}`;
@@ -5549,41 +5638,208 @@ function wireTeamHistory(stats) {
     $("[data-team-history-status]").textContent = `${teamAnalyticsView.days} days selected. ${reports.length ? fmtNum(total) + " tokens across " + reports.length + " reported days." : "No reports in this window."}`;
   });
 }
-function teamContributionsHtml(team) {
-  const users = (team.users || []).filter(user => Number(user.tokensAll) >= 0), total = Math.max(1, Number(team.tokens) || 0);
-  if (!users.length) return "";
-  return `<ol class="tm-contributions" aria-label="All-time published profile contributions">${users.map(user => `<li><button type="button" data-handle-link="${esc(user.handle)}" aria-label="View ${esc(user.handle)}’s profile">${avatar(user.handle, user.avatarUrl, 28, user.avatarStyle)}<span>${esc(user.handle)}</span></button><strong>${fmtTokens(Number(user.tokensAll))}</strong><div class="tm-comparison-track" aria-hidden="true"><i style="width:${Math.min(100, Number(user.tokensAll) / total * 100)}%"></i></div></li>`).join("")}</ol><p class="tm-profile-note">All-time tokens from ${users.length < team.members ? `the top ${users.length} of ${fmtNum(team.members)}` : fmtNum(team.members)} published profiles.</p>`;
+function teamScopeReading(stats, subject = stats) {
+  if (subject === stats) {
+    const tokens = teamLifetimeTokens(stats);
+    return tokens === null ? "—" : fmtNum(tokens);
+  }
+  return subject.allTimeReported === false ? "—" : fmtNum(subject.tokensAll);
 }
-function teamLandingLoadingHtml() { return `<article class="tm-page tm-team-page" aria-busy="true"><div class="tm-back"><a href="./teams#tm-rankings-title">${TEAM_ARROW}All teams</a></div><p role="status" class="tm-loading-label">Getting the crew together…</p><div class="tm-loading-leader skeleton"></div></article>`; }
-async function renderTeamLanding(current = () => true) {
+function teamScopeNote(stats, subject = stats) {
+  if (subject !== stats && subject.allTimeReported === false) return "All-time usage hasn’t been reported.";
+  if (subject.partialAllTime) return "Reported model tokens · lifetime total unavailable";
+  if (subject === stats && stats.completeAllTimeProfiles < stats.publishedProfiles) {
+    return `Allocated tokens · ${fmtNum(stats.completeAllTimeProfiles)} of ${fmtNum(stats.publishedProfiles)} profiles reported a lifetime total`;
+  }
+  return "allocated tokens · all time";
+}
+function teamBreakdownHtml(stats, dimension = "models") {
+  const users = stats.users || [];
+  const size = stats.profilePageSize, page = stats.profilePage || 0;
+  const paging = size && stats.publishedProfiles > size ? `<nav class="tm-breakdown-paging" aria-label="Published profile pages">
+    <span>Profiles ${fmtNum(page * size + 1)}–${fmtNum(page * size + users.length)} of ${fmtNum(stats.publishedProfiles)}</span>
+    <button type="button" data-tm-page="${page - 1}"${page === 0 ? " disabled" : ""}>Previous</button>
+    <button type="button" data-tm-page="${page + 1}"${(page + 1) * size >= stats.publishedProfiles ? " disabled" : ""}>Next</button>
+    <span data-tm-page-error role="status"></span></nav>` : "";
+  return `<section class="tm-usage-breakdown" aria-labelledby="tm-breakdown-title">
+    <header><h2 id="tm-breakdown-title">Usage breakdown</h2>
+    ${teamChoiceHtml("Breakdown by", [["people", "People"], ["models", "Models"]], dimension, "data-team-dimension")}</header>
+    <div class="tm-breakdown-tools"><p><strong data-tm-scope-total>${teamScopeReading(stats)}</strong> <span data-tm-scope-note>${teamScopeNote(stats)}</span></p>
+    <label data-tm-profile-filter${dimension === "people" ? " hidden" : ""}>Profile <select aria-label="Profile for model breakdown"><option value="">All profiles</option>
+    ${users.map(user => `<option value="${esc(user.handle)}">@${esc(user.handle)}</option>`).join("")}</select></label></div>
+    ${paging}<div data-tm-breakdown-rows>${teamBreakdownRows(stats, dimension)}</div>
+    <span data-tm-breakdown-status role="status" class="tm-visually-hidden"></span></section>`;
+}
+function teamBreakdownRows(stats, dimension, handle = "") {
+  const users = stats.users || [];
+  const subject = users.find(user => user.handle === handle) || stats;
+  const total = Number(subject === stats ? stats.tokens : subject.tokensAll) || 0;
+  const people = dimension === "people";
+  const rows = people ? users.map(user => ({ tokens: user.tokensAll, known: user.allTimeReported !== false, handle: user.handle,
+    name: "@" + user.handle, icon: avatar(user.handle, user.avatarUrl, 26, user.avatarStyle) })) :
+    (subject.models || []).map(model => ({ ...model, name: model.model, icon: providerLogo(model.provider, 22) }));
+  if (people && stats.publishedProfiles > users.length) {
+    rows.push({ name: `Other profiles (${stats.publishedProfiles - users.length})`,
+      tokens: Math.max(0, total - users.reduce((sum, user) => sum + user.tokensAll, 0)) });
+  }
+  if (!people && subject.otherModelTokens > 0) rows.push({ name: "Other reported models", tokens: subject.otherModelTokens });
+  if (!people && subject.unattributedTokens > 0) rows.push({ name: "Model not reported", tokens: subject.unattributedTokens, unknown: true });
+  if (!rows.length) return `<p class="tm-breakdown-empty">${people ? "No profiles have published to this team." : "No model usage allocated in this scope."}</p>`;
+  return `<table class="tm-breakdown-table"><caption class="tm-visually-hidden">All-time allocated tokens by ${people ? "published profile" : "model"}</caption>
+    <thead><tr><th scope="col">${people ? "Published profile" : "Model"}</th><th scope="col">Tokens</th><th scope="col">Share</th></tr></thead>
+    <tbody>${rows.map(row => {
+      const share = total ? row.tokens / total * 100 : 0;
+      const label = row.handle ? `<button type="button" data-handle-link="${esc(row.handle)}">${esc(row.name)}</button>` :
+        row.model ? modelLink(row.provider, row.model) : esc(row.name);
+      return `<tr${row.unknown ? ' class="tm-unreported"' : ""}><th scope="row"><div class="tm-breakdown-cell"><div class="tm-breakdown-name">
+        <span class="tm-dimension-mark" aria-hidden="true">${row.icon || ""}</span><span>${label}${row.provider ? `<small>${esc(providerLabel(row.provider))}</small>` : ""}</span></div>
+        <span class="tm-breakdown-track" aria-hidden="true"><i style="width:${Math.min(100, share)}%"></i></span></div></th>
+        <td>${row.known === false ? "—" : fmtNum(row.tokens)}</td><td>${row.known === false ? "—" : (share > 0 && share < 0.1 ? "&lt;0.1" : share.toLocaleString(undefined, { maximumFractionDigits: 1 })) + "%"}</td></tr>`;
+    }).join("")}</tbody></table>`;
+}
+function wireTeamBreakdown(stats, dimension = "models") {
+  const section = $(".tm-usage-breakdown");
+  if (!section) return;
+  const profile = section.querySelector("select");
+  const update = () => {
+    const handle = dimension === "models" ? profile.value : "";
+    const subject = (stats.users || []).find(user => user.handle === handle) || stats;
+    const reading = teamScopeReading(stats, subject);
+    section.querySelector("[data-tm-profile-filter]").hidden = dimension === "people";
+    section.querySelector("[data-tm-scope-total]").textContent = reading;
+    section.querySelector("[data-tm-scope-note]").textContent = teamScopeNote(stats, subject);
+    section.querySelector("[data-tm-breakdown-rows]").innerHTML = teamBreakdownRows(stats, dimension, handle);
+    section.querySelector("[data-tm-breakdown-status]").textContent = `${reading} allocated tokens by ${dimension === "people" ? "profile" : "model"}${handle ? " for @" + handle : ""}.`;
+    wireProfile();
+  };
+  section.querySelectorAll("[data-tm-page]").forEach(button => button.onclick = async () => {
+    if (section.getAttribute("aria-busy") === "true") return;
+    section.setAttribute("aria-busy", "true");
+    try {
+      const detail = await api("/api/team/" + encodeURIComponent(stats.teamId) + "?profilePage=" + button.dataset.tmPage);
+      if (!section.isConnected) return;
+      section.outerHTML = teamBreakdownHtml(detail.stats, dimension);
+      wireTeamBreakdown(detail.stats, dimension);
+      const next = $(".tm-usage-breakdown");
+      next.querySelector("[data-tm-page]:enabled")?.focus({ preventScroll: true });
+      next.querySelector("[data-tm-breakdown-status]").textContent = next.querySelector(".tm-breakdown-paging span")?.textContent || "Profiles updated.";
+      wireProfile();
+    } catch {
+      if (section.isConnected) section.querySelector("[data-tm-page-error]").textContent = "Couldn’t load these profiles. Try again.";
+    } finally { section.removeAttribute("aria-busy"); }
+  });
+  profile.onchange = update;
+  wireTeamChoices(section.querySelector('[role="radiogroup"]'), button => { dimension = button.dataset.teamDimension; update(); });
+}
+
+function teamContributionsHtml(team) {
+  const users = team.users || [];
+  if (!users.length) return "";
+  const total = teamLifetimeTokens(team);
+  return `<ol class="tm-contributions" aria-label="All-time published profile contributions">${users.map(user => {
+    const count = user.allTimeReported === false ? null : reportedTeamCount(user.tokensAll);
+    return `<li><button type="button" data-handle-link="${esc(user.handle)}" aria-label="View ${esc(user.handle)}’s profile">${avatar(user.handle, user.avatarUrl, 28, user.avatarStyle)}<span>${esc(user.handle)}</span></button>
+      <strong>${count === null ? "Not reported" : fmtTokens(count)}</strong>${total > 0 && count !== null ? `<div class="tm-comparison-track" aria-hidden="true"><i style="width:${Math.min(100, count / total * 100)}%"></i></div>` : ""}</li>`;
+  }).join("")}</ol>${users.length < team.members ? `<p class="tm-profile-note">Top ${fmtNum(users.length)} of ${fmtNum(team.members)} published profiles.</p>` : ""}`;
+}
+function teamProfileHeaderHtml(team, stats, profiles) {
+  const members = reportedTeamCount(team.memberCount) ?? reportedTeamCount(stats.memberCount);
+  const tokens = teamLifetimeTokens(stats);
+  const providers = stats.providers && typeof stats.providers === "object" && !Array.isArray(stats.providers) ? teamProviders(stats).length : null;
+  const facts = [
+    ["Members", members, fmtNum], ["Published profiles", profiles, fmtNum],
+    [tokens === null ? "All-time tokens" : teamLifetimeLabel(stats), tokens, fmtTokens],
+    ["Reported providers", providers, fmtNum]
+  ];
+  return `<section class="tm-orbit-hero tm-public-hero" data-team-hero aria-labelledby="tm-profile-name">
+    <div class="tm-orbit-copy"><header class="tm-profile-identity">${teamLogoHtml(team)}
+      <div><p>Public team profile</p><h1 id="tm-profile-name" tabindex="-1">${teamDisplayName(team.name)}</h1></div></header>
+      <dl class="tm-public-stats">${facts.map(([label, value, format]) => `<div><dt>${esc(label)}</dt><dd>${value === null ? '<span aria-hidden="true">—</span><span class="tm-visually-hidden">Not reported</span>' : format(value)}</dd></div>`).join("")}</dl>
+    </div>
+    <div class="tm-profile-tools"><div class="tm-team-quick-actions" role="group" aria-label="Team actions">
+      ${teamActionHtml("rankings", "Rankings", "Compare public teams in the community standings.", { href: "./teams#tm-rankings-title" })}
+      ${teamActionHtml("analytics", "Analytics", "Read this team’s published daily usage in UTC.", { href: teamAnchorUrl("tm-analytics"), attributes: { "data-team-anchor": "tm-analytics" } })}
+      ${teamPublicShareHtml(team, stats)}<span data-team-manage-slot></span>
+    </div><div class="tm-team-membership" data-team-membership hidden></div></div>
+    <div class="tm-orbit-visual">${teamMotionVisualHtml()}</div></section>`;
+}
+function teamProfileActivityHtml(team, stats, profiles) {
+  const hasUsage = teamLifetimeTokens(stats) !== null || stats.daily?.length || stats.users?.length || stats.models?.length || teamProviders(stats).length;
+  if (profiles === 0 || (profiles === null && !hasUsage)) {
+    const empty = profiles === 0;
+    return `<section class="tm-profile-empty" aria-labelledby="tm-analytics"><h2 id="tm-analytics" tabindex="-1">${empty ? "No published profiles yet" : "Published usage unavailable"}</h2>
+      <p>${empty ? "Members can publish a profile from Token Horizon and choose how much usage to share with this team." : "This team’s public usage figures are unavailable."}</p>
+      ${empty ? '<a class="tm-text-action" href="./#install">Get Token Horizon ' + TEAM_ARROW + '</a>' : ""}</section>`;
+  }
+  const row = { ...stats, teamId: team.id, team: team.name, members: profiles, users: (stats.users || []).filter(user => user?.handle) };
+  const breakdown = Array.isArray(stats.models);
+  let profileList = "<p>Individual profiles aren’t listed in this report.</p>";
+  if (row.users.length) {
+    profileList = breakdown ? teamProfilesHtml({ ...row, users: row.users.slice(0, 4) }, true) : teamContributionsHtml(row);
+  }
+  const cost = stats.cost;
+  const hasCost = (typeof cost === "number" || (typeof cost === "string" && cost.trim())) && Number.isFinite(Number(cost)) && Number(cost) >= 0;
+  return `${breakdown ? teamBreakdownHtml(stats) : ""}${teamDetailAnalyticsHtml(stats)}
+    <section class="tm-team-insights"><div><h2>Providers</h2><p>All-time model usage from published profiles.</p>${teamProviderInstrumentHtml(row)}
+      <p class="tm-reported-cost"><span>Shared cost estimate</span><strong>${hasCost ? fmtCost(cost) : "Not reported"}</strong></p>
+      <p class="tm-profile-note">Includes only cost estimates members chose to share.</p></div>
+      <div><h2>Published profiles</h2>${profileList}
+      ${profiles > 0 || row.users.length ? `<button type="button" class="tm-text-action" data-team-profile-rankings>View all published profiles ${TEAM_ARROW}</button>` : ""}</div>
+    </section><p class="tm-board-note">Token totals reflect the usage members allocate to this team. Prompts and local traces stay private.</p>`;
+}
+function teamProfileBackHtml() {
+  return `<nav class="tm-back" aria-label="Team navigation"><a href="./teams#tm-rankings-title">${TEAM_ARROW}All teams</a></nav>`;
+}
+function teamLandingLoadingHtml() {
+  return `<article class="tm-page tm-team-page" aria-busy="true">${teamProfileBackHtml()}<p role="status" class="tm-loading-label">Loading team profile…</p></article>`;
+}
+async function renderTeamLanding(current = () => true, retry = false) {
   const id = state.teamId;
   try {
-    const detail = await api("/api/team/" + encodeURIComponent(id));
-    if (!current()) return;
+    const detail = await api("/api/team/" + encodeURIComponent(id), retry ? { cache: "reload" } : {});
+    if (!current() || state.teamId !== id) return;
     const team = detail.team, stats = detail.stats || {};
-    if (!team || team.id !== id) throw new Error("This team couldn’t be found.");
+    if (!team || team.id !== id) throw new Error("The team profile is unavailable.");
     state.teamDetail = detail;
-    const row = { ...stats, teamId: id, team: team.name, members: Number(stats.publishedProfiles) || 0 };
-    $("#view").innerHTML = `<article class="tm-page tm-team-page"><div class="tm-back"><a href="./teams#tm-rankings-title">${TEAM_ARROW}All teams</a><span>Public team profile</span></div><section class="tm-orbit-hero tm-public-hero" data-team-hero><div class="tm-orbit-copy">${teamLogoHtml(team)}<h1>${teamDisplayName(team.name)}</h1><p>${fmtNum(team.memberCount)} ${Number(team.memberCount) === 1 ? "member" : "members"}. Different models. Shared horizons.<br/>Every published profile brings something to the crew.</p><div class="tm-team-quick-actions" role="group" aria-label="Team actions">${teamActionHtml("rankings", "Rankings", "Explore all published teams in the community standings.", { href: "./teams#tm-rankings-title" })}${teamActionHtml("analytics", "Analytics", "Explore this crew’s published daily usage in UTC.", { href: teamAnchorUrl('tm-analytics'), attributes: { "data-team-anchor": "tm-analytics" } })}${teamPublicShareHtml(team, stats)}<span data-team-manage-slot></span></div><div class="tm-team-membership" data-team-membership hidden></div></div><div class="tm-orbit-visual">${teamMotionVisualHtml()}<span class="tm-orbit-caption">Every provider. One shared horizon.</span></div></section><dl class="tm-public-stats"><div><dt>Members in the crew</dt><dd>${fmtNum(team.memberCount)}</dd></div><div><dt>Published profiles</dt><dd>${fmtNum(stats.publishedProfiles)}</dd></div><div><dt>All-time tokens</dt><dd>${fmtTokens(stats.tokens)}</dd></div><div><dt>Providers used</dt><dd>${teamProviders(stats).length}</dd></div></dl>${teamDetailAnalyticsHtml(stats)}<section class="tm-team-insights"><div><h2>Providers in the crew.</h2><p>All-time reported model usage from published profiles.</p>${teamProviderInstrumentHtml(row)}<p class="tm-reported-cost"><span>Shared cost estimate</span><strong>${fmtCost(stats.cost)}</strong></p><p class="tm-profile-note">Includes only cost estimates members chose to share.</p></div><div><h2>Meet the builders.</h2><p>All-time contributions from the crew’s published profiles.</p>${teamContributionsHtml(row) || teamProfilesHtml(row, true)}${!stats.publishedProfiles ? '<p class="tm-muted">Your first public profile will bring this page to life. Members can install the app and choose what to publish.</p><a class="tm-text-action" href="/#install">Get Token Horizon ' + TEAM_ARROW + '</a>' : `<button type="button" class="tm-text-action" data-team-profile-rankings>View all published profiles ${TEAM_ARROW}</button>`}</div></section><p class="tm-board-note">Membership is saved to each person’s account. Token totals reflect published profiles. Private prompts and local traces stay private.</p></article>`;
-    syncDiscoveryMetadata(); mountTeamMotion(); wireProfile(); wireTeamPublicShare(team); wireTeamAnchors(); wireTeamHistory(stats); wireTeamProviderInstruments();
+    const profiles = reportedTeamCount(stats.publishedProfiles) ?? reportedTeamCount(stats.members);
+    $("#view").innerHTML = `<article class="tm-page tm-team-page">${teamProfileBackHtml()}${teamProfileHeaderHtml(team, stats, profiles)}${teamProfileActivityHtml(team, stats, profiles)}</article>`;
+    syncDiscoveryMetadata(); mountTeamMotion(); wireProfile(); wireTeamPublicShare(team); wireTeamAnchors(); wireTeamHistory(stats); wireTeamBreakdown(stats); wireTeamProviderInstruments();
+    if (retry) {
+      wireCharts(); mountCharts();
+      if (document.activeElement === document.body) {
+        if (location.hash === "#tm-analytics") restoreTeamAnchor();
+        else $("#tm-profile-name").focus({ preventScroll: true });
+      }
+    }
     const ranking = $("[data-team-profile-rankings]");
     if (ranking) ranking.onclick = () => { state.teamFilter = id; state.leagueFilter = "all"; state.search = ""; if (state.period !== "all") { state.period = "all"; state.data = null; state.dataSig = ""; } navigate("leaderboard"); };
     if (isGoogleSessionValid()) {
       const session = state.googleSession;
       api("/api/account/team", { headers: googleHeaders(), cache: "no-store" }).then(account => {
-        if (!current() || state.googleSession !== session || !(account.teams || [account.team]).some(team => team?.id === id)) return;
+        if (!current() || state.teamId !== id || state.googleSession !== session || !(account.teams || [account.team]).some(team => team?.id === id)) return;
         const membership = $("[data-team-membership]");
         membership.hidden = false;
-        membership.innerHTML = `<span>${TEAM_CHECK}You’re part of this crew.</span>`;
+        membership.innerHTML = `<span>${TEAM_CHECK}You’re a member</span>${account.allocation ? '<button type="button" class="tm-text-action" data-team-allocation>Usage allocation</button>' : ''}`;
+        const allocation = membership.querySelector('[data-team-allocation]');
+        if (allocation) allocation.onclick = () => openInviteFriends(id, true);
         $("[data-team-manage-slot]").innerHTML = teamActionHtml("crew", "Your crew", (account.teams || [account.team]).find(team => team?.id === id)?.role === "owner" ? "Invite friends, edit the team icon and manage your crew." : "View your membership and the people in your crew.", { attributes: { "data-team-manage": "" } });
         $("[data-team-manage]").onclick = () => openInviteFriends(id);
       }).catch(() => {});
     }
   } catch (error) {
-    if (!current()) return;
+    if (!current() || state.teamId !== id) return;
     state.teamDetail = null;
-    $("#view").innerHTML = `<article class="tm-page"><section class="tm-error" role="alert"><div><h1>${error.status === 404 ? "This crew couldn’t be found." : "The team page couldn’t load."}</h1><p>${esc(error.message)}</p></div><button type="button" id="tm-retry">Try again</button></section><a href="./teams#tm-rankings-title" class="tm-text-action">Explore teams ${TEAM_ARROW}</a></article>`;
-    $("#tm-retry").onclick = () => { clearApiCache(); render(); };
+    const missing = error.status === 404;
+    $("#view").innerHTML = `<article class="tm-page tm-team-page">${teamProfileBackHtml()}<section class="tm-profile-empty" role="alert">
+      <h1 tabindex="-1">${missing ? "Team profile not found" : "Couldn’t load this team profile"}</h1>
+      <p>${missing ? "Check the link or find the team in the standings." : "Try loading the profile again."}</p>
+      ${missing ? "" : '<button type="button" class="tm-text-action" id="tm-retry">Try again</button>'}</section></article>`;
+    const button = $("#tm-retry");
+    if (retry && document.activeElement === document.body) (button || $(".tm-profile-empty h1")).focus();
+    if (button) button.onclick = () => {
+      $("#view").innerHTML = teamLandingLoadingHtml();
+      renderTeamLanding(current, true);
+    };
   }
 }
 
@@ -5646,12 +5902,14 @@ function teamsRowsHtml(teams) {
   const query = teamLeaderboardView.search.trim().toLocaleLowerCase();
   const rows = teams.filter(team => !query || [team.team, ...(team.users || []).map(user => user.handle)].some(value => String(value).toLocaleLowerCase().includes(query)));
   const ranking = new Map(teams.map((team, index) => [teamKey(team), index + 1]));
-  rows.sort((a, b) => teamLeaderboardView.sort === "profiles" ? b.members - a.members || b.tokens - a.tokens : teamLeaderboardView.sort === "name" ? String(a.team).localeCompare(String(b.team)) || b.tokens - a.tokens : b.tokens - a.tokens);
+  if (teamLeaderboardView.sort === "profiles") rows.sort((a, b) => b.members - a.members);
+  if (teamLeaderboardView.sort === "name") rows.sort((a, b) => String(a.team).localeCompare(String(b.team)));
   if (!rows.length) return `<div class="tm-no-results" role="status"><h3>No matching teams</h3><p>Try a team name or a published profile’s handle.</p><button type="button" class="tm-clear-search">Clear search</button></div>`;
   return `<ol class="tm-ranking" aria-label="Team rankings">${rows.map(team => {
-    const rank = ranking.get(teamKey(team)), id = "tm-details-" + rank, expanded = teamLeaderboardView.expanded.has(teamKey(team));
+    const position = ranking.get(teamKey(team)), rank = team.tokens === null ? null : position;
+    const id = "tm-details-" + position, expanded = teamLeaderboardView.expanded.has(teamKey(team));
     const topProviders = teamProviders(team).slice(0, 3);
-    return `<li class="tm-row${rank === 1 ? " tm-row-leading" : ""}"><button type="button" class="tm-row-summary" data-team-expand="${esc(teamKey(team))}" aria-expanded="${expanded}" aria-controls="${id}"><span class="tm-rank"><span class="tm-visually-hidden">Rank </span>${String(rank).padStart(2, "0")}</span><span class="tm-team-name"><strong>${teamLogoHtml(team, "tm-row-icon")}${teamDisplayName(team.team)}</strong><span>${team.memberCount != null ? fmtNum(team.memberCount) + " members · " : ""}${fmtNum(team.members)} published profile${team.members === 1 ? "" : "s"}</span></span><span class="tm-row-providers" aria-hidden="true">${topProviders.map(([provider]) => `<span class="tm-provider-mark">${providerLogo(provider, 19)}</span>`).join("")}</span><span class="tm-row-tokens"><strong>${fmtTokens(team.tokens)}</strong><span>all-time tokens</span></span><svg class="tm-expand-icon" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg></button><section class="tm-row-details" id="${id}" aria-label="${esc(team.team)} details"${expanded ? "" : " hidden"}><div><h3>Provider mix</h3>${teamProviderMixHtml(team)}</div><div><h3>Published profiles</h3>${teamProfilesHtml(team)}${teamIdentity(team) ? `<a class="tm-text-action" href="/t/${teamIdentity(team)}#tm-analytics" data-team-page="${teamIdentity(team)}">Open team analytics ${TEAM_ARROW}</a>` : ""}<p class="tm-reported-cost"><span>Shared cost estimate</span><strong>${fmtCost(team.cost)}</strong></p><button type="button" class="tm-view-team" data-team-ranking="${esc(team.teamId || team.team)}">View individual rankings <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button></div></section></li>`;
+    return `<li class="tm-row${rank === 1 ? " tm-row-leading" : ""}"><button type="button" class="tm-row-summary" data-team-expand="${esc(teamKey(team))}" aria-expanded="${expanded}" aria-controls="${id}"><span class="tm-rank"><span class="tm-visually-hidden">${rank === null ? "Unranked " : "Rank "}</span>${rank === null ? "—" : String(rank).padStart(2, "0")}</span><span class="tm-team-name"><strong>${teamLogoHtml(team, "tm-row-icon")}${teamDisplayName(team.team)}</strong><span>${team.memberCount != null ? fmtNum(team.memberCount) + " members · " : ""}${fmtNum(team.members)} published profile${team.members === 1 ? "" : "s"}</span></span><span class="tm-row-providers" aria-hidden="true">${topProviders.map(([provider]) => `<span class="tm-provider-mark">${providerLogo(provider, 19)}</span>`).join("")}</span><span class="tm-row-tokens"><strong>${team.tokens === null ? "—" : fmtTokens(team.tokens)}</strong><span>${teamLifetimeLabel(team)}</span></span><svg class="tm-expand-icon" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg></button><section class="tm-row-details" id="${id}" aria-label="${esc(team.team)} details"${expanded ? "" : " hidden"}><div><h3>Provider mix</h3>${teamProviderMixHtml(team)}</div><div><h3>Published profiles</h3>${teamProfilesHtml(team)}${teamIdentity(team) ? `<a class="tm-text-action" href="/t/${teamIdentity(team)}#tm-analytics" data-team-page="${teamIdentity(team)}">Open team analytics ${TEAM_ARROW}</a>` : ""}<p class="tm-reported-cost"><span>Shared cost estimate</span><strong>${fmtCost(team.cost)}</strong></p><button type="button" class="tm-view-team" data-team-ranking="${esc(team.teamId || team.team)}">View individual rankings <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button></div></section></li>`;
   }).join("")}</ol>`;
 }
 async function renderTeams(current = () => true) {
@@ -5660,9 +5918,13 @@ async function renderTeams(current = () => true) {
   if (!current()) return;
   // Unassigned is an aggregate of independent profiles, not a community team.
   // Canonical team IDs remain distinct from legacy groups with identical names.
-  const teams = (p.teams || []).filter(team => team.teamId || team.team !== "Unassigned").map(team => ({ ...team, tokens: Math.max(0, Number(team.tokens) || 0), cost: Math.max(0, Number(team.cost) || 0), members: Math.max(0, Number(team.members) || 0) })).sort((a, b) => b.tokens - a.tokens);
-  const totalTokens = teams.reduce((sum, team) => sum + team.tokens, 0), totalProfiles = teams.reduce((sum, team) => sum + team.members, 0), leader = teams[0];
-  $("#view").innerHTML = `<article class="tm-page">${teamsHeroHtml()}<div class="team-invite-banner" hidden><div><strong>Bring your friends into orbit.</strong><span>Share an invite link. Friends join your team after signing in.</span></div>${teamActionHtml("invite", "Invite friends", "Open your crew to manage membership and invitation links.", { className: "tm-invite-button", attributes: { "data-invite-friends": "" } })}</div>${state.providersError ? `<section class="tm-error" id="tm-analytics" tabindex="-1" role="alert"><div><h2 id="tm-rankings-title" tabindex="-1">Team data couldn’t load.</h2><p>${esc(state.providersError)}</p></div><button type="button" id="tm-retry">Try again</button></section>` : ""}${leader ? `<section class="tm-leader" aria-label="Leading team"><div class="tm-leader-rank"><span>Rank</span><strong>01</strong></div><div class="tm-leader-team"><div class="tm-leader-identity">${teamLogoHtml(leader)}<h2>${teamNameHtml(leader)}</h2></div><p>Leading the community with ${fmtNum(leader.members)} published profile${leader.members === 1 ? "" : "s"}.</p>${teamProfilesHtml(leader, true)}</div><div class="tm-leader-usage"><strong>${fmtTokens(leader.tokens)}</strong><span>all-time tokens</span><p>${totalTokens ? Math.round(leader.tokens / totalTokens * 100) : 0}% of published team usage</p></div></section>` : ""}${teams.length ? `<dl class="tm-community-stats"><div><dt>Published teams</dt><dd>${fmtNum(teams.length)}</dd></div><div><dt>Profile memberships</dt><dd>${fmtNum(totalProfiles)}</dd></div><div><dt>Team token contributions</dt><dd>${fmtTokens(totalTokens)}</dd></div></dl><section class="tm-board" aria-labelledby="tm-rankings-title"><div class="tm-board-head"><div><h2 id="tm-rankings-title" tabindex="-1">The team standings</h2><p>All-time totals from public profiles. Expand a team to explore its usage.</p></div><div class="tm-controls"><label class="tm-search"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><span class="tm-visually-hidden">Search teams or profiles</span><input type="search" id="tm-search" value="${esc(teamLeaderboardView.search)}" placeholder="Find a team or profile…" autocomplete="off"/></label><label class="tm-sort"><span class="tm-visually-hidden">Sort teams</span><select id="tm-sort"><option value="tokens"${teamLeaderboardView.sort === "tokens" ? " selected" : ""}>Total tokens</option><option value="profiles"${teamLeaderboardView.sort === "profiles" ? " selected" : ""}>Published profiles</option><option value="name"${teamLeaderboardView.sort === "name" ? " selected" : ""}>Team name</option></select></label></div></div><div id="tm-rows">${teamsRowsHtml(teams)}</div><p class="tm-board-note">Ranks use all-time token totals. Profiles can belong to several teams; combined team totals include their usage in each team. Unpublished members contribute no usage.</p></section>${teamsAnalyticsHtml(teams)}` : !state.providersError ? `<section class="tm-empty" id="tm-analytics" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17"/><path d="M7 24h34M17 20a7 7 0 0 1 14 0m-18 13c3-7 19-7 22 0"/></svg><h2 id="tm-rankings-title" tabindex="-1">Your crew could be first.</h2><p>Create a team, invite your friends, and publish your usage to start climbing together.</p><button type="button" class="tm-invite-button" data-team-empty-invite>Create your team</button></section>` : ""}</article>`;
+  const teams = (p.teams || []).filter(team => team.teamId || team.team !== "Unassigned")
+    .map(team => ({ ...team, tokens: teamLifetimeTokens(team), cost: Math.max(0, Number(team.cost) || 0), members: Math.max(0, Number(team.members) || 0) }))
+    .sort((a, b) => (b.tokens ?? -1) - (a.tokens ?? -1));
+  const leader = teams.find(team => team.tokens !== null);
+  const totalTokens = teams.reduce((sum, team) => sum + (team.tokens ?? 0), 0);
+  const totalProfiles = teams.reduce((sum, team) => sum + team.members, 0);
+  $("#view").innerHTML = `<article class="tm-page">${teamsHeroHtml()}<div class="team-invite-banner" hidden><div><strong>Your teams</strong><span>Manage memberships and how your usage is allocated.</span></div><button type="button" class="tm-text-action" data-directory-allocation hidden>Usage allocation</button>${teamActionHtml("invite", "Invite friends", "Open your crew to manage membership and invitation links.", { className: "tm-invite-button", attributes: { "data-invite-friends": "" } })}</div>${state.providersError ? `<section class="tm-error" id="tm-analytics" tabindex="-1" role="alert"><div><h2 id="tm-rankings-title" tabindex="-1">Team data couldn’t load.</h2><p>${esc(state.providersError)}</p></div><button type="button" id="tm-retry">Try again</button></section>` : ""}${leader ? `<section class="tm-leader" aria-label="Leading team"><div class="tm-leader-rank"><span>Rank</span><strong>01</strong></div><div class="tm-leader-team"><div class="tm-leader-identity">${teamLogoHtml(leader)}<h2>${teamNameHtml(leader)}</h2></div><p>Leading the community with ${fmtNum(leader.members)} published profile${leader.members === 1 ? "" : "s"}.</p>${teamProfilesHtml(leader, true)}</div><div class="tm-leader-usage"><strong>${fmtTokens(leader.tokens)}</strong><span>${teamLifetimeLabel(leader)}</span>${totalTokens ? `<p>${Math.round(leader.tokens / totalTokens * 100)}% of reported team contributions</p>` : ""}</div></section>` : ""}${teams.length ? `<dl class="tm-community-stats"><div><dt>Published teams</dt><dd>${fmtNum(teams.length)}</dd></div><div><dt>${p.teamUsage ? "Unique published profiles" : "Profile memberships"}</dt><dd>${fmtNum(p.teamUsage?.members ?? totalProfiles)}</dd></div><div><dt>Team token contributions</dt><dd>${leader ? fmtTokens(totalTokens) : "—"}</dd></div>${p.teamUsage ? `<div><dt>Unique team tokens</dt><dd>${teamLifetimeTokens(p.teamUsage) === null ? "—" : fmtTokens(p.teamUsage.tokens)}</dd></div>` : ""}</dl><section class="tm-board" aria-labelledby="tm-rankings-title"><div class="tm-board-head"><div><h2 id="tm-rankings-title" tabindex="-1">The team standings</h2><p>All-time totals from public profiles. Expand a team to explore its usage.</p></div><div class="tm-controls"><label class="tm-search"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><span class="tm-visually-hidden">Search teams or profiles</span><input type="search" id="tm-search" value="${esc(teamLeaderboardView.search)}" placeholder="Find a team or profile…" autocomplete="off"/></label><label class="tm-sort"><span class="tm-visually-hidden">Sort teams</span><select id="tm-sort"><option value="tokens"${teamLeaderboardView.sort === "tokens" ? " selected" : ""}>Total tokens</option><option value="profiles"${teamLeaderboardView.sort === "profiles" ? " selected" : ""}>Published profiles</option><option value="name"${teamLeaderboardView.sort === "name" ? " selected" : ""}>Team name</option></select></label></div></div><div id="tm-rows">${teamsRowsHtml(teams)}</div><p class="tm-board-note">Ranks use reported all-time allocations. Teams without a lifetime report are unranked. Full sharing can credit the same tokens to several teams.</p></section>${teamsAnalyticsHtml(teams)}` : !state.providersError ? `<section class="tm-empty" id="tm-analytics" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17"/><path d="M7 24h34M17 20a7 7 0 0 1 14 0m-18 13c3-7 19-7 22 0"/></svg><h2 id="tm-rankings-title" tabindex="-1">Your crew could be first.</h2><p>Create a team, invite your friends, and publish your usage to start climbing together.</p><button type="button" class="tm-invite-button" data-team-empty-invite>Create your team</button></section>` : ""}</article>`;
   const paintRows = () => {
     $("#tm-rows").innerHTML = teamsRowsHtml(teams);
     wireRows();
@@ -5704,6 +5966,8 @@ async function renderTeams(current = () => true) {
     api("/api/account/team", { headers: googleHeaders(), cache: "no-store" }).then(account => {
       if (!current() || session !== state.googleSession || !account.team) return;
       $(".team-invite-banner").hidden = false;
+      const allocation = $("[data-directory-allocation]");
+      if (allocation && account.allocation) { allocation.hidden = false; allocation.onclick = () => openInviteFriends(account.team.id, true); }
       const teams = account.teams || [account.team];
       $(".team-invite-banner strong").textContent = teams.length > 1 ? `${teams.length} teams` : account.team.name;
       $$("[data-team-hero-invite]").forEach(button => updateTeamAction(button, "Your crew", "Choose a team to manage your membership and invites, or create another team.", "crew"));

@@ -130,6 +130,7 @@ async function openTeam(f) {
 async function ownerManager(f) {
   await f.page.waitForFunction(() => state.googleSession?.serverSession);
   await f.page.evaluate(() => openInviteFriends());
+  await f.page.locator('dialog [data-ti-disclosure="icon"]').click();
   await f.page.locator('dialog [data-ti-logo]').waitFor();
   await f.page.waitForFunction(() => !document.querySelector('dialog .ti-manager-body')?.hasAttribute('aria-busy'));
 }
@@ -241,7 +242,21 @@ try {
   console.log('Team flow: public landing, share disclosure and icon manager fit mobile in both palettes…');
   for (const width of screenshots ? [320, 390, 1440] : [320, 390]) for (const colorScheme of ['light', 'dark']) {
     const f = await fixture({ width, colorScheme, signedIn: 'owner' }); await openTeam(f);
-    await f.page.locator('.tm-share-panel summary').click(); await settled(f.page);
+    await f.page.locator('[data-team-manage]').waitFor();
+    const share = f.page.locator('.tm-share-panel summary');
+    const toolbarPosition = () => share.evaluate(summary => {
+      const box = summary.getBoundingClientRect(), group = summary.closest('[role=group]').getBoundingClientRect();
+      return [box.x - group.x, box.y - group.y];
+    });
+    assert.equal(await f.page.locator('[data-team-share-image]').getAttribute('src'), null);
+    const closedPosition = await toolbarPosition();
+    await share.click(); await settled(f.page);
+    const openPosition = await toolbarPosition();
+    assert(openPosition.every((value, index) => Math.abs(value - closedPosition[index]) < 1), 'Opening Share keeps its trigger in the same toolbar slot');
+    if (width <= 700) {
+      const totals = await f.page.locator('.tm-public-stats').boundingBox(), artwork = await f.page.locator('.tm-orbit-visual').boundingBox();
+      assert(totals.y + totals.height <= artwork.y, 'A phone shows the public usage totals before the eclipse');
+    }
     assert.equal(await f.page.evaluate(() => document.documentElement.dataset.theme), colorScheme);
     const overflow = await f.page.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: innerWidth, hero: document.querySelector('.tm-orbit-hero').getBoundingClientRect().right, share: document.querySelector('.tm-share-body').scrollWidth, shareWidth: document.querySelector('.tm-share-body').clientWidth }));
     assert(overflow.document <= width + 1 && overflow.hero <= width + 1 && overflow.share <= overflow.shareWidth + 1, `${width}px ${colorScheme} public team/share overflow: ${JSON.stringify(overflow)}`);

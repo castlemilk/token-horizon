@@ -295,6 +295,225 @@ describe('Account team invites', () => {
     assert.equal((await call('/api/account/team', friend)).data.team.memberCount, 2);
   });
 
+  it('applies an account split to existing and future usage, models, history and rankings', async () => {
+    const { call, token } = await teamFixture();
+    const owner = await token('allocator'), peer = await token('team-peer');
+    const first = (await call('/api/team/invites', owner, { name: 'Atlas' })).data;
+    const second = (await call('/api/team/invites', owner, { name: 'Beacon', create: true })).data;
+    const a = first.team.id, b = second.team.id;
+    const day = Math.floor(Date.now() / 86400000) * 86400;
+    const publish = { handle: 'pilot', tokensAll: 1001, tokensToday: 101, tokens7d: 301, costAll: 10,
+      breakdown: { models: [{ model: 'common', provider: 'openai', tokensAll: 501 }, { model: 'common', provider: 'anthropic', tokensAll: 400 }],
+        daily: [{ day, tokens: 101 }], modelHistory: [{ model: 'common', provider: 'openai', points: [{ day, tokens: 51 }] }],
+        sessions: [{ title: 'EXCLUDED_CONTENT' }] } };
+    await call('/api/leaderboard', owner, publish);
+    await call('/api/team/join', peer, { token: first.invites[0].token });
+    await call('/api/leaderboard', peer, { handle: 'peer', tokensAll: 700 });
+    const directory = async () => (await call('/api/teams')).data;
+    const detail = async id => (await call('/api/team/' + id)).data.stats;
+    const mirror = await directory();
+    assert.equal(mirror.teams.reduce((sum, team) => sum + team.tokens, 0), 2702);
+    assert.equal(mirror.teamUsage.tokens, 1701);
+    assert.equal(mirror.teamUsage.members, 2);
+    assert.equal(mirror.teamUsage.daily[0].tokens, 101);
+
+    const save = await call('/api/team/allocation', owner, { revision: second.allocation.revision,
+      mode: 'split', percentages: { [a]: 60, [b]: 40 } });
+    assert.equal(save.status, 200);
+    assert.equal(save.response.headers.get('Cache-Control'), 'private, no-store');
+    const [left, right] = await Promise.all([detail(a), detail(b)]);
+    assert.equal(left.tokens + right.tokens, 1701);
+    assert.equal(left.tokens7d + right.tokens7d, 301);
+    assert.equal(left.tokensToday + right.tokensToday, 101);
+    assert.equal(left.cost, 6);
+    assert.equal(right.cost, 4);
+    assert.equal(left.tokens, 1301);
+    assert.equal(right.tokens, 400);
+    assert.equal(left.recentWindowProfiles.today, 1);
+    assert.equal(left.daily[0].tokens + right.daily[0].tokens, 101);
+    for (const stats of [left, right]) {
+      assert.equal(stats.users.reduce((sum, u) => sum + u.tokensAll, 0), stats.tokens);
+      assert.equal(stats.models.reduce((sum, m) => sum + m.tokens, stats.unattributedTokens), stats.tokens);
+      assert.equal(stats.providerHistory.points[0].total, stats.daily[0].tokens);
+      for (const user of stats.users) assert.equal(user.models.reduce((sum, m) => sum + m.tokens, user.unattributedTokens), user.tokensAll);
+      assert.doesNotMatch(JSON.stringify(stats), /EXCLUDED_CONTENT|percentages|revision|identityId|ownerId/);
+    }
+    assert.equal(left.providers.openai + right.providers.openai, 501);
+    assert.equal(left.providers.anthropic + right.providers.anthropic, 400);
+    assert.equal((await directory()).teamUsage.tokens, 1701);
+    assert.equal((await call('/api/providers')).data.teamUsage.tokens, 1701);
+    const personal = (await call('/api/leaderboard?period=all')).data;
+    assert.equal(personal.kpis.totalTokens, 1701);
+    assert.equal(personal.leaderboard[0].score, 1001);
+    const teamBoard = (await call('/api/leaderboard?period=all&team=' + a)).data;
+    assert.deepEqual(teamBoard.leaderboard.map(row => [row.entry.handle, row.score]), [['peer', 700], ['pilot', 601]]);
+    assert.equal((await call('/api/user/pilot')).data.teamRank, 2);
+    assert.equal((await call('/api/user/pilot')).data.teamRanks.find(row => row.id === b).rank, 1);
+
+    const partial = { mode: 'split', percentages: { [a]: 25, [b]: 0 }, revision: save.data.allocation.revision };
+    assert.equal((await call('/api/team/allocation', owner, partial)).status, 200);
+    await call('/api/leaderboard', owner, { handle: 'second-profile', tokensAll: 100, topModel: 'label-only' });
+    const current = await directory();
+    assert.equal((await detail(b)).tokens, 0);
+    assert.equal(current.teamUsage.tokens, 975);
+    assert.equal((await detail(a)).users.find(row => row.handle === 'second-profile').unattributedTokens, 25);
+    assert.equal((await call('/api/leaderboard?period=all')).data.kpis.totalTokens, 1801);
+    const allocation = (await call('/api/account/team', owner)).data.allocation;
+    assert.equal((await call('/api/team/allocation', owner, { mode: 'all', revision: allocation.revision })).status, 200);
+    assert.equal((await detail(b)).tokens, 1101);
+  });
+
+  it('binds allocation edits to the account and membership revision and preserves splits on join and leave', async () => {
+    const { call, token } = await teamFixture();
+    const owner = await token('policy-owner'), friend = await token('policy-friend');
+    const a = (await call('/api/team/invites', owner, { name: 'Atlas' })).data;
+    const b = (await call('/api/team/invites', owner, { name: 'Beacon', create: true })).data;
+    const joined = (await call('/api/team/join', friend, { token: a.invites[0].token })).data;
+    const draft = { revision: joined.allocation.revision, mode: 'split', percentages: { [a.team.id]: 60 } };
+    assert.equal((await call('/api/team/allocation', '', draft)).status, 401);
+    assert.equal((await call('/api/team/allocation', owner, draft)).status, 409);
+    for (const values of [{}, { [b.team.id]: 25 }, { [a.team.id]: -1 }, { [a.team.id]: 101 }, { [a.team.id]: 1.5 }, { [a.team.id]: '30' }]) {
+      assert.equal((await call('/api/team/allocation', friend, { ...draft, percentages: values })).status, 400);
+    }
+    const race = await Promise.all([60, 61].map(n => call('/api/team/allocation', friend, { ...draft, percentages: { [a.team.id]: n } })));
+    assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+    const saved = race.find(r => r.status === 200).data.allocation;
+    const another = (await call('/api/team/join', friend, { token: b.invites[0].token })).data.allocation;
+    assert.deepEqual(another.percentages, { ...saved.percentages, [b.team.id]: 0 });
+    assert.equal((await call('/api/team/allocation', friend, { mode: 'all', revision: saved.revision })).status, 409);
+    assert.equal((await call('/api/team/allocation', friend, { mode: 'split', revision: another.revision,
+      percentages: { [a.team.id]: 80, [b.team.id]: 30 } })).status, 400);
+    const left = (await call('/api/team/leave', friend, { teamId: a.team.id })).data.allocation;
+    assert.deepEqual(left.percentages, { [b.team.id]: 0 });
+    const rejoined = (await call('/api/team/join', friend, { token: a.invites[0].token })).data.allocation;
+    assert.deepEqual(rejoined.percentages, { [b.team.id]: 0, [a.team.id]: 0 });
+  });
+
+  it('retains unknown and conflicting model attribution, bounds detail and keeps the remainder exact', async () => {
+    const { call, token } = await teamFixture();
+    const owner = await token('model-coverage');
+    const id = (await call('/api/team/invites', owner, { name: 'Coverage' })).data.team.id;
+    await call('/api/leaderboard', owner, { handle: 'without-models', tokensAll: 120, topModel: 'label-only' });
+    await call('/api/leaderboard', owner, { handle: 'overlap', tokensAll: 10,
+      breakdown: { models: [{ provider: 'openai', model: 'over-count', tokensAll: 30 }] } });
+    await call('/api/leaderboard', owner, { handle: 'known', tokensAll: 100, breakdown: {
+      models: Array.from({ length: 20 }, (_, i) => ({ provider: 'openai', model: 'm' + i, tokensAll: 5 })) } });
+    const stats = (await call('/api/team/' + id)).data.stats;
+    assert.equal(stats.tokens, 230);
+    assert.equal(stats.unattributedTokens, 130);
+    assert.equal(stats.models.length, 12);
+    assert.equal(stats.otherModelTokens, 40);
+    assert.equal(stats.users.find(u => u.handle === 'known').otherModelTokens, 40);
+    assert.equal(stats.providers.openai, 100);
+    assert.equal((await call('/api/user/without-models')).data.entry.breakdown.models.length, 0);
+  });
+
+  it('preserves explicit model reports that match the shape of a legacy inferred row', async () => {
+    const scalars = { tokensToday: 1, tokensAll: 20, costToday: 0, costAll: 0 };
+    const breakdown = { totalSessions: 1,
+      models: [{ ...scalars, provider: 'openai', model: 'reported-model', sharePercent: 100 }],
+      tools: [{ ...scalars, tool: 'openai' }] };
+    const env = createMultiKeyEnv([
+      { handle: 'older', team: 'Legacy team', ...scalars, breakdown },
+      { handle: 'explicit', team: 'Legacy team', ...scalars, modelUsageSource: 'reported', breakdown }
+    ]);
+    const data = await (await worker.fetch(req('/api/teams'), env)).json();
+    assert.equal(data.teamUsage.tokens, 40);
+    assert.equal(data.teamUsage.providers.openai, 20);
+    const profile = async handle => (await (await worker.fetch(req('/api/user/' + handle), env)).json()).entry;
+    assert.deepEqual((await profile('older')).breakdown.models, []);
+    assert.equal((await profile('explicit')).breakdown.models[0].tokensAll, 20);
+  });
+
+  it('keeps an omitted team week distinct from a reported zero in both leaderboard paths', async () => {
+    const { token, call } = await teamFixture();
+    const subject = await token('windows');
+    const { team } = (await call('/api/team/invites', subject, { name: 'Windows' })).data;
+    await call('/api/leaderboard', subject, { handle: 'sparse', tokensAll: 100, tokensToday: 8 });
+    await call('/api/leaderboard', subject, { handle: 'zero', tokensAll: 10, tokens7d: 0 });
+    const scoped = (await call('/api/leaderboard?period=week&team=' + team.id)).data;
+    assert.equal(scoped.leaderboard.find(row => row.entry.handle === 'sparse').scoreFormatted, '—');
+    assert.equal(scoped.leaderboard.find(row => row.entry.handle === 'zero').scoreFormatted, '0');
+    const all = (await call('/api/leaderboard?period=week')).data;
+    assert.equal(all.leaderboard.find(row => row.entry.handle === 'sparse').teamUsage[team.id].scoreFormatted, '—');
+    const { stats } = (await call('/api/team/' + team.id)).data;
+    assert.equal(stats.tokens7d, 0);
+    assert.equal(stats.recentWindowProfiles.week, 1);
+  });
+
+  it('shares single-token UTC days fairly and reconciles their provider and rolling totals', async () => {
+    const { token, call } = await teamFixture();
+    const owner = await token('daily-rounding');
+    const a = (await call('/api/team/invites', owner, { name: 'A' })).data.team.id;
+    const b = (await call('/api/team/invites', owner, { name: 'B', create: true })).data;
+    await call('/api/team/allocation', owner, { mode: 'split', percentages: { [a]: 50, [b.team.id]: 50 }, revision: b.allocation.revision });
+    const today = Math.floor(Date.now() / 86400000) * 86400;
+    const daily = Array.from({ length: 10 }, (_, i) => ({ day: today - (9 - i) * 86400, tokens: 1 }));
+    await call('/api/leaderboard', owner, { handle: 'pennies', tokensAll: 10, tokensToday: 1, tokens7d: 7,
+      breakdown: { daily, models: [{ provider: 'openai', model: 'unit', tokensAll: 10 }],
+        modelHistory: [{ provider: 'openai', model: 'unit', points: daily }] } });
+    for (const team of [a, b.team.id]) {
+      const stats = (await call('/api/team/' + team)).data.stats;
+      assert.equal(stats.tokens, 5);
+      assert.equal(stats.daily.reduce((sum, p) => sum + p.tokens, 0), 5);
+      assert.equal(stats.daily.at(-1).tokens, stats.tokensToday);
+      assert.equal(stats.daily.slice(-7).reduce((sum, p) => sum + p.tokens, 0), stats.tokens7d);
+      assert.equal(stats.providerHistory.points.reduce((sum, p) => sum + p.total, 0), 5);
+    }
+  });
+
+  it('pages every ranked profile with stable team totals and bounds oversized page requests', async () => {
+    const { env, token, call } = await teamFixture();
+    const owner = await token('large-team');
+    const { team } = (await call('/api/team/invites', owner, { name: 'Studio' })).data;
+    await call('/api/leaderboard', owner, { handle: 'seed', tokensAll: 100, breakdown: {
+      models: [{ provider: 'openai', model: 'example', tokensAll: 50 }] } });
+    const [seed] = await (await env.LEADERBOARD_BUCKET.get('leaderboard.json')).json();
+    await env.LEADERBOARD_BUCKET.put('leaderboard.json', JSON.stringify(Array.from({ length: 52 }, (_, i) =>
+      ({ ...seed, handle: 'person-' + String(i).padStart(2, '0'), tokensAll: 100 + i }))));
+    const url = '/api/team/' + team.id;
+    const first = (await call(url)).data.stats, second = (await call(url + '?profilePage=1')).data.stats;
+    assert.equal(first.publishedProfiles, 52);
+    assert.equal(first.users.length, first.profilePageSize);
+    assert.deepEqual(second.users.map(user => user.handle), ['person-01', 'person-00']);
+    assert.equal(new Set([...first.users, ...second.users].map(user => user.handle)).size, 52);
+    assert.equal(second.tokens, first.tokens);
+    assert.deepEqual(second.models, first.models);
+    assert.equal(second.users[1].models[0].tokens, 50);
+    assert.equal((await call(url + '?profilePage=5000')).data.stats.profilePage, 1);
+    assert.equal((await call(url + '?profilePage=-1')).status, 400);
+  });
+
+  it('uses published lifetime evidence when a client sends only today or only model counts', async () => {
+    const { env, token, call } = await teamFixture();
+    const owner = await token('sparse-lifetime');
+    const { team } = (await call('/api/team/invites', owner, { name: 'Sparse' })).data;
+    env.ASSETS = { async fetch() { return new Response('<html><head></head><body></body></html>'); } };
+    const teamPage = async () => (await worker.fetch(req('/t/' + team.id), env)).text();
+    await call('/api/leaderboard', owner, { handle: 'today-only', tokensToday: 8 });
+    assert.equal((await call('/api/team/' + team.id)).data.stats.tokensFormatted, '—');
+    const before = await teamPage();
+    assert.match(before, /All-time usage hasn.t been reported/i);
+    assert.doesNotMatch(before, /\b0 published tokens/i);
+    await call('/api/leaderboard', owner, { handle: 'models-only', breakdown: {
+      models: [{ provider: 'openai', model: 'example', tokensAll: 21 }] } });
+    const stats = (await call('/api/team/' + team.id)).data.stats;
+    assert.equal(stats.tokens, 21);
+    assert.equal(stats.tokensToday, 8);
+    assert.equal(stats.allTimeProfiles, 1);
+    assert.equal(stats.completeAllTimeProfiles, 0);
+    assert.match(await teamPage(), /21 reported tokens with partial lifetime coverage/i);
+    assert.equal(stats.users.find(user => user.handle === 'today-only').allTimeReported, false);
+    assert.equal(stats.users.find(user => user.handle === 'models-only').partialAllTime, true);
+    assert.equal(stats.models[0].tokens, 21);
+    const board = (await call('/api/leaderboard?period=all&team=' + team.id)).data.leaderboard;
+    assert.equal(board.find(row => row.entry.handle === 'today-only').scoreFormatted, '—');
+    assert.equal(board.find(row => row.entry.handle === 'models-only').score, 21);
+    await call('/api/leaderboard', owner, { handle: 'today-only', tokensAll: 80 });
+    await call('/api/leaderboard', owner, { handle: 'today-only', tokensToday: 12 });
+    assert.equal((await call('/api/team/' + team.id)).data.stats.tokens, 101);
+  });
+
   it('joins several teams additively, including owners, with independent management', async () => {
     const { token, call } = await teamFixture();
     const firstOwner = await token('first-owner'), secondOwner = await token('second-owner'), friend = await token('multi-friend');
@@ -554,7 +773,8 @@ describe('Account team invites', () => {
     const { env, token, call } = await teamFixture();
     const owner = await token('outage-owner');
     const team = (await call('/api/team/invites', owner, { name: 'Available Crew' })).data;
-    await call('/api/leaderboard', owner, { handle: 'outage-profile', tokensAll: 4321 });
+    await call('/api/leaderboard', owner, { handle: 'outage-profile', tokensAll: 4321,
+      breakdown: { models: [{ provider: 'openai', model: 'reported-model', tokensAll: 4321 }] } });
     const originalGet = env.LEADERBOARD_BUCKET.get.bind(env.LEADERBOARD_BUCKET);
     env.LEADERBOARD_BUCKET.get = async key => {
       if (key.startsWith('team-membership/accounts/')) throw new Error('Simulated membership metadata interruption');

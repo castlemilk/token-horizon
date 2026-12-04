@@ -10,6 +10,8 @@ import { addCatalogIntro } from './catalog-intro.js';
 import { handleWorkspaceReports } from './workspace-reports.js';
 import { handleTeamRequest, entryTeams, entryInTeam, applyTeamMemberships, getPublicTeam, getInviteTeam, enrichTeamAggregates, loadTeamLogoDataUri, linkVerifiedOwner } from './team-invites.js';
 import { publicEntry, recipientShare, ownerShare, ownerGroups, ownerActivity } from './profile-projection.js';
+import { copyUsageShare, hasCustomShare, usageShare } from './team-allocation.js';
+import { allocatedCount, publishedCount, teamHistoryEntry, teamLifetimeCoverage, teamReport } from './team-usage.js';
 import { passwordConfigured } from './password-identity.js';
 import { handleBrowserAuth, browserIdentity, identityOwnerId, identityOwns, githubConfigured, sessionsConfigured } from './browser-auth.js';
 import { handleDesktopAuth, desktopPublishIdentity, DesktopAuthError } from './desktop-auth.js';
@@ -464,69 +466,18 @@ function providerHistory(entries, days = 30) {
   return exactProviderHistory(entries, days, { normalizeProvider });
 }
 
-function publishedUsageValue(value) {
-  if (typeof value !== 'number' && typeof value !== 'string') return null;
-  if (typeof value === 'string' && !value.trim()) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+function aggregateTeams(entries, detailId, profilePage) {
+  return teamReport(entries, { normalizeProvider, formatTokens, formatCurrency, detailId, profilePage });
 }
 
-function accumulateTeamDaily(daily, records, start, end) {
-  if (!Array.isArray(records)) return;
-  for (const point of records) {
-    if (!point || typeof point !== 'object' || Array.isArray(point)) continue;
-    const seconds = publishedUsageValue(point.day), tokens = publishedUsageValue(point.tokens);
-    if (seconds === null || tokens === null || tokens < 0) continue;
-    const day = Math.floor(seconds / 86400);
-    if (day < start || day > end) continue;
-    const total = (daily.get(day) || 0) + tokens;
-    if (Number.isFinite(total)) daily.set(day, total);
-  }
-}
-
-function aggregateTeams(entries) {
-  const map = new Map(), end = dayNumber(), start = end - 118;
-  for (const e of entries) for (const membership of entryTeams(e).length ? entryTeams(e) : [null]) {
-    const team = membership?.name || (e.team || "").trim() || "Unassigned";
-    const teamId = membership?.id || e.teamId;
-    const key = teamId ? `id:${teamId}` : `legacy:${team}`;
-    if (!map.has(key)) map.set(key, { team, ...(teamId ? { teamId } : {}), tokens: 0, tokensToday: 0, tokens7d: 0, recentWindowProfiles: { today: 0, week: 0 }, cost: 0, members: 0, providers: {}, users: [], daily: new Map() });
-    const row = map.get(key);
-    row.tokens += e.tokensAll || 0;
-    // Window totals are the profiles' last published values. Provider mix and
-    // shared cost remain all-time; unpublished members contribute no usage.
-    const today = publishedUsageValue(e.tokensToday), week = publishedUsageValue(e.tokens7d);
-    row.tokensToday += today ?? 0;
-    row.tokens7d += week ?? 0;
-    if (today !== null) row.recentWindowProfiles.today += 1;
-    if (week !== null) row.recentWindowProfiles.week += 1;
-    row.cost += e.costAll || 0;
-    row.members += 1;
-    row.users.push({ handle: e.handle, tokensAll: e.tokensAll || 0, avatarUrl: e.avatarUrl || "", avatarStyle: e.avatarStyle || "" });
-    // Only published records enter the bounded UTC history. Missing dates are
-    // not manufactured as zero activity, and an empty array stays unavailable.
-    accumulateTeamDaily(row.daily, e.breakdown?.daily, start, end);
-    for (const m of (e.breakdown && e.breakdown.models) || []) {
-      const p = normalizeProvider(m.provider);
-      row.providers[p] = (row.providers[p] || 0) + (Number(m.tokensAll) || 0);
-    }
-  }
-  return [...map.values()].sort((a, b) => b.tokens - a.tokens).map(r => ({
-    ...r,
-    daily: [...r.daily.entries()].sort((a, b) => a[0] - b[0]).map(([day, tokens]) => ({ day: day * 86400, tokens })),
-    tokensFormatted: formatTokens(r.tokens),
-    costFormatted: formatCurrency(r.cost),
-    users: r.users.sort((a, b) => b.tokensAll - a.tokensAll).slice(0, 6)
-  }));
-}
-
-function teamUsageStats(team, entries) {
+function teamUsageStats(team, entries, profilePage) {
   const peers = entries.filter(entry => entryInTeam(entry, team.id));
-  const row = aggregateTeams(peers).find(row => row.teamId === team.id) || { team: team.name, teamId: team.id, tokens: 0, tokensToday: 0, tokens7d: 0, recentWindowProfiles: { today: 0, week: 0 }, cost: 0, members: 0, providers: {}, users: [], daily: [], tokensFormatted: '0', costFormatted: '$0' };
-  return {
-    ...row, publishedProfiles: row.members, memberCount: team.memberCount,
-    providerHistory: providerHistory(peers, 30)
-  };
+  const { rows } = aggregateTeams(peers, team.id, profilePage);
+  const row = rows[0] || { team: team.name, teamId: team.id, tokens: 0, tokensToday: 0, tokens7d: 0,
+    recentWindowProfiles: { today: 0, week: 0 }, cost: 0, members: 0, providers: {}, users: [],
+    daily: [], models: [], otherModelTokens: 0, unattributedTokens: 0, tokensFormatted: '0', costFormatted: '$0' };
+  return { ...row, publishedProfiles: row.members, memberCount: team.memberCount,
+    providerHistory: providerHistory(peers.map(entry => teamHistoryEntry(entry, team.id)), 30) };
 }
 
 async function getTeamPublicData(env, id) {
@@ -846,7 +797,7 @@ export default {
     }
 
     const teamResponse = await handleTeamRequest(request, env, { parseGoogleAuth, jsonResponse,
-      getTeamStats: async team => teamUsageStats(team, await getEntriesFromR2(env)) });
+      getTeamStats: async (team, page) => teamUsageStats(team, await getEntriesFromR2(env), page) });
     if (teamResponse) return teamResponse;
 
     // Account discovery must use verified ownership, never leaderboard rank
@@ -902,35 +853,26 @@ export default {
       }
 
       const today = dayNumber(), trendDays = calendarDays(7, today);
-      // Sort by chosen period score descending
-      filtered.sort((a, b) => getPeriodScore(b, period) - getPeriodScore(a, period));
+      const scopedRows = filtered.map(entry => {
+        const memberships = entryTeams(entry);
+        const selected = memberships.find(team => team.id === teamFilter);
+        const usage = leaderboardUsage(entry, period, selected, trendDays);
+        const projectionNeeded = team => hasCustomShare(team) || entry.reportedWindows?.[periodTokenField(period)] === false;
+        const custom = teamFilter ? [] : memberships.filter(projectionNeeded);
+        const teamUsage = custom.length ? Object.fromEntries(custom.map(team => [team.id, leaderboardUsage(entry, period, team, trendDays)])) : null;
+        return { entry, usage, teamUsage };
+      }).sort((a, b) => b.usage.score - a.usage.score || (teamFilter ? a.entry.handle.localeCompare(b.entry.handle) : 0));
 
-      const topScore = filtered.length > 0 ? getPeriodScore(filtered[0], period) : 1;
-      const total = filtered.length;
-
-      const ranked = filtered.map((e, idx) => {
+      const topScore = scopedRows[0]?.usage.score || 1;
+      const total = scopedRows.length;
+      const ranked = scopedRows.map(({ entry: e, usage, teamUsage }, idx) => {
         const rank = idx + 1;
-        const score = getPeriodScore(e, period);
-        const cost = getPeriodCost(e, period);
         const percentile = Math.round(((total - rank + 1) / Math.max(total, 1)) * 100);
-        const relPercent = Math.round(Math.min(100, Math.max(1, (score / Math.max(topScore, 1)) * 100)) * 10) / 10;
+        const relPercent = Math.round(usage.score / topScore * 1000) / 10;
         const st = standingFor(e);
-        const oldSnap = nearestSnapshot(e, dayNumber() - 7);
+        const oldSnap = !teamFilter && nearestSnapshot(e, dayNumber() - 7);
         const rankDelta = oldSnap && oldSnap.rank > 0 ? oldSnap.rank - rank : null;
-        const suffix = { today: "Today", week: "7d", all: "All" }[period];
-        const tokens = suffix ? reportedMetric(e, "tokens" + suffix) : null;
-        const periodRequests = suffix ? reportedMetric(e, "requests" + suffix) : null;
-        const periodInput = suffix ? reportedMetric(e, "inputTokens" + suffix) : null;
-        const periodOutput = suffix ? reportedMetric(e, "outputTokens" + suffix) : null;
-        const recent = new Map();
-        for (const list of [e.breakdown?.history, e.breakdown?.daily]) {
-          if (!Array.isArray(list)) continue;
-          for (const p of list) {
-            const count = publishedCount(p?.tokens);
-            if (count !== null) recent.set(Math.floor(p.day / 86400) * 86400, count);
-          }
-        }
-        const trend7d = trendDays.map(day => recent.get(day) ?? null);
+
         let badge = `#${rank}`;
         if (rank === 1) badge = "🥇 1st";
         else if (rank === 2) badge = "🥈 2nd";
@@ -941,9 +883,8 @@ export default {
           rank,
           badge,
           percentile,
-          score,
-          scoreFormatted: suffix && tokens === null ? "—" : formatTokens(score),
-          costFormatted: suffix ? formatCurrency(cost) : "—",
+          ...usage,
+          ...(teamUsage && { teamUsage }),
           relativePercent: relPercent,
           league: st.league,
           leagueTitle: st.leagueTitle,
@@ -953,11 +894,6 @@ export default {
           mmrToNext: st.mmrToNext,
           efficiency: efficiencyFor(e),
           rankDelta7d: rankDelta,
-          avgPerRequest: tokens !== null && periodRequests > 0 && e.reportedWindows?.["requestPair" + suffix] !== false ? Math.round(tokens / periodRequests) : null,
-          inputFormatted: periodInput !== null ? formatTokens(periodInput) : "",
-          outputFormatted: periodOutput !== null ? formatTokens(periodOutput) : "",
-          requestsFormatted: periodRequests !== null ? String(periodRequests) : "",
-          trend: trend7d.filter(value => value !== null), trend7d,
           entry: leaderboardEntry(e, full)
         };
       });
@@ -1057,22 +993,19 @@ export default {
       const oldSnap = nearestSnapshot(entry, dayNumber() - 7);
       const rankDelta7d = oldSnap && oldSnap.rank > 0 ? oldSnap.rank - rankToday : null;
 
-      // Team peers: rank within the same team by all-time tokens.
-      let teamRank = null;
-      let teamTotal = 0;
-      if (entry.team) {
-        const teamPeers = entries
-          .filter(e => entry.teamId ? entryInTeam(e, entry.teamId) : !e.teamId && (e.team || "").toLowerCase() === entry.team.toLowerCase())
-          .sort((a, b) => (b.tokensAll || 0) - (a.tokensAll || 0));
-        teamTotal = teamPeers.length;
-        const idx = teamPeers.findIndex(e => e.handle.toLowerCase() === clean);
-        teamRank = idx !== -1 ? idx + 1 : null;
-      }
-
-      const teamRanks = entryTeams(entry).map(team => {
-        const peers = entries.filter(peer => entryInTeam(peer, team.id)).sort((a, b) => (b.tokensAll || 0) - (a.tokensAll || 0));
-        return { ...team, rank: peers.findIndex(peer => peer.handle.toLowerCase() === clean) + 1, total: peers.length };
+      const teamRanks = entryTeams(entry).map(({ id, name }) => {
+        const peers = entries.filter(peer => entryInTeam(peer, id)).map(peer => ({
+          handle: peer.handle, tokens: allocatedCount(peer, entryTeams(peer).find(team => team.id === id), 'tokensAll') ?? 0
+        })).sort((a, b) => b.tokens - a.tokens || a.handle.localeCompare(b.handle));
+        return { id, name, rank: peers.findIndex(peer => peer.handle.toLowerCase() === clean) + 1, total: peers.length };
       });
+      let teamRank = teamRanks[0]?.rank ?? null, teamTotal = teamRanks[0]?.total ?? 0;
+      if (entry.team && !teamRanks.length) {
+        const peers = entries.filter(peer => !peer.teamId && (peer.team || "").toLowerCase() === entry.team.toLowerCase())
+          .sort((a, b) => (b.tokensAll || 0) - (a.tokensAll || 0));
+        teamRank = peers.indexOf(entry) + 1;
+        teamTotal = peers.length;
+      }
       const models = (entry.breakdown && entry.breakdown.models) || [];
       const rankDeltaHistory = (entry.snapshots || [])
         .filter(s => s.rank > 0)
@@ -1172,7 +1105,7 @@ export default {
         const cost7d = numOr(incoming.cost7d, incoming.cost_7d, incoming.costWeek, incoming.cost_week, costToday);
         const costAll = numOr(incoming.costAll, incoming.cost_all, incoming.costTotal, incoming.cost_total, costToday);
         const streakDays = Math.max(1, numOr(incoming.streakDays, incoming.streak_days, incoming.streak));
-        const topModel = String(incoming.topModel || incoming.top_model || incoming.model || "claude-3-7-sonnet").trim();
+        const topModel = String(incoming.topModel || incoming.top_model || incoming.model || "").trim();
         const hardware = String(incoming.hardware || incoming.chip || incoming.device || "Apple Silicon").trim();
         const inputTokensToday = numOr(incoming.inputTokensToday, incoming.input_tokens_today);
         const outputTokensToday = numOr(incoming.outputTokensToday, incoming.output_tokens_today);
@@ -1186,35 +1119,8 @@ export default {
         const efficiency = numOr(incoming.efficiency);
         const achievements = Array.isArray(incoming.achievements) ? incoming.achievements : [];
 
-        let breakdown = incoming.breakdown && typeof incoming.breakdown === 'object' && !Array.isArray(incoming.breakdown) ? incoming.breakdown : null;
-        if (!breakdown) {
-          const prov = topModel.toLowerCase().includes("claude") ? "claude" : (topModel.toLowerCase().includes("gpt") ? "openai" : (topModel.toLowerCase().includes("gemini") ? "google" : "ai"));
-          breakdown = {
-            models: [
-              {
-                provider: prov,
-                model: topModel,
-                tokensToday,
-                tokensAll,
-                costToday,
-                costAll,
-                sharePercent: 100.0
-              }
-            ],
-            tools: [
-              {
-                tool: prov,
-                tokensToday,
-                tokensAll,
-                costToday,
-                costAll
-              }
-            ],
-            history: [],
-            activeDays: streakDays,
-            totalSessions: 1
-          };
-        }
+        const breakdown = incoming.breakdown && typeof incoming.breakdown === 'object' && !Array.isArray(incoming.breakdown)
+          ? incoming.breakdown : {};
 
         const newEntry = {
           id: incoming.id || `cf:${handleClean.toLowerCase()}`,
@@ -1233,6 +1139,7 @@ export default {
           isLocal: false,
           updatedAt: Date.now() / 1000,
           breakdown: reconcileBreakdownHistory(breakdown, { normalizeProvider }),
+          modelUsageSource: Array.isArray(breakdown.models) ? 'reported' : 'unknown',
           ...(Number.isFinite(incoming.collectedAt) && incoming.collectedAt > 0 && incoming.collectedAt <= Date.now() / 1000 + 300 ? { collectedAt: incoming.collectedAt } : {}),
           claimed: false,
           ownerId: null,
@@ -1336,13 +1243,20 @@ export default {
           // Legacy sparse clients have no generation marker. Preserve their
           // old scalar floors, while dated exports may correct prior totals.
           if (!incoming.collectedAt) {
+            if (!reportedWindows.tokensAll && prev.reportedWindows?.tokensAll !== false && publishedCount(prev.tokensAll) !== null) {
+              newEntry.tokensAll = prev.tokensAll;
+              reportedWindows.tokensAll = true;
+            }
             for (const field of ["tokensAll", "costAll", "tokens7d", "streakDays"]) {
               if (newEntry[field] < prev[field] && prev[field] > 0) newEntry[field] = prev[field];
             }
           }
           if ((!newEntry.hardware || newEntry.hardware === "Apple Silicon") && prev.hardware && prev.hardware !== "Apple Silicon") newEntry.hardware = prev.hardware;
-          if ((!newEntry.topModel || newEntry.topModel === "claude-3-7-sonnet") && prev.topModel && prev.topModel !== "claude-3-7-sonnet") newEntry.topModel = prev.topModel;
-          if (!incoming.breakdown && prev.breakdown) newEntry.breakdown = prev.breakdown;
+          if (!newEntry.topModel && prev.topModel) newEntry.topModel = prev.topModel;
+          if (!incoming.breakdown && prev.breakdown) {
+            newEntry.breakdown = prev.breakdown;
+            newEntry.modelUsageSource = prev.modelUsageSource;
+          }
           else newEntry.breakdown = mergeBreakdownHistory(breakdown, prev.breakdown, { normalizeProvider });
           // Monotonic floors for the analytics fields so a sparse update never
           // regresses published stats.
@@ -1588,7 +1502,8 @@ export default {
       const days = Math.min(60, Math.max(7, parseInt(searchParams.get("days") || "30", 10) || 30));
       const { rows, total } = aggregateProviders(entries);
       const history = providerHistory(entries, days);
-      const teams = await enrichTeamAggregates(env, aggregateTeams(entries));
+      const report = aggregateTeams(entries);
+      const teams = await enrichTeamAggregates(env, report.rows);
       const movers = computeMovers(entries);
       const efficient = [...rows].filter(r => r.tokens > 0 && r.cost > 0)
         .sort((a, b) => a.avgCostPerM - b.avgCostPerM);
@@ -1605,6 +1520,7 @@ export default {
         providers: rows,
         history,
         teams,
+        teamUsage: report.unique,
         topPrompts,
         insights: {
           mostUsed: rows[0] || null,
@@ -1618,7 +1534,8 @@ export default {
     // 6c. GET /api/teams — team aggregation
     if (request.method === "GET" && pathname === "/api/teams") {
       const entries = await getEntriesFromR2(env);
-      return jsonResponse({ ok: true, teams: await enrichTeamAggregates(env, aggregateTeams(entries)), total: entries.length }, 200, { 'Cache-Control': 'public, max-age=15, s-maxage=30' });
+      const report = aggregateTeams(entries);
+      return jsonResponse({ ok: true, teams: await enrichTeamAggregates(env, report.rows), teamUsage: report.unique, total: entries.length }, 200, { 'Cache-Control': 'public, max-age=15, s-maxage=30' });
     }
 
     // 6d. GET /api/season — current season, ladder, distribution, promotions
@@ -2229,12 +2146,26 @@ async function getAccountProfileEntriesFromR2(env) {
 
 async function getEntriesFromR2(env) {
   const entries = await getEntriesWithOwnership(env);
-  return entries.map(entry => ({ ...publicEntry(entry), reportedWindows: entry.reportedWindows }));
+  return entries.map(entry => {
+    const projected = publicEntry(entry);
+    for (const [index, team] of (projected.teams || []).entries()) {
+      copyUsageShare(entry.teams[index], team);
+    }
+    return { ...projected, reportedWindows: entry.reportedWindows };
+  });
 }
 
 async function getEntriesWithOwnership(env) {
   const entries = await getRawEntriesFromR2(env);
   return await applyTeamMemberships(env, entries);
+}
+
+function isLegacyInferredBreakdown(b) {
+  const m = b.models?.[0], t = b.tools?.[0];
+  if (b.models?.length !== 1 || b.tools?.length !== 1 || !m || !t || b.totalSessions !== 1 ||
+      m.sharePercent !== 100 || m.provider !== t.tool || Object.keys(m).length !== 7 || Object.keys(t).length !== 5) return false;
+  return ['tokensToday', 'tokensAll', 'costToday', 'costAll'].every(key =>
+    Object.hasOwn(m, key) && Object.hasOwn(t, key) && m[key] === t[key]);
 }
 
 // Read-time compatibility and repair never write the shared profile object.
@@ -2255,40 +2186,14 @@ async function getRawEntriesFromR2(env) {
     }
 
     for (const e of entries) {
-      if (!e.breakdown || !Array.isArray(e.breakdown.models) || e.breakdown.models.length === 0) {
-        const starterMatch = DEFAULT_STARTER_ENTRIES.find(s => s.handle.toLowerCase() === e.handle.toLowerCase());
-        if (!e.breakdown && starterMatch && starterMatch.breakdown) {
-          e.breakdown = JSON.parse(JSON.stringify(starterMatch.breakdown));
-        } else {
-          const prov = (e.topModel || "").toLowerCase().includes("claude") ? "claude" : ((e.topModel || "").toLowerCase().includes("gpt") ? "openai" : ((e.topModel || "").toLowerCase().includes("gemini") ? "google" : "ai"));
-          e.breakdown = {
-            ...e.breakdown,
-            models: [
-              {
-                provider: prov,
-                model: e.topModel || "claude-3-7-sonnet",
-                tokensToday: e.tokensToday || 0,
-                tokensAll: e.tokensAll || 0,
-                costToday: e.costToday || 0,
-                costAll: e.costAll || 0,
-                sharePercent: 100.0
-              }
-            ],
-            tools: [
-              {
-                tool: prov,
-                tokensToday: e.tokensToday || 0,
-                tokensAll: e.tokensAll || 0,
-                costToday: e.costToday || 0,
-                costAll: e.costAll || 0
-              }
-            ],
-            history: e.breakdown?.history || [],
-            activeDays: e.streakDays || 1,
-            totalSessions: 1
-          };
-        }
+      if (!e.breakdown || typeof e.breakdown !== 'object' || Array.isArray(e.breakdown)) e.breakdown = {};
+      // Older workers filled both arrays with the entire profile total when
+      // the publisher supplied no breakdown. That signature carries no model evidence.
+      if (!e.modelUsageSource && isLegacyInferredBreakdown(e.breakdown)) {
+        e.breakdown.models = [];
+        e.breakdown.tools = [];
       }
+      if (!Array.isArray(e.breakdown.models)) e.breakdown.models = [];
       // Derive league/MMR for entries published before the analytics fields
       // existed (CSV imports, older clients). Efficiency is always computed
       // on read so zero-signal entries don't trigger rewrite loops.
@@ -2308,14 +2213,45 @@ async function getRawEntriesFromR2(env) {
 }
 
 // --- Period & KPI Calculation Helpers ---
-function publishedCount(value) {
-  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
-  const n = Number(value);
-  return Number.isSafeInteger(n) && n >= 0 ? n : null;
-}
-
 function reportedMetric(entry, field) {
   return entry.reportedWindows?.[field] === false ? null : publishedCount(entry[field]);
+}
+
+function periodTokenField(period) {
+  return { today: 'tokensToday', week: 'tokens7d', all: 'tokensAll' }[period];
+}
+
+function leaderboardUsage(entry, period, team, trendDays) {
+  const share = usageShare(team);
+  const field = periodTokenField(period);
+  const suffix = field?.slice('tokens'.length);
+  const tokens = field ? (team ? allocatedCount(entry, team, field) : reportedMetric(entry, field)) : null;
+  const score = field && team ? tokens ?? 0 : getPeriodScore(entry, period);
+  const metric = name => {
+    const measured = suffix ? reportedMetric(entry, name + suffix) : null;
+    return measured === null ? null : share.tokens(measured);
+  };
+  const requests = metric('requests'), input = metric('inputTokens'), output = metric('outputTokens');
+  const recent = new Map();
+  for (const list of [entry.breakdown?.history, entry.breakdown?.daily]) {
+    if (!Array.isArray(list)) continue;
+    for (const point of list) {
+      const stamp = publishedCount(point?.day), count = publishedCount(point?.tokens);
+      if (stamp !== null && count !== null) recent.set(Math.floor(stamp / 86400) * 86400, count);
+    }
+  }
+  const trend7d = trendDays.map(day => recent.has(day) ? share.tokens(recent.get(day)) : null);
+  return {
+    score,
+    scoreFormatted: suffix && tokens === null ? '—' : formatTokens(score),
+    costFormatted: suffix ? formatCurrency(getPeriodCost(entry, period) * (share.percent / 100)) : '—',
+    avgPerRequest: tokens !== null && requests > 0 && entry.reportedWindows?.['requestPair' + suffix] !== false ? Math.round(tokens / requests) : null,
+    inputFormatted: input === null ? '' : formatTokens(input),
+    outputFormatted: output === null ? '' : formatTokens(output),
+    requestsFormatted: requests === null ? '' : String(requests),
+    trend: trend7d.filter(value => value !== null),
+    trend7d
+  };
 }
 
 function getPeriodScore(e, period) {
@@ -2751,6 +2687,11 @@ function parseEntriesFromCSV(csvText) {
       id: "cf:" + handle.toLowerCase(),
       handle,
       team: teamIdx !== -1 && row[teamIdx] ? String(row[teamIdx]).trim() : "",
+      reportedWindows: {
+        tokensAll: allIdx >= 0 && publishedCount(String(row[allIdx] ?? '').replaceAll(',', '')) !== null,
+        tokensToday: todayIdx >= 0 && publishedCount(String(row[todayIdx] ?? '').replaceAll(',', '')) !== null,
+        tokens7d: weekIdx >= 0 && publishedCount(String(row[weekIdx] ?? '').replaceAll(',', '')) !== null
+      },
       tokensToday: parseNum(todayIdx),
       tokens7d: parseNum(weekIdx),
       tokensAll: parseNum(allIdx),
@@ -2758,7 +2699,7 @@ function parseEntriesFromCSV(csvText) {
       cost7d: parseNum(cost7dIdx),
       costAll: parseNum(costAllIdx),
       streakDays: parseNum(streakIdx),
-      topModel: modelIdx !== -1 && row[modelIdx] ? String(row[modelIdx]).trim() : "claude-3-7-sonnet",
+      topModel: modelIdx !== -1 && row[modelIdx] ? String(row[modelIdx]).trim() : "",
       hardware: hwIdx !== -1 && row[hwIdx] ? String(row[hwIdx]).trim() : "Apple Silicon",
       isLocal: false,
       updatedAt: Date.now() / 1000
@@ -2966,10 +2907,15 @@ async function serveTeamPage(env, request, id) {
   const { team, stats } = data;
   const fingerprint = await teamOgFingerprint(team, stats);
   const image = `${SITE_ORIGIN}/api/og/team/${team.id}.png?v=${fingerprint}`;
+  const coverage = teamLifetimeCoverage(stats);
+  let usage = `${stats.tokensFormatted} published tokens`;
+  if (coverage === 'partial') usage = `${stats.tokensFormatted} reported tokens with partial lifetime coverage`;
+  if (coverage === 'unreported') usage = 'All-time usage hasn’t been reported';
+  const summary = `${team.memberCount} team ${team.memberCount === 1 ? 'member' : 'members'} and ${stats.publishedProfiles} public ${stats.publishedProfiles === 1 ? 'profile' : 'profiles'}. ${usage}.`;
   return servePageWithOg(env, request, {
     type: 'website', schemaType: 'ProfilePage', title: `${team.name} · ${team.memberCount} ${team.memberCount === 1 ? 'member' : 'members'} · Token Horizon`,
-    description: `${team.name} on Token Horizon: ${team.memberCount} team ${team.memberCount === 1 ? 'member' : 'members'}, ${stats.tokensFormatted} published tokens and ${stats.publishedProfiles} public ${stats.publishedProfiles === 1 ? 'profile' : 'profiles'}. Explore the crew’s AI activity and provider mix.`,
-    alt: `${team.name} team card: ${team.memberCount} members, ${stats.tokensFormatted} published tokens, ${stats.publishedProfiles} published profiles${team.logoUrl ? ', custom team icon' : ''} and provider mix.`,
+    description: `${team.name} on Token Horizon. ${summary}`,
+    alt: `${team.name} team card. ${summary}${team.logoUrl ? ' Includes the team icon.' : ''}`,
     url: team.url, image
   });
 }
