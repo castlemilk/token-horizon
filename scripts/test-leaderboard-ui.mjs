@@ -11,6 +11,9 @@ import assert from 'node:assert/strict';
  * local daemon. Covers every routed view plus the share modal.
  */
 
+// Functional waits allow for shared CI load. The dedicated benchmark gates render speed.
+const UI_WAIT_MS = 5000;
+
 // Local day starts (matching the engine's Calendar.current.startOfDay buckets
 // and the dashboard calendar's local grid).
 const FIXTURE_DAYS = (() => {
@@ -280,6 +283,10 @@ async function verifyStartupResilience(browser, filePath) {
     await tab.route('https://accounts.google.com/**', () => {});
     await tab.route('**/vendor/tanstack-charts.js', () => {});
     await tab.route('**/vendor/dicebear.js', () => {});
+    await tab.route('**/data/models.json', route => {
+      requests.push('/data/models.json');
+      return route.abort();
+    });
     await tab.route('https://token-horizon.dev/api/**', route => {
       const pathname = new URL(route.request().url()).pathname;
       requests.push(pathname);
@@ -290,13 +297,14 @@ async function verifyStartupResilience(browser, filePath) {
     try {
       const started = Date.now();
       await tab.goto(filePath + '?view=' + view, { waitUntil: 'commit' });
-      await tab.waitForSelector(view === 'models' ? '#mx-rows .mx-row' : '#lb-table tbody tr', { timeout: 1500 });
+      await tab.waitForSelector(view === 'models' ? '#mx-rows .mx-row' : '#lb-table tbody tr', { timeout: UI_WAIT_MS });
       console.log(`   ${view}: visible rows in ${Date.now() - started}ms with config/vendors stalled`);
       const primary = view === 'models' ? '/api/models/catalog' : '/api/leaderboard';
       if (requests.indexOf(primary) >= requests.indexOf('/api/config')) throw new Error('Public data did not start before optional configuration');
       if (requests.filter(path => path === primary).length !== 1) throw new Error('Primary data preload caused a duplicate download');
       if (view === 'models') {
         if (requests.includes('/api/leaderboard')) throw new Error('Model catalog still depends on leaderboard startup');
+        if (requests.includes('/data/models.json')) throw new Error('Healthy primary catalog unexpectedly used the static fallback');
         await tab.fill('#mx-q', 'Opus');
         await waitForModelSearch(tab, 'Opus');
         await tab.waitForFunction(() => [...document.querySelectorAll('#mx-rows .mx-name')].every(e => /Opus/.test(e.textContent)));
@@ -387,7 +395,7 @@ async function verifyRouteRaces(browser, filePath) {
     });
     try {
       await tab.goto(filePath + scenario.query, { waitUntil: 'domcontentloaded' });
-      await Promise.race([heldRequest, new Promise((_, reject) => setTimeout(() => reject(new Error('Expected request never started: ' + scenario.held)), 1500))]);
+      await Promise.race([heldRequest, new Promise((_, reject) => setTimeout(() => reject(new Error('Expected request never started: ' + scenario.held)), UI_WAIT_MS))]);
       if (scenario.trigger) {
         await tab.locator(scenario.trigger).click();
         await tab.waitForSelector(scenario.next, { state: 'visible', timeout: 3000 });
@@ -395,14 +403,14 @@ async function verifyRouteRaces(browser, filePath) {
       await tab.locator(scenario.next).click();
       if (scenario.name === 'Plans → Providers') {
         await tab.waitForFunction(() => /Provider/.test(document.querySelector('#view h1')?.textContent || ''));
-      } else await tab.waitForSelector(scenario.visible, { timeout: 1500 });
+      } else await tab.waitForSelector(scenario.visible, { timeout: UI_WAIT_MS });
       const heading = await tab.locator('#view h1').textContent();
       release();
       // Drain the delayed data load and two browser frames before asserting
       // the prior render cannot replace the already visible destination.
       await tab.waitForFunction(kind => kind === 'catalog'
         ? Boolean(state.mx?.catalog && !state.mx.loading)
-        : state.user?.handle === 'benebsworth', scenario.kind, { timeout: 1500 });
+        : state.user?.handle === 'benebsworth', scenario.kind, { timeout: UI_WAIT_MS });
       await tab.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       if (await tab.locator('#view h1').textContent() !== heading) throw new Error('Late response repainted ' + scenario.name);
       if (await tab.locator('body').getAttribute('data-surface') !== scenario.view) throw new Error('Route chrome drifted: ' + scenario.name);
@@ -459,7 +467,7 @@ async function verifyStalledBodies(browser, filePath) {
       if (source === 'static') {
         await tab.evaluate(() => { window.__bodyStall.retry = true; });
         await tab.click('#mx-retry');
-        await tab.waitForSelector('#mx-rows .mx-row', { timeout: 1500 });
+        await tab.waitForSelector('#mx-rows .mx-row', { timeout: UI_WAIT_MS });
       }
       if (await tab.locator('#mx-loading, #mx-load-error').count()) throw new Error('Stale loading/error UI after ' + source + ' body recovered');
       if (errors.length) throw new Error(errors.join('\n'));

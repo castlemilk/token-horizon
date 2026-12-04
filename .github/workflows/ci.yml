@@ -5,46 +5,64 @@ on:
   pull_request:
   workflow_dispatch:
 
-# CI is the fast feedback gate (lint errors + full XCTest suite).
-# Releases stay on tag-driven release.yml, which builds via
-# scripts/make-app.sh (the ONLY supported launcher path).
+permissions:
+  contents: read
+
+# A new push supersedes in-flight checks for the same pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   release-policy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - name: Native release policy tests
-        run: node --test scripts/test-release.mjs scripts/test-install-release.mjs
+        run: make release-policy-test
 
   lint-and-test:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Select Xcode
         run: |
-          # Pick the newest installed Xcode: pinned 16.2 (Swift 6.0) can no
-          # longer resolve grpc-swift 1.27+, which needs swift-tools 6.1.
-          XCODE="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)"
-          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE/Contents/Developer"; fi
+          # Respect the runner's Xcode override. Hosted macOS images can
+          # default to an older Xcode, so select locally for this job.
+          if [ -z "${DEVELOPER_DIR:-}" ]; then
+            shopt -s nullglob
+            xcodes=(/Applications/Xcode*.app)
+            if [ "${#xcodes[@]}" -gt 0 ]; then
+              xcode=$(printf '%s\n' "${xcodes[@]}" | sort -V | tail -1)
+              export DEVELOPER_DIR="$xcode/Contents/Developer"
+              printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+            fi
+          fi
           swift --version
 
       - name: Install SwiftLint
-        run: brew install swiftlint || brew upgrade swiftlint || true
+        run: |
+          if ! command -v swiftlint >/dev/null; then brew install swiftlint; fi
 
       - name: Lint (errors fail, warnings burn down)
-        run: swiftlint lint
+        run: make lint
 
       - name: Test (unit + perf budgets + integration)
-        run: cd clients/macos && swift test
+        run: make test
 
   gateway:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -52,10 +70,10 @@ jobs:
           go-version: '1.27.4'
 
       - name: Format check
-        run: test -z "$(gofmt -l gateway/)"
+        run: make gateway-format
 
       - name: Vet + test
-        run: cd gateway && go vet ./... && go test ./...
+        run: make gateway-vet-test
 
   web:
     # Worker APIs, MCP catalog/error contracts, and the dashboard's hermetic
@@ -66,6 +84,8 @@ jobs:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -79,66 +99,36 @@ jobs:
       - name: Install connector dependencies
         run: npm ci --prefix cloudflare --ignore-scripts
 
-      - name: Worker tests (leaderboard API and OAuth connector)
-        run: node --test cloudflare/worker.test.mjs cloudflare/usage-history.test.mjs cloudflare/leaderboard-storage.test.mjs cloudflare/connector.test.mjs cloudflare/race-runtime.test.mjs cloudflare/browser-auth.test.mjs cloudflare/password-identity.test.mjs cloudflare/desktop-auth.test.mjs cloudflare/og-card.test.mjs cloudflare/og-avatar.test.mjs cloudflare/og-team.test.mjs cloudflare/page-metadata.test.mjs
+      - name: PR web checks
+        if: github.event_name == 'pull_request'
+        run: make web-pr-test
 
-      - name: Usage bucket chart regression
-        run: node --test scripts/test-usage-history.mjs
-
-      - name: Profile photo fetch regression (native Worker runtime)
-        run: node scripts/test-og-avatar-worker.mjs
-
-      - name: Social card PNG regression (real WASM and bundled fonts)
-        run: |
-          node scripts/build-brand-assets.mjs --check
-          node scripts/test-site-seo.mjs
-          node cloudflare/assets/build-og-leagues.mjs --check
-          node scripts/test-og-png.mjs
-
-      - name: MCP tool, catalog, stdio and UI contracts
-        run: |
-          npm test --prefix mcp
-          node scripts/build-mcp-ui.mjs --check
-          node scripts/test-mcp-extensions-ui.mjs
-
-      - name: Desktop download selection and installation contracts
-        run: node --test scripts/test-desktop-releases.mjs
-
-      - name: Vendored provider artwork integrity (offline)
-        run: python3 scripts/fetch-brand-logos.py --verify
-
-      - name: Dashboard UI regression (hermetic fixtures)
-        run: |
-          node scripts/test-leaderboard-ui.mjs
-          node scripts/test-workspace-ui.mjs
-          node scripts/test-team-invites-ui.mjs
-          node scripts/test-team-flow-ui.mjs
-          node scripts/test-team-motion-ui.mjs
-          node scripts/test-share-preview-ui.mjs
-          node scripts/test-profile-ui.mjs
-          node scripts/test-login-ui.mjs
-          node scripts/test-navigation-ui.mjs
-          node scripts/test-theme-runtime.mjs
-          node scripts/test-themes-ui.mjs
-          node scripts/test-teams-ui.mjs
-          node scripts/test-branding-ui.mjs
-          node scripts/test-ui-updates.mjs
-          node scripts/test-connect-ui.mjs
-
-      - name: Dashboard render/API budgets
-        run: node scripts/bench-leaderboard.mjs
+      - name: Full web checks
+        if: github.event_name != 'pull_request'
+        run: make web-test
 
   coverage:
+    # PRs already run the complete suite in lint-and-test.
+    if: github.event_name != 'pull_request'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Select Xcode
         run: |
-          # Pick the newest installed Xcode: pinned 16.2 (Swift 6.0) can no
-          # longer resolve grpc-swift 1.27+, which needs swift-tools 6.1.
-          XCODE="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)"
-          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE/Contents/Developer"; fi
+          # Respect the runner's Xcode override. Hosted macOS images can
+          # default to an older Xcode, so select locally for this job.
+          if [ -z "${DEVELOPER_DIR:-}" ]; then
+            shopt -s nullglob
+            xcodes=(/Applications/Xcode*.app)
+            if [ "${#xcodes[@]}" -gt 0 ]; then
+              xcode=$(printf '%s\n' "${xcodes[@]}" | sort -V | tail -1)
+              export DEVELOPER_DIR="$xcode/Contents/Developer"
+              printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+            fi
+          fi
           swift --version
 
       # Coverage is REPORT-ONLY by design: this suite exercises live
@@ -146,11 +136,15 @@ jobs:
       # percentages differ between CI and dev machines. A hard gate would
       # just be a flake factory. Budgets (not coverage %) are the gate.
       - name: Test with coverage
-        run: cd clients/macos && swift test --enable-code-coverage
+        run: make coverage-test
 
       - name: Coverage summary (Sources/ only)
+        id: coverage-report
+        continue-on-error: true
+        run: make coverage-report
+
+      - name: Flag unavailable coverage
+        if: steps.coverage-report.outcome == 'failure'
         run: |
-          BIN="clients/macos/.build/arm64-apple-macosx/debug/token-horizonPackageTests.xctest/Contents/MacOS/token-horizonPackageTests"
-          PROF=$(find clients/macos/.build -name default.profdata | head -1)
-          xcrun llvm-cov report "$BIN" -instr-profile "$PROF" 2>/dev/null \
-            | grep -E "Filename|Sources/TokenHorizon|TOTAL" || true
+          echo "::warning::Swift coverage report unavailable. See the Coverage summary step for diagnostics."
+          echo "Swift coverage report unavailable. See the Coverage summary step for diagnostics." >> "$GITHUB_STEP_SUMMARY"

@@ -4,21 +4,30 @@ How to validate changes locally. Start with `task --list`; the standard gates ar
 
 | Command | What it runs | When |
 |---|---|---|
-| `task validate` | `lint` + full `test` (mirrors CI) | Before every PR |
+| `task validate` | Swift lint, full XCTest suite and Go gateway checks | Before every PR |
 | `task lint` | SwiftLint, errors fail / warnings burn down | After touching Swift |
 | `task test` | Full XCTest suite (~2 min, run serially) | Before merging |
 | `task test-catalog` | Fast catalog/discovery slice | Iterating on models/pricing |
 | `task test-perf` | Budget-gated Models-pipeline guard | Touching pipeline/views |
 | `task test-integration` | Loopback Ollama proxy round-trips | Touching telemetry proxy |
 | `task test-race` | Thread-sanitized suite (slow) | Concurrency-adjacent changes |
-| `task web-test` | Worker + MCP contract tests + Playwright UI suite + budgets (CI `web` job) | Touching `docs/`, `cloudflare/`, `mcp/` |
+| `make web-pr-test` | Worker/MCP contracts, core Playwright flows and render budgets | PR feedback |
+| `task web-test` | PR checks plus extended browser scenarios | Main, manual CI and reviewing affected browser flows |
+| `task release-test` | Native release policy, installer and transport fixtures | Touching packaging or updates |
+| `make coverage` | Instrumented Swift tests followed by the coverage summary | Collecting native coverage |
 | `task bench-leaderboard` | Dashboard render/chart/search/explorer budgets | Touching `docs/leaderboard.html` |
 | `task models-refresh` | Regenerate `docs/data/models.json` from the app pipeline | Catalog export changes |
 | `task smoke` | Live checklist vs the running app | After `make-app.sh` relaunch |
 | `task doctor` | Toolchain + env check | New machine / weird failures |
 
-`make <target>` still works for `lint test test-race build app bench perf-test
-profile`; the Taskfile delegates to it so there is one implementation per command.
+CI and Task delegate to the Makefile for native, gateway, web and release policy checks.
+Run `npm ci` and `npm ci --prefix cloudflare --ignore-scripts` before either web profile.
+The PR browser gate covers dashboard and model discovery, workspace isolation, invite routing,
+private report sharing, desktop/connector consent, and the MCP UI. Three independent lanes
+run in parallel on PRs, then the render budgets run on their own. Main and manual CI run the
+full browser suite serially.
+Swift runs once on PRs. Main and manual CI also collect report-only coverage. CI reports
+a missing or unreadable profile as unavailable. Failures in the instrumented suite fail the job.
 
 ## Layers
 
