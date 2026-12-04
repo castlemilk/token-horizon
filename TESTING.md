@@ -23,8 +23,9 @@ How to validate changes locally. Start with `task --list`; the standard gates ar
 CI and Task delegate to the Makefile for native, gateway, web and release policy checks.
 Run `npm ci` and `npm ci --prefix cloudflare --ignore-scripts` before either web profile.
 The PR browser gate covers dashboard and model discovery, workspace isolation, invite routing,
-private report sharing, desktop/connector consent, and the MCP UI. Main and manual CI also
-run the extended browser suite.
+private report sharing, desktop/connector consent, and the MCP UI. Three independent lanes
+run in parallel on PRs, then the render budgets run on their own. Main and manual CI run the
+full browser suite serially.
 Swift runs once on PRs. Main and manual CI also collect report-only coverage. CI reports
 a missing or unreadable profile as unavailable. Failures in the instrumented suite fail the job.
 

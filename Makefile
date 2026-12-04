@@ -13,6 +13,7 @@ RELEASE_POLICY_TESTS := scripts/test-release.mjs scripts/test-install-release.mj
 .PHONY: lint test test-race build app bench perf-test profile profile-sample help
 .PHONY: gateway-format gateway-vet-test gateway-test release-policy-test release-test
 .PHONY: web-pr-test web-test web-core-test web-extended-test bench-leaderboard
+.PHONY: web-contract-test web-discovery-test web-privacy-test
 .PHONY: coverage coverage-test coverage-report
 
 help:
@@ -39,10 +40,16 @@ gateway-test:
 	$(MAKE) gateway-vet-test
 
 # Fast PR gate: Worker/MCP contracts, primary browser flows and render budgets.
-web-pr-test: web-core-test
+web-pr-test:
+	$(MAKE) -j3 web-contract-test web-discovery-test web-privacy-test
 	$(MAKE) bench-leaderboard
 
 web-core-test:
+	$(MAKE) web-contract-test
+	$(MAKE) web-discovery-test
+	$(MAKE) web-privacy-test
+
+web-contract-test:
 	node --test cloudflare/worker.test.mjs cloudflare/usage-history.test.mjs cloudflare/leaderboard-storage.test.mjs cloudflare/connector.test.mjs cloudflare/race-runtime.test.mjs cloudflare/browser-auth.test.mjs cloudflare/password-identity.test.mjs cloudflare/desktop-auth.test.mjs cloudflare/og-card.test.mjs cloudflare/og-avatar.test.mjs cloudflare/og-team.test.mjs cloudflare/page-metadata.test.mjs
 	node --test scripts/test-usage-history.mjs
 	node scripts/test-og-avatar-worker.mjs
@@ -55,11 +62,15 @@ web-core-test:
 	node scripts/test-mcp-extensions-ui.mjs
 	node --test scripts/test-desktop-releases.mjs
 	python3 scripts/fetch-brand-logos.py --verify
+	node scripts/test-connect-ui.mjs
+
+web-discovery-test:
 	node scripts/test-leaderboard-ui.mjs
+
+web-privacy-test:
 	node scripts/test-workspace-ui.mjs
 	node scripts/test-team-invites-ui.mjs
 	node scripts/test-share-preview-ui.mjs
-	node scripts/test-connect-ui.mjs
 
 # Extended interaction and presentation matrix runs on main and on demand.
 web-extended-test:
