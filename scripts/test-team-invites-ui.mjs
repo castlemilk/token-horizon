@@ -139,6 +139,7 @@ try {
     assert.equal(await percent(TEAM.id).inputValue(), '70');
     assert.equal(await save.isDisabled(), true);
     await page.getByRole('button', { name: 'Reload allocation' }).click();
+    await page.getByText('Latest allocation loaded.', { exact: true }).waitFor();
     await page.getByLabel('Custom split').check();
     await percent(TEAM.id).fill('70');
     await percent(earth.id).fill('20');
