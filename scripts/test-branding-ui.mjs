@@ -8,9 +8,10 @@ import { resolveChromium } from './playwright.mjs';
 const origin = 'https://token-horizon.dev', docsRoot = path.resolve('docs');
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp', '.avif': 'image/avif', '.ttf': 'font/ttf', '.woff2': 'font/woff2' };
 const catalogSources = JSON.parse(await fs.readFile(path.join(docsRoot, 'assets/brands/catalog-sources.json'), 'utf8'));
-const catalogGroups = ['cloudflare', 'vercel', 'github', 'groq', 'huggingface', 'microsoft', 'azure', 'aws', 'cohere', 'nvidia', 'togetherai', 'fireworksai', 'deepinfra', 'perplexity'];
+const catalogGroups = ['thinkingmachines', 'nanogpt', 'cloudflare', 'vercel', 'github', 'groq', 'huggingface', 'microsoft', 'azure', 'aws', 'cohere', 'nvidia', 'togetherai', 'fireworksai', 'deepinfra', 'perplexity'];
 assert.deepEqual(Object.keys(catalogSources.providers).sort(), [...catalogGroups].sort(), 'Every official catalog provider group has a rendered fixture');
 const aliasGroups = {
+  thinkingmachines: ['Thinking Machines'], nanogpt: ['nano-gpt'],
   cloudflare: ['cloudflare-workers-ai', 'cloudflare-ai-gateway', 'Cloudflare Workers AI'],
   vercel: ['v0'], github: ['github-copilot', 'GitHub Copilot'],
   aws: ['amazon', 'amazon-bedrock', 'bedrock', 'AWS'],

@@ -914,11 +914,15 @@ final class ModelCatalog {
     }
 
     func allEntries() -> [Entry] {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        let snapshot = byId
+        lock.unlock()
         var seen = Set<String>()
         var result: [Entry] = []
-        result.reserveCapacity(byId.count)
-        for e in byId.values {
+        result.reserveCapacity(snapshot.count)
+        // Equally ranked routes keep the first offer. Dictionary iteration
+        // varies by process, so use the same route order on every refresh.
+        for (_, e) in snapshot.sorted(by: { $0.key < $1.key }) {
             let key = "\(e.provider)/\(e.id)".lowercased()
             if seen.insert(key).inserted {
                 result.append(e)
@@ -1123,6 +1127,9 @@ final class ModelCatalog {
             } else {
                 words.append(s.prefix(1).uppercased() + s.dropFirst())
             }
+        }
+        if clean.hasPrefix("gpt-"), clean.dropFirst(4).first?.isNumber == true {
+            return "GPT-" + words.dropFirst().joined(separator: " ")
         }
         return words.joined(separator: " ")
     }
@@ -1424,57 +1431,31 @@ final class ModelCatalog {
             let family = clean
                 .replacingOccurrences(of: "-latest", with: "")
                 .replacingOccurrences(of: "-preview", with: "")
-            // A service tier is its own model with its own price: "gpt-5-batch"
-            // costs half of "gpt-5", "gpt-6.1-sol-pro" is a different tier
-            // again. It matches the base model — so the base model's name
-            // applies — but it keeps its own family, and the base model keeps
-            // its own price.
+            // Preserve the entire release and service tier. Only unversioned
+            // aliases need a default generation. Resellers also spell 5.6 as 56.
+            let id = normalizedFamilyName(family)
+            if id.hasPrefix("gpt-"), id.dropFirst(4).first?.isNumber == true {
+                let versioned = id.hasPrefix("gpt-56-") ? "gpt-5.6-" + id.dropFirst(7) : id
+                return (versioned, formatModelDisplayName(versioned), "openai", "OpenAI")
+            }
             var tier = ""
-            var base = family
+            var base = id
             for suffix in ["-batch", "-pro", "-fast", "-expert", "-high", "-mini", "-lite"] where base.hasSuffix(suffix) {
                 tier = suffix
                 base = String(base.dropLast(suffix.count))
                 break
             }
             let tierLabel = tier.isEmpty ? "" : " " + tier.dropFirst().uppercased()
-            if base.contains("astra") {
-                return ("gpt-6-astra" + tier, "GPT-6 Astra" + tierLabel, "openai", "OpenAI")
-            }
             if base.contains("daybreak") {
                 return ("gpt-daybreak" + tier, "GPT Daybreak Blue" + tierLabel, "openai", "OpenAI")
             }
             if base.contains("reserve") {
                 return ("gpt-reserve" + tier, "GPT Reserve" + tierLabel, "openai", "OpenAI")
             }
-            if base.contains("5.6-sol") || base.contains("5-6-sol") || base.contains("56-sol") {
-                return ("gpt-5.6-sol" + tier, "GPT-5.6 Sol" + tierLabel, "openai", "OpenAI")
-            }
-            // GPT-6 codex workhorse tiers: the generic "-sol"/"luna" rules below
-            // would otherwise collapse gpt-6.1-sol/gpt-6-sol into gpt-5-sol and
-            // gpt-6-luna into gpt-5-luna, losing their identity (and pricing).
-            if base.contains("6.1-sol") || base.contains("6-1-sol") {
-                return ("gpt-6.1-sol" + tier, "GPT-6.1 Sol" + tierLabel, "openai", "OpenAI")
-            }
-            if base.contains("6-sol") {
-                return ("gpt-6-sol" + tier, "GPT-6 Sol" + tierLabel, "openai", "OpenAI")
-            }
-            if (base.contains("gpt-5-sol") || base.contains("gpt-sol") || base.contains("-sol") || base == "sol") && !base.contains("solar") {
-                return ("gpt-5-sol" + tier, "GPT-5 Sol" + tierLabel, "openai", "OpenAI")
-            }
-            if base.contains("5.6-terra") || base.contains("5-6-terra") || base.contains("56-terra") {
-                return ("gpt-5.6-terra" + tier, "GPT-5.6 Terra" + tierLabel, "openai", "OpenAI")
-            }
-            if base.contains("terra") {
-                return ("gpt-5-terra" + tier, "GPT-5 Terra" + tierLabel, "openai", "OpenAI")
-            }
-            if base.contains("5.6-luna") || base.contains("5-6-luna") || base.contains("56-luna") {
-                return ("gpt-5.6-luna" + tier, "GPT-5.6 Luna" + tierLabel, "openai", "OpenAI")
-            }
-            if base.contains("6-luna") {
-                return ("gpt-6-luna" + tier, "GPT-6 Luna" + tierLabel, "openai", "OpenAI")
-            }
-            if base.contains("luna") && !base.contains("lunaris") {
-                return ("gpt-5-luna" + tier, "GPT-5 Luna" + tierLabel, "openai", "OpenAI")
+            for alias in ["astra", "sol", "terra", "luna"] where base == alias || base == "gpt-" + alias {
+                let generation = alias == "astra" ? "6" : "5"
+                let key = "gpt-\(generation)-\(alias)" + tier
+                return (key, formatModelDisplayName(key), "openai", "OpenAI")
             }
             if base.contains("auto-review") {
                 return ("codex-auto-review" + tier, "Codex Auto Review" + tierLabel, "openai", "OpenAI")
@@ -1715,7 +1696,10 @@ final class ModelCatalog {
     /// `.refreshModelExtras` only when the content actually changed — an
     /// unchanged upstream must not force a pipeline recompute every cycle.
     @discardableResult
-    private func replaceCatalog(_ newById: [String: Entry]) -> Bool {
+    private func replaceCatalog(_ entries: [String: Entry]) -> Bool {
+        // Match cache hydration and incremental merges, including unknown
+        // router prices reported as negative per-token values.
+        let newById = entries.mapValues(Self.normalized)
         lock.lock()
         let changed = byId != newById
         if changed {
@@ -1920,39 +1904,45 @@ final class ModelCatalog {
         // pinned flagship keys it by the model ("gpt-6.1-sol"). Same model,
         // same card — so the source is indexed by family too.
         var byFamily: [String: Entry] = [:]
-        for entry in source.values {
-            let family = canonicalIdentity(provider: entry.provider, model: entry.id).family
-            if byFamily[family] == nil { byFamily[family] = entry }
+        for (_, entry) in source.sorted(by: { $0.key < $1.key }) {
+            let identity = canonicalIdentity(provider: entry.provider, model: entry.id)
+            if byFamily[identity.family] == nil || entry.provider == identity.providerId {
+                byFamily[identity.family] = entry
+            }
         }
         var out = map
         for (key, entry) in map {
             let family = canonicalIdentity(provider: entry.provider, model: entry.id).family
             guard let src = source[key] ?? byFamily[family] else { continue }
-            var e = entry
-            if e.toolCall == nil { e.toolCall = src.toolCall }
-            if e.reasoning == nil { e.reasoning = src.reasoning }
-            if e.vision == nil { e.vision = src.vision }
-            if e.openWeights == nil { e.openWeights = src.openWeights }
-            if e.structuredOutput == nil { e.structuredOutput = src.structuredOutput }
-            if e.temperature == nil { e.temperature = src.temperature }
-            if e.contextK == 0 { e.contextK = src.contextK }
-            if e.outputLimitK == 0 { e.outputLimitK = src.outputLimitK }
-            if e.reasoningOptions == nil { e.reasoningOptions = src.reasoningOptions }
-            if e.outputModalities == nil { e.outputModalities = src.outputModalities }
-            if e.releaseDate == nil { e.releaseDate = src.releaseDate }
-            if e.knowledgeCutoff == nil { e.knowledgeCutoff = src.knowledgeCutoff }
-            if e.status == nil { e.status = src.status }
-            if e.canonicalModelId == nil { e.canonicalModelId = src.canonicalModelId }
-            if (e.description ?? "").isEmpty { e.description = src.description }
-            if e.docUrl == nil { e.docUrl = src.docUrl }
-            if e.inputPerM == 0 && src.inputPerM > 0 {
-                e.inputPerM = src.inputPerM
-                e.outputPerM = src.outputPerM
-                e.cacheReadPerM = src.cacheReadPerM
-            }
-            out[key] = e
+            out[key] = completed(entry, from: src)
         }
         return out
+    }
+
+    private static func completed(_ entry: Entry, from src: Entry) -> Entry {
+        var e = entry
+        if e.toolCall == nil { e.toolCall = src.toolCall }
+        if e.reasoning == nil { e.reasoning = src.reasoning }
+        if e.vision == nil { e.vision = src.vision }
+        if e.openWeights == nil { e.openWeights = src.openWeights }
+        if e.structuredOutput == nil { e.structuredOutput = src.structuredOutput }
+        if e.temperature == nil { e.temperature = src.temperature }
+        if e.contextK == 0 { e.contextK = src.contextK }
+        if e.outputLimitK == 0 { e.outputLimitK = src.outputLimitK }
+        if e.reasoningOptions == nil { e.reasoningOptions = src.reasoningOptions }
+        if e.outputModalities == nil { e.outputModalities = src.outputModalities }
+        if e.releaseDate == nil { e.releaseDate = src.releaseDate }
+        if e.knowledgeCutoff == nil { e.knowledgeCutoff = src.knowledgeCutoff }
+        if e.status == nil { e.status = src.status }
+        if e.canonicalModelId == nil { e.canonicalModelId = src.canonicalModelId }
+        if (e.description ?? "").isEmpty { e.description = src.description }
+        if e.docUrl == nil { e.docUrl = src.docUrl }
+        if e.inputPerM == 0 && src.inputPerM > 0 {
+            e.inputPerM = src.inputPerM
+            e.outputPerM = src.outputPerM
+            e.cacheReadPerM = src.cacheReadPerM
+        }
+        return e
     }
 
     /// A route id is one spelling of the lab's canonical model: "kilo/openai/
@@ -2182,12 +2172,24 @@ final class ModelCatalog {
                   docUrl: "https://docs.anthropic.com/en/docs/about-claude/models", description: "Anthropic high-speed lightweight model for cost-sensitive tasks",
                   reasoning: false, toolCall: true, vision: true, openWeights: false)
         ]
+        var pinned: [String: Entry] = [:]
         for f in flagships {
             let key = "\(f.provider)/\(f.id)".lowercased()
-            map[key] = f
-            map[f.id.lowercased()] = f
+            // The Codex defaults fill an offline catalog. A priced, direct
+            // API listing owns its price, context and release metadata.
+            var entry = f
+            if f.provider == "openai", let direct = map[key], direct.inputPerM > 0, direct.outputPerM > 0 {
+                entry = direct
+                if entry.benchmarks == nil { entry.benchmarks = f.benchmarks }
+                if entry.contextK == 0 { entry.contextK = f.contextK }
+                if entry.description == nil { entry.description = f.description }
+            }
+            pinned[key] = entry
+            pinned[f.id.lowercased()] = entry
         }
-        applyDeepSeekAuthoritativeOverlay(into: &map, benchmarks: benchmarks)
+        applyDeepSeekAuthoritativeOverlay(into: &pinned, benchmarks: benchmarks)
+        // A pinned price must not erase the cached release date or capabilities.
+        map.merge(pinned) { existing, pin in completed(pin, from: existing) }
     }
 
     /// Overwrites stale models.dev DeepSeek rows (which lag official pricing and
@@ -2370,7 +2372,7 @@ final class ModelCatalog {
                     cacheCost = 0.50
                 }
 
-                let modelName = lower.contains("astra") ? "GPT-6 Astra" : (bench?.name ?? (dispName != nil && !dispName!.isEmpty ? formatModelDisplayName(dispName!) : canon.displayName))
+                let modelName = bench?.name ?? canon.displayName
 
                 let entry = Entry(
                     id: slug,

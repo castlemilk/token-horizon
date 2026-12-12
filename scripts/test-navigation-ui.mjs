@@ -657,7 +657,7 @@ try {
       await f.page.locator('#mx-rows .mx-row').waitFor();
       const url = new URL(f.page.url());
       assert.equal(url.searchParams.get('provider'), null); assert.equal(url.searchParams.get('plan'), null);
-      assert.deepEqual(await f.page.evaluate(() => ({ provider: mxState().provider, plan: mxState().planFilter, query: mxState().query, scope: mxState().scope, caps: [...mxState().caps], sort: mxState().sort })), { provider: 'all', plan: '', query: '', scope: 'all', caps: [], sort: 'featured' }, 'Plain Explorer resets retained provider, plan, search, scope, capability and sort filters');
+      assert.deepEqual(await f.page.evaluate(() => ({ provider: mxState().provider, plan: mxState().planFilter, query: mxState().query, scope: mxState().scope, caps: [...mxState().caps], sort: mxState().sort })), { provider: 'all', plan: '', query: '', scope: 'all', caps: [], sort: 'newest' }, 'Plain Explorer resets retained provider, plan, search, scope, capability and sort filters');
       assert.equal(await f.page.getByRole('searchbox', { name: 'Search models', exact: true }).inputValue(), '');
       await f.page.goBack(); await f.page.waitForFunction(() => state.view === 'models' && mxState().planFilter === 'fixture-plan' && mxState().provider === 'openai');
       await f.page.goForward(); await f.page.waitForFunction(() => state.view === 'models' && mxState().planFilter === '' && mxState().provider === 'all');

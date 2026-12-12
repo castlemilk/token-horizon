@@ -267,6 +267,8 @@ async function interactive(f, width, theme) {
   await p.locator('#mx-rows [data-compare]').nth(0).check(); await p.locator('#mx-rows [data-compare]').nth(1).check();
   await fit(p, 'Model comparison tray', theme); await touch(p, '#mx-compare-open,#mx-compare-clear,[data-uncompare]', 'Model comparison tray');
   await p.locator('#mx-compare-open').click(); await p.locator('#mx-comparison').waitFor(); await fit(p, 'Model comparison dialog', theme); await touch(p, '#mx-comparison-close', 'Model comparison close'); await tables(p, 'Model comparison');
+  assert(await p.locator('#mx-comparison .mx-comparison-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+    'Both selected models fit side by side without horizontal scrolling');
   await p.keyboard.press('Escape'); await p.locator('#mx-comparison').waitFor({ state: 'detached' }); assert(await p.locator('#mx-compare-open').evaluate(e => e === document.activeElement), 'Comparison restores keyboard focus');
   await p.locator('#mx-compare-clear').click();
   await p.locator('#mx-sort').selectOption('name');

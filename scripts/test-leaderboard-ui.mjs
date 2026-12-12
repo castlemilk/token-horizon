@@ -129,6 +129,7 @@ const MX_MODELS = [
       id: `${provider}/model-${i}`,
       name: `${providerName} Test ${i}`,
       provider, providerName,
+      releaseDate: ['2025-02-12', '2026-01-15', '2099-01-01', '2026-02-31'][i],
       // Independent metered offer. The flagship is covered by a subscription.
       ...(i === 1 ? { priceFrom: 0.12, priceFromProvider: 'openrouter', listingCount: 2 } : {}),
       category: isLocal ? 'local' : (i < 12 ? 'frontier' : 'balanced'),
@@ -1182,6 +1183,12 @@ async function run() {
   if (!flat.activeNav.some(n => n === 'Models') || !flat.navItems.includes('Leaderboard')) {
     throw new Error(`Sidenav wrong on /models: ${JSON.stringify(flat.activeNav)} of ${JSON.stringify(flat.navItems)}`);
   }
+  const latest = await page.locator('#mx-rows .mx-row').first().locator('time').getAttribute('datetime');
+  assert.equal(latest, '2026-01-15', 'A valid recent release leads, ahead of invalid or future dates');
+  await page.locator('#mx-head [data-col="released"]').click();
+  assert.equal(await page.locator('#mx-rows .mx-row time').first().getAttribute('datetime'), '2025-02-12');
+  await page.locator('#mx-sort').selectOption('newest');
+  assert.equal(await page.locator('#mx-rows .mx-row time').first().getAttribute('datetime'), latest);
   // Clicking a column header sorts via the table and updates the dropdown.
   await page.click('#mx-head .mx-head-cell[data-col="input"]');
   await page.waitForTimeout(250);
@@ -1202,6 +1209,9 @@ async function run() {
   await page.waitForTimeout(200);
   await page.fill('#mx-q', 'claude opus');
   await waitForModelSearch(page, 'claude opus');
+  assert.equal(await page.inputValue('#mx-sort'), 'relevance');
+  await page.selectOption('#mx-sort', 'newest');
+  assert.equal(await page.inputValue('#mx-sort'), 'newest');
   const flatSearch = await page.evaluate(() => state.mx.filtered.length);
   if (flatSearch === 0 || flatSearch > 10) throw new Error(`Flat search did not narrow: ${flatSearch}`);
   // Provider deep link filters the flat list straight from the URL.
@@ -1376,8 +1386,14 @@ async function run() {
   await page.click('[data-cap="vision"]');
   if (!await page.evaluate(() => state.mx.filtered.every(m => m.capabilities?.vision))) throw new Error('Mobile capability filter failed');
   await page.click('#mx-filter-toggle');
-  const heights = await page.locator('.mx-row').evaluateAll(es => es.map(e=>e.getBoundingClientRect().height));
-  if (heights.some(h => h !== 72)) throw new Error('Virtual model row heights drifted');
+  const sizing = await page.evaluate(() => ({
+    expected: MX_ROW_HEIGHT,
+    heights: [...document.querySelectorAll('.mx-row')].map(row => row.getBoundingClientRect().height),
+    total: document.querySelector('#mx-spacer').offsetHeight,
+    count: state.mx.filtered.length
+  }));
+  assert(sizing.heights.length && sizing.heights.every(h => h === sizing.expected), 'Rendered rows match the scroll calculation');
+  assert.equal(sizing.total, sizing.count * sizing.expected, 'The last filtered row remains reachable');
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('Mobile explorer overflows');
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.locator('.mx-row').first().click();

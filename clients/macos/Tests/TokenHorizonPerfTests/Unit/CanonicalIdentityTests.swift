@@ -51,6 +51,54 @@ final class CanonicalIdentityTests: XCTestCase {
         XCTAssertEqual(v3.displayName, "GPT-5.6 Sol")
     }
 
+    func testVersionedGPTReleasesKeepTheirOwnNamesAndTiers() {
+        for (route, id, name) in [
+            ("openai/gpt-6.3-astra", "gpt-6.3-astra", "GPT-6.3 Astra"),
+            ("gpt-6-2-sol", "gpt-6.2-sol", "GPT-6.2 Sol"),
+            ("gpt-6.1-terra", "gpt-6.1-terra", "GPT-6.1 Terra"),
+            ("gpt-6.2-astra:fast", "gpt-6.2-astra-fast", "GPT-6.2 Astra Fast"),
+            ("gpt-6.2-sol-healthcare", "gpt-6.2-sol-healthcare", "GPT-6.2 Sol Healthcare")
+        ] {
+            let identity = ModelCatalog.canonicalIdentity(provider: "openrouter", model: route)
+            XCTAssertEqual(identity.family, id)
+            XCTAssertEqual(identity.displayName, name)
+        }
+    }
+
+    func testLiveAPIRateTakesPrecedenceOverTheOfflineCodexFallback() {
+        let direct = ModelCatalog.Entry(id: "gpt-6.1-sol", name: "GPT-6.1 Sol", provider: "openai",
+            providerName: "OpenAI", inputPerM: 2, outputPerM: 10, cacheReadPerM: 0.1, contextK: 1050)
+        var map = ["openai/gpt-6.1-sol": direct]
+        ModelCatalog.injectDirectFlagships(into: &map, benchmarks: [:])
+        for key in ["openai/gpt-6.1-sol", "gpt-6.1-sol"] {
+            XCTAssertEqual(map[key]?.inputPerM, 2)
+            XCTAssertEqual(map[key]?.contextK, 1050)
+        }
+    }
+
+    func testFallbackMetadataUsesTheLabWhenRoutesShareAFamily() {
+        let lab = ModelCatalog.Entry(id: "gpt-6.2-sol", name: "GPT-6.2 Sol", provider: "openai",
+            providerName: "OpenAI", inputPerM: 2, outputPerM: 10, contextK: 1050)
+        var seller = lab
+        seller.provider = "gateway"
+        seller.contextK = 50
+        var alias = lab
+        alias.contextK = 0
+        let source = ["gateway/gpt-6.2-sol": seller, "openai/gpt-6.2-sol": lab]
+        let merged = ModelCatalog.completedFromSource(source, [alias.id: alias])
+        XCTAssertEqual(merged[alias.id]?.contextK, lab.contextK)
+    }
+
+    func testPinnedPricesRetainCachedReleaseMetadata() {
+        let key = "google/gemini-2.5-pro"
+        var cached = ModelCatalog.Entry(id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", provider: "google",
+            providerName: "Google", inputPerM: 1.25, outputPerM: 10, contextK: 1000)
+        cached.releaseDate = "2025-06-17"
+        var map = [key: cached]
+        ModelCatalog.injectDirectFlagships(into: &map, benchmarks: [:])
+        XCTAssertEqual(map[key]?.releaseDate, cached.releaseDate)
+    }
+
     func testCanonical_upstage_solar_not_gpt_sol() {
         let solar1 = ModelCatalog.canonicalIdentity(provider: "upstage", model: "solar-pro3")
         XCTAssertEqual(solar1.family, "solar-pro3")

@@ -132,6 +132,24 @@
       "notes": "Unchanged 192px official API documentation favicon: white geometric symbol on black.",
       "bytes": 4007,
       "sha256": "97d8e57726298a7af87446aa79888562d8cbeb16757c2b10eaf90499cec8c9c3"
+    },
+    "thinkingmachines": {
+      "file": "thinkingmachines.png",
+      "sourcePage": "https://thinkingmachines.ai/",
+      "sourceUrl": "https://thinkingmachines.ai/images/apple-touch-icon.png",
+      "tileBackground": "#e6e8e9",
+      "notes": "Official Apple touch icon, retrieved 2026-12-12 UTC.",
+      "bytes": 3098,
+      "sha256": "ef907e01669290064ce1db3d7902203fb2786dc110d2c496a8a02ad912d32e7e"
+    },
+    "nanogpt": {
+      "file": "nanogpt.png",
+      "sourcePage": "https://nano-gpt.com/",
+      "sourceUrl": "https://nano-gpt.com/favicon/apple-touch-icon.png",
+      "tileBackground": "#10171c",
+      "notes": "Official Apple touch icon, retrieved 2026-12-12 UTC.",
+      "bytes": 15962,
+      "sha256": "30da6d71dcf4902d0d57526c6a51e21a7298db329f30ab3396b4a5209adc44a3"
     }
   },
   "unavailable": []

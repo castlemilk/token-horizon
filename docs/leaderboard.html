@@ -583,7 +583,6 @@ body.th-flat .mx-stats{gap:26px}
 .mx-search{order:9;flex-basis:100%}
 body.th-flat .mx-search{order:0}
 body.th-flat .mx-row{padding:0 12px;gap:12px}
-body.th-flat .mx-stat:not(.mx-keep){display:none}
 body.th-flat .mx-flat-score{display:none}
 .mx-drawer{width:100%}
 .mx-price-grid{grid-template-columns:1fr}
@@ -622,7 +621,7 @@ body.th-flat .mx-flat-score{display:none}
 .tier:hover,.tier.you{transform:none}
 }
 </style>
-<link rel="stylesheet" href="./discovery.css?v=20261212-7" data-ui-style />
+<link rel="stylesheet" href="./discovery.css?v=20261213-1" data-ui-style />
 <link rel="stylesheet" href="./horizon-system.css?v=20261212-14" data-ui-style />
 <link rel="stylesheet" href="./profile.css?v=20261002-mobile-1" data-ui-style />
 <link rel="stylesheet" href="./auth.css?v=20261212-16" data-ui-style />
@@ -956,6 +955,7 @@ const PROVIDER_BRANDS = {
 // Explicit serving providers win over model names. Model inference is only
 // appropriate when the publisher supplied no provider identity.
 const PROVIDER_ALIASES = {
+  thinkingmachines: "thinkingmachines", "thinking-machines": "thinkingmachines", nanogpt: "nanogpt", "nano-gpt": "nanogpt",
   anthropic: "anthropic", claude: "anthropic", "claude-code": "anthropic", "anthropic-sub": "anthropic",
   openai: "openai", codex: "openai", "codex-cli": "openai", chatgpt: "openai", "openai-sub": "openai",
   google: "google", gemini: "google", "google-ai": "google", "google-vertex": "google", "google-vertex-anthropic": "google",
@@ -1002,6 +1002,7 @@ function providerBrandKey(provider, model = "") {
 }
 /// Local copies of provider artwork; see assets/brands/README.md for sources.
 const BRAND_ASSETS = {
+  thinkingmachines: "png", nanogpt: "png",
   anthropic: "svg", openai: "svg", google: "png", meta: "svg", deepseek: "svg",
   mistral: "svg", xai: "svg", minimax: "svg", opencode: "svg", qwen: "svg",
   ollama: "svg", kimi: "ico", openrouter: "svg", zhipu: "svg", alibaba: "svg",
@@ -1010,6 +1011,7 @@ const BRAND_ASSETS = {
   togetherai: "png", fireworksai: "svg", deepinfra: "png", perplexity: "png"
 };
 const BRAND_TILE_BACKGROUNDS = {
+  thinkingmachines: "#e6e8e9", nanogpt: "#10171c",
   openai: "#171717", google: "#FFFFFF", kimi: "#000000", alibaba: "#FFFFFF", zhipu: "#171717",
   openrouter: "#212121", xai: "#171717", mlx: "#252A33", agy: "#252A33", upstage: "#171717",
   cloudflare: "#ff500a", vercel: "#121714", github: "#121714", groq: "#f43e01", huggingface: "#FFFFFF",
@@ -1034,7 +1036,7 @@ function deltaHtml(delta, suffix = "%") {
   return `<span class="${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(delta).toFixed(1)}${suffix}</span> <span class="faint">vs previous period</span>`;
 }
 function providerLabel(p) {
-  const map = { ollama: "Ollama", mlx: "MLX", anthropic: "Anthropic", openai: "OpenAI", google: "Google", meta: "Meta", opencode: "OpenCode", minimax: "MiniMax", kimi: "Kimi", zhipu: "Zhipu (GLM)", deepseek: "DeepSeek", alibaba: "Alibaba", qwen: "Qwen", openrouter: "OpenRouter", agy: "Antigravity", mistral: "Mistral", xai: "xAI", upstage: "Upstage", cloudflare: "Cloudflare", vercel: "Vercel", github: "GitHub", groq: "Groq", huggingface: "Hugging Face", azure: "Azure", aws: "AWS", microsoft: "Microsoft", cohere: "Cohere", nvidia: "NVIDIA", togetherai: "Together AI", fireworksai: "Fireworks AI", deepinfra: "DeepInfra", perplexity: "Perplexity", local: "Local", other: "Other", ai: "AI" };
+  const map = { thinkingmachines: "Thinking Machines", nanogpt: "NanoGPT", ollama: "Ollama", mlx: "MLX", anthropic: "Anthropic", openai: "OpenAI", google: "Google", meta: "Meta", opencode: "OpenCode", minimax: "MiniMax", kimi: "Kimi", zhipu: "Zhipu (GLM)", deepseek: "DeepSeek", alibaba: "Alibaba", qwen: "Qwen", openrouter: "OpenRouter", agy: "Antigravity", mistral: "Mistral", xai: "xAI", upstage: "Upstage", cloudflare: "Cloudflare", vercel: "Vercel", github: "GitHub", groq: "Groq", huggingface: "Hugging Face", azure: "Azure", aws: "AWS", microsoft: "Microsoft", cohere: "Cohere", nvidia: "NVIDIA", togetherai: "Together AI", fireworksai: "Fireworks AI", deepinfra: "DeepInfra", perplexity: "Perplexity", local: "Local", other: "Other", ai: "AI" };
   const key = String(p || "").toLowerCase();
   return Object.hasOwn(map, key) ? map[key] : String(p || "Other");
 }
@@ -3695,7 +3697,7 @@ function insightCard(label, value, detail, icon, provider) {
    VIEW: MODELS — Explorer (static catalog) + Providers analytics
    ============================================================ */
 
-const MX_ROW_HEIGHT = 72;
+const MX_ROW_HEIGHT = 66;
 const MX_OVERSCAN = 12;
 const MX_CAPS = [
   ["reasoning", "Reasoning"],
@@ -3712,6 +3714,8 @@ const MX_SCOPES = [
   ["free", "Free API"]
 ];
 const MX_SORTS = [
+  ["newest", "Newest first"],
+  ["oldest", "Oldest first"],
   ["featured", "Featured"],
   ["value", "Best value"],
   ["usage", "Most used"],
@@ -3752,7 +3756,7 @@ function mxState() {
   if (!state.mx) {
     state.mx = {
       catalog: null, models: [], usage: new Map(), usageBare: new Map(),
-      fuse: null, fuseReady: false, query: "", scope: "all", sort: "featured", provider: "all",
+      fuse: null, fuseReady: false, query: "", scope: "all", sort: "newest", provider: "all",
       caps: new Set(), filtered: [], counts: null, providers: null,
       primary: true, primarySet: null, primaryHidden: 0,
       openId: null, pendingModel: null, pendingProvider: "", pendingProviderFilter: "", error: "", mounted: false,
@@ -3765,7 +3769,16 @@ function mxState() {
 function mxCtx(k) {
   k = Number(k) || 0;
   if (k <= 0) return "—";
-  return k >= 1000 ? (k / 1000).toFixed(k % 1000 === 0 ? 0 : 1) + "M" : k + "k";
+  return k >= 1000 ? (k / 1000) + "M" : k + "k";
+}
+const mxDateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+function mxReleaseDate(value) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(value)) return null;
+  const ms = Date.parse(value);
+  return ms <= Date.now() && new Date(ms).toISOString().startsWith(value) ? ms : null;
+}
+function mxIcon(id) {
+  return `<svg class="mx-icon" width="18" height="18" aria-hidden="true"><use href="./assets/icons.svg#${id}"/></svg>`;
 }
 function mxRate(v) {
   return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
@@ -3924,11 +3937,12 @@ function mxHeader() {
   const catalog = mxState().catalog;
   const tab = state.modelsTab || "explorer";
   const title = { explorer: "Models", cheapest: "Lowest input prices", providers: "Provider usage", plans: "Subscription plans" }[tab];
-  const date = catalog?.generatedAt > 0 && catalog.generatedAt * 1000 <= Date.now() ? new Date(catalog.generatedAt * 1000).toLocaleDateString(undefined, {month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}) : "";
+  const date = catalog?.generatedAt > 0 && catalog.generatedAt * 1000 <= Date.now() ? mxDateFormat.format(catalog.generatedAt * 1000) : "";
   const stamp = tab === "providers" ? "Published community activity"
     : tab === "plans" && catalog?.plansUpdatedAt ? "Plans updated " + catalog.plansUpdatedAt
-    : date ? "Snapshot · " + date : catalog ? "Snapshot date unavailable" : "";
-  return `<div class="catalog-title"><h1>${title}</h1><span class="catalog-stamp" title="${esc(mxCatalogDate())}">${esc(stamp)}</span></div>${mxTabBarHtml()}`;
+    : date ? "Updated " + date : catalog ? "Update date unavailable" : "";
+  const header = `<div class="catalog-title"><h1>${title}</h1><span class="catalog-stamp" title="${esc(mxCatalogDate())}">${esc(stamp)}</span></div>${mxTabBarHtml()}`;
+  return tab === "explorer" ? `<div class="mx-heading">${header}</div>` : header;
 }
 const initialCatalogIntro = document.getElementById("catalog-intro");
 function mxLoadingHtml(error = "") {
@@ -3966,7 +3980,7 @@ async function mxLoad() {
     } catch (primary) {
       // The same committed app export is available without the Worker API.
       try {
-        const { response, text } = await fetchText("./data/models.json", { cache: "force-cache", priority: "high" }, 3000);
+        const { response, text } = await fetchText("./data/models.json", { cache: "no-cache", priority: "high" }, 3000);
         if (!response.ok) throw new Error("HTTP " + response.status);
         catalog = validate(JSON.parse(text));
       } catch (fallback) {
@@ -3977,6 +3991,7 @@ async function mxLoad() {
     mx.error = "";
     mx.plans = catalog.plans || [];
     mx.models = catalog.models.map(m => {
+      m._released = mxReleaseDate(m.releaseDate);
       m._hay = [m.name, m.id, m.providerName, m.provider, m.category, m.description].filter(Boolean).join(" ").toLowerCase();
       m._key = m.stem || String(m.name || "").toLowerCase().replace(/\s+/g, " ").trim();
       m._canon = mxKnownProvider(m) || mxHasBench(m) || Number(m.inputPerM) > 0 || Boolean(m.isLocal);
@@ -4081,9 +4096,12 @@ function mxGroup(m) {
   const key = providerKey(m.provider, m.id);
   return key === "other" ? String(m.provider || "other").toLowerCase() : key;
 }
+function mxProviderName(m) {
+  return m.providerName && m.providerName !== m.provider ? m.providerName : providerDisplay(m.provider);
+}
 function mxGroupLabel(m) {
   const raw = String(m.provider || "").toLowerCase();
-  return mxGroup(m) === raw ? (m.providerName || m.provider) : providerLabel(mxGroup(m));
+  return mxGroup(m) === raw ? mxProviderName(m) : providerLabel(mxGroup(m));
 }
 async function mxLoadUsage() {
   const mx = mxState();
@@ -4189,6 +4207,13 @@ function mxValueIndex(m) {
 function mxSorter() {
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
   switch (mxState().sort) {
+    case "newest":
+    case "oldest": {
+      const direction = mxState().sort === "newest" ? -1 : 1;
+      return (a, b) => (a._released == null) - (b._released == null)
+        || direction * (a._released - b._released)
+        || (b.hostCount || 0) - (a.hostCount || 0) || byName(a, b);
+    }
     case "value": return (a, b) => mxValueIndex(b) - mxValueIndex(a) || byName(a, b);
     case "usage": return (a, b) => mxUsageTokens(b) - mxUsageTokens(a) || byName(a, b);
     case "swe": return (a, b) => ((b.benchmarks?.swe ?? -1) - (a.benchmarks?.swe ?? -1)) || byName(a, b);
@@ -4232,7 +4257,8 @@ function mxCompute(keepScroll) {
       list = list.filter(m => m._hay.includes(q));
     }
   }
-  if (!hasColumnSort && (!q || mx.sort !== "featured")) {
+  if (!q && mx.sort === "relevance") mx.sort = "newest";
+  if (!hasColumnSort && mx.sort !== "relevance") {
     list.sort(mxSorter());
   }
   mx.filtered = list;
@@ -4264,7 +4290,7 @@ function mxResetSelection(mx) {
   mx.mounted = false;
   mx.query = "";
   mx.scope = "all";
-  mx.sort = "featured";
+  mx.sort = "newest";
   mx.provider = "all";
   mx.caps = new Set();
   mx.planFilter = "";
@@ -4278,18 +4304,22 @@ function mxClearFilters() {
   $("[data-plan-clear]")?.remove();
   const url = new URL(location.href); url.searchParams.delete("plan"); url.searchParams.delete("provider"); history.replaceState(history.state,"",url);
   const q = $("#mx-q"); if (q) q.value = "";
-  const sort = $("#mx-sort"); if (sort) sort.value = "featured";
+  const sort = $("#mx-sort"); if (sort) sort.value = mx.sort;
   const prov = $("#mx-provider"); if (prov) prov.value = "all";
   mxCompute();
   mxSyncChips();
 }
 function mxSyncChips() {
   const mx = mxState();
-  $$("#mx-scopes .mx-chip").forEach(el => el.classList.toggle("active", el.dataset.scope === mx.scope));
-  $$("#mx-caps .mx-chip").forEach(el => el.classList.toggle("active", mx.caps.has(el.dataset.cap)));
+  $$("#mx-scopes .mx-chip, #mx-caps .mx-chip").forEach(el => {
+    const active = el.dataset.scope ? el.dataset.scope === mx.scope : mx.caps.has(el.dataset.cap);
+    el.classList.toggle("active", active);
+    el.setAttribute("aria-pressed", String(active));
+  });
   const primary = $("#mx-primary");
   if (primary) {
     primary.classList.toggle("active", mx.primary);
+    primary.setAttribute("aria-pressed", String(mx.primary));
     const n = $("#mx-primary-n");
     if (n) n.textContent = `${(mx.primary ? mx.primaryHidden : 0).toLocaleString()} hidden`;
   }
@@ -4304,18 +4334,23 @@ function mxHeadHtml() {
   const cell = (id, label, cls) => `<span class="mx-head-cell ${cls}" data-col="${id}" data-label="${label}" role="button" tabindex="0" title="Sort by ${label}">${label}${ind(id)}</span>`;
   return `<div class="mx-head-row" id="mx-head"><span class="mx-compare-space"></span><span class="mx-head-spacer"></span>
     ${cell("name","Model","mx-head-name")}<span class="mx-attributes">Capabilities</span>
-    <span class="mx-stats">${cell("input","Input","mx-stat mx-keep")}${cell("output","Output","mx-stat mx-keep")}${cell("context","Context","mx-stat")}</span></div>`;
+    ${cell("released","Released","mx-released")}
+    <span class="mx-stats">${cell("input","Input","mx-stat mx-keep")}${cell("output","Output","mx-stat mx-keep")}${cell("context","Context","mx-stat mx-context")}</span></div>`;
 }
 function mxSyncSortUI() {
   const mx = mxState();
   const sortState = mx.tableSort || [];
   $$("#mx-head .mx-head-cell").forEach(el => {
-    const s = sortState.find(x => x.id === el.dataset.col);
+    const dateSort = !sortState.length && el.dataset.col === "released" && ["oldest", "newest"].includes(mx.sort);
+    const s = dateSort ? { desc: mx.sort === "newest" } : sortState.find(x => x.id === el.dataset.col);
     el.classList.toggle("sorted", Boolean(s));
     el.textContent = (el.dataset.label || "") + (s ? (s.desc ? " ▾" : " ▴") : "");
   });
   const sel = $("#mx-sort");
   if (!sel) return;
+  const relevance = sel.querySelector('[value="relevance"]');
+  if (mx.query.trim() && !relevance) sel.add(new Option("Relevance", "relevance"), 0);
+  if (!mx.query.trim()) relevance?.remove();
   if (sortState.length) {
     const key = Object.keys(MX_SORT_COLUMNS).find(k => MX_SORT_COLUMNS[k].id === sortState[0].id);
     if (key) sel.value = key;
@@ -4343,7 +4378,7 @@ function mxTabHtml(id, label) {
 function mxCatalogDate() {
   const millis = mxState().catalog?.generatedAt * 1000;
   if (!Number.isFinite(millis) || millis <= 0 || millis > Date.now()) return "Catalog export date unavailable";
-  const day = new Date(millis).toISOString().slice(0, 10);
+  const day = new Date(millis).toISOString().slice(0, 16).replace("T", " ") + " UTC";
   return "Catalog exported " + day + (Date.now() - millis > 86400000 ? " · over 24 hours old" : "");
 }
 function mxTabBarHtml() {
@@ -4359,19 +4394,29 @@ function mxWireTabs() {
 function mxScopeChipHtml(id, label) {
   const mx = mxState();
   const n = mxCounts()[id] ?? 0;
-  return `<span class="mx-chip ${mx.scope === id ? "active" : ""}" data-scope="${id}" tabindex="0" role="button">${label}<span class="n">${n.toLocaleString()}</span></span>`;
+  const icon = { all:"models", featured:"benchmarks", active:"usage", cloud:"gateway", local:"desktop", free:"pricing" };
+  return `<span class="mx-chip ${mx.scope === id ? "active" : ""}" data-scope="${id}" tabindex="0" role="button">${mxIcon(icon[id])}${label}<span class="n">${n.toLocaleString()}</span></span>`;
+}
+function mxCapabilityIcon(key) {
+  if (key === "toolCall") return mxIcon("tools");
+  const paths = {
+    reasoning: "M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9H9ZM10 22h4",
+    vision: "M2 12Q6 5 12 5t10 7q-4 7-10 7T2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+    openWeights: "M7 10V7a5 5 0 0 1 10 0M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM12 14v3"
+  };
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
 }
 function mxCapChipHtml(key, label) {
   const mx = mxState();
-  return `<span class="mx-chip cap ${mx.caps.has(key) ? "active" : ""}" data-cap="${key}" tabindex="0" role="button">${label}</span>`;
+  return `<span class="mx-chip cap ${mx.caps.has(key) ? "active" : ""}" data-cap="${key}" tabindex="0" role="button">${mxCapabilityIcon(key)}${label}</span>`;
 }
 function mxShellHtml() {
   const mx = mxState(), providers = mx.providers || [];
   return `${mxHeader()}
     ${mx.error ? `<div class="notice err">Catalog unavailable (${esc(mx.error)}). <button class="pill" id="mx-retry">Retry</button></div>` : ""}
-    <div class="mx-toolbar"><div class="mx-search"><input id="mx-q" type="search" placeholder="Search models…" autocomplete="off" spellcheck="false" value="${esc(mx.query)}" aria-label="Search models"><span class="mx-kbd">/</span></div><select class="mx-select" id="mx-sort" aria-label="Sort models">${MX_SORTS.map(([k,l])=>`<option value="${k}" ${mx.sort===k?'selected':''}>${l}</option>`).join("")}</select></div>
-    <div class="mx-workspace"><aside class="mx-filters"><div class="mx-filter-heading"><button type="button" id="mx-filter-toggle" aria-expanded="false" aria-controls="mx-filter-controls">Filters <span>⌄</span></button><button class="mx-clear" id="mx-clear" type="button">Reset</button></div>
-      <div id="mx-filter-controls"><h3>Browse</h3><div id="mx-scopes">${MX_SCOPES.map(([k,l])=>mxScopeChipHtml(k,l)).join("")}</div>
+    <div class="mx-toolbar"><div class="mx-search">${mxIcon("search")}<input id="mx-q" type="search" placeholder="Search models…" autocomplete="off" spellcheck="false" value="${esc(mx.query)}" aria-label="Search models"><span class="mx-kbd">/</span></div><select class="mx-select" id="mx-sort" aria-label="Sort models">${MX_SORTS.map(([k,l])=>`<option value="${k}" ${mx.sort===k?'selected':''}>${l}</option>`).join("")}</select></div>
+    <div class="mx-workspace"><aside class="mx-filters"><div class="mx-filter-heading"><strong>Filters</strong><button type="button" id="mx-filter-toggle" aria-expanded="false" aria-controls="mx-filter-controls">Filters <span>⌄</span></button><button class="mx-clear" id="mx-clear" type="button">Reset</button></div>
+      <div id="mx-filter-controls"><div id="mx-scopes">${MX_SCOPES.map(([k,l])=>mxScopeChipHtml(k,l)).join("")}</div>
       <h3>Capabilities</h3><div id="mx-caps">${MX_CAPS.map(([k,l])=>mxCapChipHtml(k,l)).join("")}</div>
       <h3>Provider</h3><select class="mx-select" id="mx-provider" aria-label="Filter by provider"><option value="all">All providers (${providers.length})</option>${providers.map(p=>`<option value="${esc(p.key)}" ${mx.provider===p.key?'selected':''}>${esc(p.label)} (${p.count.toLocaleString()})</option>`).join("")}</select>
       <button class="mx-chip ${mx.primary?'active':''}" id="mx-primary" type="button" title="Collapse reseller duplicates into one model">Primary listings <span class="n" id="mx-primary-n">${mx.primaryHidden.toLocaleString()} hidden</span></button>
@@ -4387,7 +4432,7 @@ function mxPickHtml(p) {
   return `<div class="mx-pick" data-mx-id="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(p.name)}">
     <span class="mx-pick-rank">#${p.rank}</span>
     <div class="mx-pick-name">${providerLogo(p.provider, 18, p.id)}<span>${esc(p.name)}</span></div>
-    <div class="mx-pick-sub">${esc(p.providerName || providerLabel(p.provider))}${p.swe != null ? " · SWE " + Number(p.swe).toFixed(1) + "%" : ""}${p.lcb != null ? " · LCB " + Number(p.lcb).toFixed(1) + "%" : ""}</div>
+    <div class="mx-pick-sub">${esc(mxProviderName(p))}${p.swe != null ? " · SWE " + Number(p.swe).toFixed(1) + "%" : ""}${p.lcb != null ? " · LCB " + Number(p.lcb).toFixed(1) + "%" : ""}</div>
     <div class="mx-pick-meta">
       <span><span class="l">Value</span><b>${Number(p.valueScore).toFixed(1)}</b></span>
       <span><span class="l">Blended</span><b>${p.priceKnown === false ? "—" : mxCostText(p.blendedCostPerM)}</b></span>
@@ -4441,17 +4486,18 @@ function mxShowComparison(models) {
   const rows = [
     ["Listing ID",m=>esc(m.id)],
     ["Offer evidence",m=>mxOfferLink(m)],
-    ["Provider",m=>esc(m.providerName || providerLabel(m.provider))],
+    ["Provider",m=>esc(mxProviderName(m))],
+    ["Subscription coverage",m=>(m.plans || (m.plan?[m.plan]:[])).map(id=>esc(mxPlanName(id))).join(", ") || "—"],
     ["Input / 1M",m=>mxPriceText(m.inputPerM,m)], ["Output / 1M",m=>mxPriceText(m.outputPerM,m)],
     ["Cache read / 1M",m=>mxPriceText(m.cacheReadPerM,m)],
+    ["Released",m=>m._released == null ? "—" : mxDateFormat.format(m._released)],
     ["Context",m=>mxCtx(m.contextK)], ["Deployment",m=>m.isLocal?"Local":"Cloud"],
     ...MX_CAPS.map(([key,label])=>[label,m=>m.capabilities?.[key]?"Yes":"—"]),
     ["SWE-bench",m=>m.benchmarks?.swe!=null?`${m.benchmarks.approx?'~':''}${Number(m.benchmarks.swe).toFixed(1)}%`:"Not reported"],
     ["LiveCodeBench",m=>m.benchmarks?.lcb!=null?`${m.benchmarks.approx?'~':''}${Number(m.benchmarks.lcb).toFixed(1)}%`:"Not reported"],
     ["Benchmark source",m=>esc(m.benchmarks?.source || "Not reported")],
-    ["Subscription coverage",m=>(m.plans || (m.plan?[m.plan]:[])).map(id=>esc(mxPlanName(id))).join(", ") || "—"]
   ];
-  document.body.insertAdjacentHTML("beforeend",`<dialog id="mx-comparison" aria-labelledby="mx-comparison-title"><div class="mx-comparison-head"><div><h2 id="mx-comparison-title">Compare models</h2><p>Direct rates in USD per million tokens. A dash means no applicable rate. ${esc(mxCatalogDate())}. <a href="./blog/pricing-evidence#worked-comparison">Check offer terms and a worked example</a>.</p><button type="button" class="pill" id="mx-save-comparison">Save comparison</button> <a href="./docs/#track-a-model">Track usage locally</a></div><button id="mx-comparison-close" aria-label="Close comparison">×</button></div><div class="mx-comparison-scroll" role="region" aria-label="Model comparison" tabindex="0"><table><thead><tr><th>Compare models</th>${models.map(m=>`<th>${providerLogo(m.provider,22,m.id)}<br>${esc(m.name)}</th>`).join("")}</tr></thead><tbody>${rows.map(([label,read])=>`<tr><th>${label}</th>${models.map(m=>`<td>${read(m)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></dialog>`);
+  document.body.insertAdjacentHTML("beforeend",`<dialog id="mx-comparison" aria-labelledby="mx-comparison-title"><div class="mx-comparison-head"><div><h2 id="mx-comparison-title">Compare models</h2><p>Direct rates in USD per million tokens. Plan and local models have no per-token rate here. ${esc(mxCatalogDate())}. <a href="./blog/pricing-evidence#worked-comparison">Check pricing assumptions</a>.</p><button type="button" class="pill" id="mx-save-comparison">Save comparison</button> <a href="./docs/#track-a-model">Track usage locally</a></div><button id="mx-comparison-close" aria-label="Close comparison">×</button></div><div class="mx-comparison-scroll" role="region" aria-label="Model comparison" tabindex="0"><table><thead><tr><th>Compare models</th>${models.map(m=>`<th>${providerLogo(m.provider,22,m.id)}<br>${esc(m.name)}</th>`).join("")}</tr></thead><tbody>${rows.map(([label,read])=>`<tr><th>${label}</th>${models.map(m=>`<td>${read(m)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></dialog>`);
   const dialog=$("#mx-comparison");dialog.showModal();
   $("#mx-save-comparison").onclick = () => mxSaveComparison(models);
   dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
@@ -4461,21 +4507,24 @@ function mxShowComparison(models) {
 function mxRowHtml(m) {
   const mx = mxState();
   const plan = mxPlan(m);
-  const provider = m.providerName || providerLabel(m.provider);
-  const attributes = MX_CAPS.filter(([key]) => m.capabilities?.[key]).map(([,label]) => label).join(" · ");
+  const provider = mxProviderName(m);
+  const capabilities = MX_CAPS.filter(([key]) => m.capabilities?.[key]);
+  const attributes = capabilities.map(([, label]) => label).join(", ");
+  const released = m._released == null ? "" : mxDateFormat.format(m._released);
   const input = mxPriceText(m.inputPerM, m);
   const output = mxPriceText(m.outputPerM, m);
   const price = plan ? `<span class="mx-tag plan" title="${esc(mxPlanName(plan))}">Plan</span>`
     : m.isLocal ? "Local" : input === "—" && output === "—" ? "Unpriced" : "";
   const label = price ? (plan ? "Subscription plan" : price) : `Input ${input}, output ${output} per million tokens`;
-  return `<div class="mx-row ${mx.openId===m.id?'active':''}" data-mx-id="${esc(m.id)}" tabindex="0" role="option" aria-selected="${mx.openId===m.id}" aria-label="${esc(m.name)}, ${esc(provider)}, ${label}">
+  return `<div class="mx-row ${mx.openId===m.id?'active':''}" data-mx-id="${esc(m.id)}" tabindex="0" role="option" aria-selected="${mx.openId===m.id}" aria-label="${esc(m.name)}, ${esc(provider)}, ${label}, context ${mxCtx(m.contextK)}${released ? ", released " + released : ""}${attributes ? ", " + attributes : ""}">
     <label class="mx-compare-target"><input class="mx-compare-check" type="checkbox" data-compare="${esc(m.id)}" aria-label="Compare ${esc(m.name)}" ${mxCompared.has(m.id)?'checked':''}></label>
-    <span class="mx-logo">${providerLogo(m.provider,26,m.id)}</span>
+    <span class="mx-logo">${providerLogo(m.provider,32,m.id)}</span>
     <span class="mx-main"><span class="mx-name" title="${esc(m.name)}">${esc(m.name)}</span><span class="mx-sub">${esc(provider)}</span></span>
-    <span class="mx-attributes" title="${attributes}">${attributes || "—"}</span>
+    <span class="mx-attributes">${capabilities.map(([key, label]) => `<span title="${label}" aria-label="${label}">${mxCapabilityIcon(key)}</span>`).join("") || "—"}</span>
+    <span class="mx-released">${released ? `<time datetime="${m.releaseDate}">${released}</time>` : "—"}</span>
     <span class="mx-stats">
       ${price ? `<span class="mx-terms">${price}</span>` : `<span class="mx-stat mx-keep"><span class="v">${input}</span></span><span class="mx-stat mx-keep"><span class="v">${output}</span></span>`}
-      <span class="mx-stat"><span class="v">${mxCtx(m.contextK)}</span></span>
+      <span class="mx-stat mx-context"><span class="v">${mxCtx(m.contextK)}</span></span>
     </span></div>`;
 }
 function mxRenderList(force) {
@@ -4654,8 +4703,9 @@ function mxDrawerHtml(m) {
       ${providerLogo(m.provider, 40, m.id)}
       <div style="min-width:0">
         <div style="font-size:17px;font-weight:800">${esc(m.name)}</div>
-        <div class="sub" style="margin-top:2px">${esc(m.providerName || providerLabel(m.provider))} · <span class="num">${esc(m.id)}</span>${u.rows.length > 1 ? ` · used via ${u.rows.length} providers` : ""}</div>
+        <div class="sub" style="margin-top:2px">${esc(mxProviderName(m))} · <span class="num">${esc(m.id)}</span>${u.rows.length > 1 ? ` · used via ${u.rows.length} providers` : ""}</div>
         <div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">
+          ${m._released != null ? `<span class="chip">Released ${mxDateFormat.format(m._released)}</span>` : ""}
           ${m.category && m.category !== "free" && !(m.category === "local" && (m.isFree || m.isLocal)) ? `<span class="chip">${esc(m.category)}</span>` : ""}
           ${(m.plans || (m.plan ? [m.plan] : [])).length ? `<span class="chip orange" title="Included in a subscription plan">plan · ${esc(mxPlanName((m.plans || [m.plan])[0]))}</span>` : (!priced && !m.isFree && !m.isLocal ? `<span class="chip" title="The provider publishes no per-token price for this listing">pricing n/a</span>` : "")}
           ${bench && bench.approx ? `<span class="chip orange" title="Approximate self-reported figures">approx</span>` : ""}
@@ -5021,7 +5071,11 @@ function mxWire() {
   const q = $("#mx-q");
   q.addEventListener("input", () => {
     clearTimeout(mx.debounce);
-    mx.debounce = setTimeout(() => { mx.query = q.value; mxCompute(); }, 90);
+    mx.debounce = setTimeout(() => {
+      if (!mx.query.trim() && q.value.trim() && !mx.tableSort?.length && mx.sort === "newest") mx.sort = "relevance";
+      mx.query = q.value;
+      mxCompute();
+    }, 90);
   });
   q.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") {
@@ -5059,7 +5113,14 @@ function mxWire() {
   if (head) {
     head.addEventListener("click", (e) => {
       const cell = e.target.closest(".mx-head-cell");
-      if (!cell || !mx.table) return;
+      if (!cell) return;
+      if (cell.dataset.col === "released") {
+        const sort = $("#mx-sort");
+        sort.value = cell.classList.contains("sorted") && mx.sort === "newest" ? "oldest" : "newest";
+        sort.dispatchEvent(new Event("change"));
+        return;
+      }
+      if (!mx.table) return;
       const col = mx.table.getColumn(cell.dataset.col);
       if (!col || !col.getCanSort()) return;
       const handler = col.getToggleSortingHandler();
