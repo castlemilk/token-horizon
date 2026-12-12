@@ -936,6 +936,51 @@ try {
     await ui.close();
   }
 
+  console.log('Teams: each stacked bar shows published member contributions, including measured zero and missing days…');
+  {
+    const yesterday = today - 86400;
+    const ui = await fixture({ width: 390, hasTouch: true, daily: [
+      { day: today - 10 * 86400, tokens: 90 }, { day: yesterday, tokens: 150 }, { day: today, tokens: 100 }
+    ], detailStats: { tokens: 300, users: [
+      { handle: 'star', tokensAll: 900, daily: [{ day: yesterday, tokens: 140 }, { day: today, tokens: 60 }] },
+      { handle: 'sky', tokensAll: 800, daily: [{ day: yesterday, tokens: 0 }, { day: today, tokens: 40 }] }
+    ] } });
+    await ui.page.goto(origin + '/t/' + TEAM_ID, { waitUntil: 'domcontentloaded' });
+    const history = ui.page.locator('.tm-detail-analytics');
+    await history.locator('.tm-history-chart div.ts-chart[data-chart-id]').waitFor();
+    await history.locator('.tm-history-chart svg rect[data-ts-key]').first().waitFor({ state: 'attached' });
+    await settled(ui.page);
+    const segments = await history.locator('.tm-history-chart svg rect[data-ts-key]').evaluateAll(nodes => {
+      const bars = nodes.filter(node => node.height.baseVal.value > 0);
+      const last = Math.max(...bars.map(node => node.x.baseVal.value));
+      return bars.filter(node => node.x.baseVal.value === last).map(node => ({
+        color: node.getAttribute('fill'), height: node.height.baseVal.value
+      }));
+    });
+    assert.equal(segments.length, 2);
+    assert.notEqual(segments[0].color, segments[1].color);
+    assert.ok(Math.abs(segments[0].height / segments[1].height - 1.5) < 0.01, '60 and 40 tokens paint a 3:2 stack');
+    const names = history.locator('[data-team-members-legend] strong');
+    assert.deepEqual(await names.allTextContents(), ['@star', '@sky', 'Other members']);
+    const day = history.locator('[data-team-member-values] dd');
+    assert.deepEqual(await day.allTextContents(), ['60', '40', '0']);
+    await history.locator('[data-team-peak-day]').click();
+    assert.deepEqual(await day.allTextContents(), ['140', '0', '10']);
+    await history.getByText('View daily values', { exact: true }).click();
+    const cells = history.locator('tbody tr').nth(-2).locator('td');
+    assert.deepEqual(await cells.allTextContents(), ['140', '0', '10', '150']);
+    await history.locator('[data-team-day-inspector]').press('Home');
+    assert.deepEqual(await day.allTextContents(), ['Not reported', 'Not reported', 'Not reported']);
+    for (const days of [7, 119]) {
+      await history.locator('[data-team-days="' + days + '"]').click();
+      assert.deepEqual(await names.allTextContents(), ['@star', '@sky', 'Other members']);
+      assert.equal((await history.locator('.tm-board-note').innerText()).includes('exceed'), days === 119);
+      assert.equal(await ui.page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    }
+    assert.equal(ui.requests.some(request => request.path.startsWith('/api/user/')), false);
+    await ui.close();
+  }
+
   console.log('Teams: public crew history uses published day buckets, accessible charts and explicit empty history…');
   {
     const ui = await fixture();

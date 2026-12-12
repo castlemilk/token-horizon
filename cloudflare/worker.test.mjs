@@ -335,6 +335,7 @@ describe('Account team invites', () => {
       assert.equal(stats.users.reduce((sum, u) => sum + u.tokensAll, 0), stats.tokens);
       assert.equal(stats.models.reduce((sum, m) => sum + m.tokens, stats.unattributedTokens), stats.tokens);
       assert.equal(stats.providerHistory.points[0].total, stats.daily[0].tokens);
+      assert.equal(stats.users.flatMap(user => user.daily).reduce((sum, row) => sum + row.tokens, 0), stats.daily[0].tokens);
       for (const user of stats.users) assert.equal(user.models.reduce((sum, m) => sum + m.tokens, user.unattributedTokens), user.tokensAll);
       assert.doesNotMatch(JSON.stringify(stats), /EXCLUDED_CONTENT|percentages|revision|identityId|ownerId/);
     }
@@ -455,6 +456,7 @@ describe('Account team invites', () => {
     for (const team of [a, b.team.id]) {
       const stats = (await call('/api/team/' + team)).data.stats;
       assert.equal(stats.tokens, 5);
+      assert.deepEqual(stats.users[0].daily, stats.daily, 'Each profile uses the same split and rounding as its team');
       assert.equal(stats.daily.reduce((sum, p) => sum + p.tokens, 0), 5);
       assert.equal(stats.daily.at(-1).tokens, stats.tokensToday);
       assert.equal(stats.daily.slice(-7).reduce((sum, p) => sum + p.tokens, 0), stats.tokens7d);
@@ -1260,6 +1262,7 @@ describe('Cloudflare Worker API', () => {
       assert.equal(teams.length, 3, path);
       const canonical = teams.find(team => team.teamId === first.id);
       assert.deepEqual(canonical.daily, expected, path);
+      assert.ok(canonical.users.every(user => !('daily' in user)), 'The directory omits individual histories');
       assert.equal(canonical.tokens, 300, path);
       assert.equal(canonical.publishedProfiles, 2, path);
       assert.equal(canonical.memberCount, 1, path);
@@ -1270,6 +1273,10 @@ describe('Cloudflare Worker API', () => {
     const detail = await call(`/api/team/${first.id}`);
     assert.equal(detail.status, 200);
     assert.deepEqual(detail.data.stats.daily, expected);
+    assert.deepEqual(detail.data.stats.users.map(({ handle, daily }) => [handle, daily]), [
+      ['canonical-b', [{ day: end, tokens: 5 }]],
+      ['canonical-a', [{ day: end - 86400, tokens: 3 }, { day: end, tokens: 2 }]]
+    ], 'Only the current team’s published member contributions are exposed');
     assert.equal(detail.data.stats.tokens, 300);
     assert.equal(detail.data.stats.publishedProfiles, 2);
     const fallback = (await call(`/api/team/${empty.id}`)).data.stats;

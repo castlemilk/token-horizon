@@ -5551,36 +5551,76 @@ function teamDailyWindow(stats, days = teamAnalyticsView.days) {
   return Array.from({ length: days }, (_, i) => ({ day: (start + i) * 86400, tokens: published.get(start + i) ?? null, reported: published.has(start + i) }));
 }
 function teamDayLabel(day) { return new Date(day * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }); }
+function teamMemberSeries(stats, points) {
+  const colors = ["#3985ED", "#E48635", "#1BA683", "#986CE0", "#D8598D", "#2AA5C2"];
+  const series = [];
+  for (const user of stats.users || []) {
+    if (!user.handle || !user.daily?.length) continue;
+    const values = teamDailyWindow(user, points.length).map(point => point.tokens);
+    series.push({ name: "@" + user.handle, values, color: colors[series.length] });
+    if (series.length === colors.length) break;
+  }
+  if (!series.length) return [];
+  // The team total includes profiles outside the visible page. Never scale a
+  // member's lifetime total to guess their activity on a particular day.
+  const rest = points.map((point, i) => point.reported
+    ? point.tokens - series.reduce((sum, member) => sum + (member.values[i] ?? 0), 0) : null);
+  if (rest.some(value => value < 0)) return [];
+  if (rest.some(value => value > 0)) series.push({ name: "Other members", color: "#858C99", values: rest });
+  return series;
+}
 function teamHistoryHtml(stats) {
   const points = teamDailyWindow(stats), reports = points.filter(point => point.reported);
   const total = reports.reduce((sum, point) => sum + point.tokens, 0);
   const peak = reports.reduce((best, point) => !best || point.tokens > best.tokens ? point : best, null);
   const hasReports = reports.length > 0;
   const hasHistory = hasReports || teamHasDailyHistory(stats);
-  const chart = total > 0 ? stackedUsageChart({ labels: points.map(point => teamDayLabel(point.day)), series: [{ name: "Team tokens", color: "#34885f", values: points.map(point => point.reported ? point.tokens : null) }] }, { height: 260, hideLegend: true, preserveColors: true, ariaLabel: `Daily team tokens over ${points.length} days` }) :
+  const members = teamMemberSeries(stats, points);
+  const totals = points.map(point => point.tokens);
+  const lifetime = reportedTeamCount(stats.tokens);
+  const discrepancy = lifetime !== null && total > lifetime && stats.allTimeProfiles !== 0 &&
+    (stats.completeAllTimeProfiles == null || stats.completeAllTimeProfiles === stats.publishedProfiles);
+  const series = members.length ? members : [{ name: "Team tokens", color: "#3985ED", values: totals }];
+  const legend = members.length && total > 0 ? `<div class="tm-history-legend" data-team-members-legend aria-label="Team members">${members.map(member => {
+    const sum = member.values.reduce((total, n) => n == null ? total : (total ?? 0) + n, null);
+    return `<span><i style="border-color:${member.color}"></i><strong>${esc(member.name)}</strong>${sum === null ? "No reports" : fmtTokens(sum)}</span>`;
+  }).join("")}</div>` : "";
+  const chart = total > 0 ? stackedUsageChart({ labels: points.map(point => teamDayLabel(point.day)), series, totals },
+    { height: 260, hideLegend: true, preserveColors: true, ariaLabel: `Daily team tokens over ${points.length} days` }) :
     `<div class="tm-history-empty"><h3>${hasReports ? "Zero tokens on the reported days." : hasHistory ? "No published activity in this window." : "Daily history hasn’t been published yet."}</h3><p>${hasReports ? "The daily values show which dates were reported." : hasHistory ? "Try a longer window to see the team’s published activity." : "Daily activity appears when profiles publish their history."}</p></div>`;
-  const table = hasReports ? `<details class="tm-daily-values"><summary>View daily values</summary><div role="region" aria-label="Daily team token values" tabindex="0"><table><caption class="tm-visually-hidden">Published daily team tokens in UTC</caption><thead><tr><th scope="col">Date (UTC)</th><th scope="col">Tokens</th></tr></thead><tbody>${points.map(point => `<tr><th scope="row">${new Date(point.day * 1000).toISOString().slice(0, 10)}</th><td${point.reported ? " data-reported" : ""}>${point.reported ? fmtNum(point.tokens) : "Not reported"}</td></tr>`).join("")}</tbody></table></div></details>` : "";
-  return `<dl class="tm-history-stats"><div><dt>Tokens in this window</dt><dd data-team-history-total>${hasReports ? fmtTokens(total) : "—"}</dd></div><div><dt>Average per reported day</dt><dd>${hasReports ? fmtTokens(total / reports.length) : "—"}</dd></div><div><dt>Days reported</dt><dd>${reports.length}<small> / ${points.length}</small></dd></div><div><dt>Peak day</dt><dd>${peak ? fmtTokens(peak.tokens) : "—"}</dd>${peak ? `<small>${teamDayLabel(peak.day)}</small>` : ""}</div></dl><div class="tm-history-chart"${total ? ` role="img" aria-label="Daily team tokens over ${points.length} days: ${fmtNum(total)} published tokens across ${reports.length} reported days. Coverage may be partial. Daily values are available below."` : ""}>${chart}</div>${hasReports ? teamDayInspectorHtml(points) : ""}<p class="tm-board-note">Days use UTC. A team total includes the profiles that reported that day.</p>${table}`;
+  const table = hasReports ? `<details class="tm-daily-values"><summary>View daily values</summary>
+    <div role="region" aria-label="Daily team token values" tabindex="0"><table>
+    <caption class="tm-visually-hidden">Published daily team tokens in UTC</caption>
+    <thead><tr><th scope="col">Date (UTC)</th>${members.map(m => `<th scope="col">${esc(m.name)}</th>`).join("")}<th scope="col">Tokens</th></tr></thead>
+    <tbody>${points.map((point, i) => `<tr><th scope="row">${new Date(point.day * 1000).toISOString().slice(0, 10)}</th>${members.map(m =>
+      `<td>${m.values[i] == null ? "Not reported" : fmtNum(m.values[i])}</td>`).join("")}<td${point.reported ? " data-reported" : ""}>${point.reported ? fmtNum(point.tokens) : "Not reported"}</td></tr>`).join("")}</tbody>
+    </table></div></details>` : "";
+  return `<dl class="tm-history-stats"><div><dt>Tokens in this window</dt><dd data-team-history-total>${hasReports ? fmtTokens(total) : "—"}</dd></div><div><dt>Average per reported day</dt><dd>${hasReports ? fmtTokens(total / reports.length) : "—"}</dd></div><div><dt>Days reported</dt><dd>${reports.length}<small> / ${points.length}</small></dd></div><div><dt>Peak day</dt><dd>${peak ? fmtTokens(peak.tokens) : "—"}</dd>${peak ? `<small>${teamDayLabel(peak.day)}</small>` : ""}</div></dl><div class="tm-history-chart"${total ? ` role="img" aria-label="Daily team tokens over ${points.length} days: ${fmtNum(total)} published tokens across ${reports.length} reported days. Coverage may be partial. Daily values are available below."` : ""}>${chart}</div>${legend}${hasReports ? teamDayInspectorHtml(points, members) : ""}<p class="tm-board-note">${discrepancy
+    ? `Daily reports in this window exceed the published all-time total of ${fmtTokens(lifetime)} tokens.`
+    : "Only profiles that reported on a given day count toward that day’s total."}</p>${table}`;
 }
 function teamDetailAnalyticsHtml(stats) {
-  return `<section class="tm-analytics tm-detail-analytics" aria-labelledby="tm-analytics"><div class="tm-analytics-head"><div><h2 id="tm-analytics" tabindex="-1">Daily usage</h2><p>Tokens allocated to this team by UTC date. Gaps mark days without a report.</p></div>${teamChoiceHtml("Team activity window", [[7, "7 days"], [30, "30 days"], [119, "17 weeks"]], teamAnalyticsView.days, "data-team-days")}</div><p class="tm-visually-hidden" data-team-history-status role="status"></p><div id="tm-history-body">${teamHistoryHtml(stats)}</div></section>`;
+  return `<section class="tm-analytics tm-detail-analytics" aria-labelledby="tm-analytics"><div class="tm-analytics-head"><div><h2 id="tm-analytics" tabindex="-1">Daily usage</h2><p>Published tokens by member and UTC day. Gaps mark days without a report.</p></div>${teamChoiceHtml("Team activity window", [[7, "7 days"], [30, "30 days"], [119, "17 weeks"]], teamAnalyticsView.days, "data-team-days")}</div><p class="tm-visually-hidden" data-team-history-status role="status"></p><div id="tm-history-body">${teamHistoryHtml(stats)}</div></section>`;
 }
 function teamDayReading(point) {
   return `${new Date(point.day * 1000).toISOString().slice(0, 10)} UTC — ${point.reported ? fmtNum(point.tokens) + " reported tokens" : "No reported usage"}`;
 }
-function teamDayInspectorHtml(points) {
+function teamDayInspectorHtml(points, members) {
   let index = points.findIndex(point => point.day === teamAnalyticsView.day);
-  if (index < 0) index = points.length - 1;
+  if (index < 0) index = points.findLastIndex(point => point.reported);
   const selected = points[index];
-  return `<div class="tm-day-inspector"><div class="tm-day-inspector-head"><label for="tm-day-inspector">Inspect a day</label><button type="button" data-team-peak-day>${TEAM_USAGE_ICON}Jump to peak day</button></div><output for="tm-day-inspector" data-team-day-reading aria-live="off">${teamDayReading(selected)}</output><input id="tm-day-inspector" type="range" data-team-day-inspector min="0" max="${points.length - 1}" step="1" value="${index}" aria-valuetext="${teamDayReading(selected)}"/><div class="tm-day-inspector-dates" aria-hidden="true"><span>${teamDayLabel(points[0].day)}</span><span>${teamDayLabel(points.at(-1).day)}</span></div></div>`;
+  return `<div class="tm-day-inspector"><div class="tm-day-inspector-head"><label for="tm-day-inspector">Inspect a day</label><button type="button" data-team-peak-day>${TEAM_USAGE_ICON}Jump to peak day</button></div><output for="tm-day-inspector" data-team-day-reading aria-live="off">${teamDayReading(selected)}</output><input id="tm-day-inspector" type="range" data-team-day-inspector min="0" max="${points.length - 1}" step="1" value="${index}" aria-valuetext="${teamDayReading(selected)}"/><div class="tm-day-inspector-dates" aria-hidden="true"><span>${teamDayLabel(points[0].day)}</span><span>${teamDayLabel(points.at(-1).day)}</span></div>${members.length ?
+    `<div data-team-member-values>${teamCommunityDayValuesHtml({ series: members }, index)}</div>` : ""}</div>`;
 }
 function wireTeamDayInspector(stats) {
   const input = $("[data-team-day-inspector]");
   if (!input) return;
   const points = teamDailyWindow(stats), reading = $("[data-team-day-reading]");
+  const members = teamMemberSeries(stats, points), values = $("[data-team-member-values]");
   const select = announce => {
     const point = points[Number(input.value)];
     teamAnalyticsView.day = point.day; reading.textContent = teamDayReading(point); input.setAttribute("aria-valuetext", reading.textContent);
+    if (values) values.innerHTML = teamCommunityDayValuesHtml({ series: members }, Number(input.value));
     if (announce) $("[data-team-history-status]").textContent = reading.textContent;
   };
   input.oninput = () => select(false); input.onchange = () => select(true);

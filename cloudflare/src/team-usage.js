@@ -148,7 +148,7 @@ export function teamReport(entries, { normalizeProvider, formatTokens, formatCur
       }
       const user = { handle: entry.handle, tokensAll: part.total, ...(!part.hasAllTime && { allTimeReported: false }), ...(!part.completeAllTime && part.hasAllTime && { partialAllTime: true }), avatarUrl: entry.avatarUrl || '', avatarStyle: entry.avatarStyle || '' };
       if (detailId) {
-        Object.assign(user, { models: part.models, unattributedTokens: part.unattributed });
+        Object.assign(user, { daily: part.daily, models: part.models, unattributedTokens: part.unattributed });
         row.unattributedTokens += part.unattributed;
         for (const model of part.models) {
           const previous = row.modelCounts.get(model.key);
@@ -163,7 +163,7 @@ export function teamReport(entries, { normalizeProvider, formatTokens, formatCur
     users.sort((a, b) => b.tokensAll - a.tokensAll || compareKeys(a.handle, b.handle));
     const page = Math.min(profilePage, Math.max(0, Math.ceil(users.length / 50) - 1));
     return { ...row, daily: dailyList(row.daily), tokensFormatted: teamLifetimeCoverage(row) === 'unreported' ? '—' : formatTokens(row.tokens), costFormatted: formatCurrency(row.cost),
-      users: detailId ? users.slice(page * 50, (page + 1) * 50).map(({ models, ...user }) => ({ ...user, ...modelList(models) })) : users.slice(0, 6),
+      users: detailId ? users.slice(page * 50, (page + 1) * 50).map(({ daily, models, ...user }) => ({ ...user, daily: dailyList(daily), ...modelList(models) })) : users.slice(0, 6),
       ...(detailId && { ...modelList(modelCounts.values()), unattributedTokens, profilePage: page, profilePageSize: 50 }) };
   });
   return { rows, unique: { ...unique, daily: dailyList(unique.daily) } };
