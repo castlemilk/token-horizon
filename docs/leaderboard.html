@@ -4151,7 +4151,9 @@ async function mxLoad() {
     mx.models = catalog.models.map(m => {
       m._released = mxReleaseDate(m.releaseDate);
       m._hay = [m.name, m.id, m.providerName, m.provider, m.category, m.description].filter(Boolean).join(" ").toLowerCase();
-      m._key = m.stem || String(m.name || "").toLowerCase().replace(/\s+/g, " ").trim();
+      // Stems drop the family prefix, so GPT-4 and Grok 4 both have stem "4".
+      const publisher = m.canonicalModelId?.split("/")[0] || m.provider;
+      m._key = m.stem ? publisher + "/" + m.stem : String(m.name || "").toLowerCase().replace(/\s+/g, " ").trim();
       m._canon = mxKnownProvider(m) || mxHasBench(m) || Number(m.inputPerM) > 0 || Boolean(m.isLocal);
       return m;
     });

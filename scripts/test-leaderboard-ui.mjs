@@ -112,6 +112,7 @@ const sam = entry('samrivera', { isLocal: false, league: 'master', division: 2, 
 // --- Model explorer fixtures (static catalog + adoption rollup) --------------
 const MX_PROVIDERS = [['anthropic', 'Anthropic'], ['openai', 'OpenAI'], ['google', 'Google'], ['deepseek', 'DeepSeek'], ['qwen', 'Alibaba Cloud'], ['local', 'Ollama (Local)']];
 const MX_FLAGSHIP = {
+  canonicalModelId: 'anthropic/claude-opus-5', stem: 'opus5',
   priceFrom: 2.65, priceFromProvider: 'openrouter', priceFromOutputPerM: 13.28, listingCount: 4,
   name: 'Claude Opus 5', category: 'frontier', contextK: 1000, isLocal: false, isFree: false,
   netSavingsPercent: 27, perfScore: 78, capabilities: { reasoning: true, toolCall: true, vision: true, openWeights: false },
@@ -128,6 +129,7 @@ const MX_MODELS = [
     return {
       id: `${provider}/model-${i}`,
       name: `${providerName} Test ${i}`,
+      stem: i < 2 ? '4' : undefined,
       provider, providerName,
       releaseDate: ['2025-02-12', '2026-01-15', '2099-01-01', '2026-02-31'][i],
       // Independent metered offer. The flagship is covered by a subscription.
@@ -1192,6 +1194,8 @@ async function run() {
   assert.equal(await scores.first().locator('[data-score=swe] .mx-lead').count(), 1);
   const benchmarkOrder = () => page.evaluate(() => mxState().filtered.map(m => m.benchmarks));
   const ranked = await benchmarkOrder();
+  assert.equal(ranked.length, MX_MODELS.filter(m => m.benchmarks).length - 1,
+    'Collapse the two Opus offers but keep unrelated publishers with the same version number');
   assert.equal(ranked.at(-1).swe, undefined, 'A single LiveCodeBench score must not count as SWE-bench');
   await page.click('#mx-head [data-col=aime]');
   assert.equal(await page.inputValue('#mx-sort'), 'aime');
