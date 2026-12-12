@@ -142,7 +142,8 @@ const MX_MODELS = [
       netSavingsPercent: i % 5 === 0 ? 50 : 0,
       perfScore: isLocal ? null : Math.round((70 - i * 0.4) * 10) / 10,
       capabilities: { reasoning: i % 3 === 0, toolCall: true, vision: i % 4 === 0, openWeights: isLocal || i % 5 === 0 },
-      benchmarks: isLocal ? null : { swe, lcb, source: 'test' },
+      benchmarks: isLocal ? null : i === 4 ? { lcb: 100, source: 'test' }
+        : { swe, lcb, aime: [90, 0, 90, 99][i], approx: i === 3, source: 'test' },
       description: `Fixture model ${i} for explorer tests.`
     };
   })
@@ -1183,6 +1184,39 @@ async function run() {
   if (!flat.activeNav.some(n => n === 'Models') || !flat.navItems.includes('Leaderboard')) {
     throw new Error(`Sidenav wrong on /models: ${JSON.stringify(flat.activeNav)} of ${JSON.stringify(flat.navItems)}`);
   }
+  // Rankings use the requested test. A missing score cannot borrow from a different one.
+  await page.click('#mx-evals');
+  const scores = page.locator('#mx-rows .mx-row');
+  assert.equal(await page.inputValue('#mx-sort'), 'swe');
+  assert.match(await scores.first().innerText(), /86\.0%/);
+  assert.equal(await scores.first().locator('[data-score=swe] .mx-lead').count(), 1);
+  const benchmarkOrder = () => page.evaluate(() => mxState().filtered.map(m => m.benchmarks));
+  const ranked = await benchmarkOrder();
+  assert.equal(ranked.at(-1).swe, undefined, 'A single LiveCodeBench score must not count as SWE-bench');
+  await page.click('#mx-head [data-col=aime]');
+  assert.equal(await page.inputValue('#mx-sort'), 'aime');
+  const math = await benchmarkOrder();
+  assert.deepEqual(math.slice(0,4).map(m=>m.aime), [90,90,0,99], 'Keep both ties, valid zero and marked estimate, in that order');
+  assert.equal(await page.locator('#mx-rows [data-score=aime] .mx-lead').count(), 2);
+  assert.match(await scores.nth(3).innerText(), /≈99\.0%/);
+  await page.locator('#mx-head [data-col=aime]').press('Enter');
+  assert.equal((await benchmarkOrder())[0].aime, 0);
+  assert.equal((await benchmarkOrder()).at(-1).aime, undefined);
+  await page.click('#mx-evals');
+  await page.click('#mx-columns');
+  await page.locator('[data-field=gpqa]').check();
+  await page.locator('[data-field=released]').uncheck();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.waitForSelector('#mx-head [data-col=gpqa]');
+  assert.equal(await page.locator('#mx-head [data-col=released]').count(), 0);
+  await page.click('#mx-columns');
+  await page.click('#mx-column-reset');
+  await page.locator('#mx-q').click();
+  assert.equal(await page.locator('#mx-column-menu').isVisible(), false);
+  await page.waitForSelector('#mx-head [data-col=released]');
+  assert.equal(await page.locator('#mx-head [data-col=gpqa]').count(), 0);
+
   const latest = await page.locator('#mx-rows .mx-row').first().locator('time').getAttribute('datetime');
   assert.equal(latest, '2026-01-15', 'A valid recent release leads, ahead of invalid or future dates');
   await page.locator('#mx-head [data-col="released"]').click();

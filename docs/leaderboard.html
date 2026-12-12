@@ -621,7 +621,7 @@ body.th-flat .mx-flat-score{display:none}
 .tier:hover,.tier.you{transform:none}
 }
 </style>
-<link rel="stylesheet" href="./discovery.css?v=20261213-1" data-ui-style />
+<link rel="stylesheet" href="./discovery.css?v=20261213-2" data-ui-style />
 <link rel="stylesheet" href="./horizon-system.css?v=20261212-14" data-ui-style />
 <link rel="stylesheet" href="./profile.css?v=20261002-mobile-1" data-ui-style />
 <link rel="stylesheet" href="./auth.css?v=20261212-16" data-ui-style />
@@ -1945,6 +1945,7 @@ function navigate(view, opts = {}) {
   if (handle && ["players", "dashboard", "billing", "settings"].includes(view) && !(workspaceRoute && workspaceAutoHandle === handle)) params.set("user", handle);
   if (opts.share) params.set("share", opts.share);
   if (view === "models" && state.modelsTab && state.modelsTab !== "explorer") params.set("tab", state.modelsTab);
+  if (view === "models" && state.modelsTab === "explorer" && mxState().mode === "scores") params.set("benchmarks","1");
   if (view === "models" && mxState().planFilter) params.set("plan", mxState().planFilter);
   if (view === "models" && opts.model) params.set("model", opts.model);
   if (view === "models" && opts.model) {
@@ -1995,6 +1996,7 @@ document.addEventListener("tokenhorizon:explore-navigate", event => {
   if (view === "models") {
     const mx = mxState();
     mxResetSelection(mx);
+    mxReadMode(destination.searchParams);
     mx.planFilter = destination.searchParams.get("plan") || "";
     mx.pendingProviderFilter = destination.searchParams.get("provider") || "";
     mx.provider = mx.pendingProviderFilter || "all";
@@ -2029,6 +2031,7 @@ window.addEventListener("popstate", () => {
   if (userPath) state.currentHandle = decodeURIComponent(userPath[1]);
   if (state.view === "models") {
     const mx = mxState();
+    mxReadMode(p);
     mx.pendingModel = p.get("model") || null;
     mx.pendingProviderFilter = p.get("provider") || "";
     mx.provider = mx.pendingProviderFilter || "all";
@@ -3707,50 +3710,204 @@ const MX_CAPS = [
 ];
 const MX_SCOPES = [
   ["all", "All"],
-  ["featured", "Benchmarked"],
   ["active", "In use"],
   ["cloud", "Cloud"],
   ["local", "Local"],
   ["free", "Free API"]
 ];
-const MX_SORTS = [
-  ["newest", "Newest first"],
-  ["oldest", "Oldest first"],
-  ["featured", "Featured"],
-  ["value", "Best value"],
-  ["usage", "Most used"],
-  ["swe", "SWE-bench"],
-  ["lcb", "LiveCodeBench"],
-  ["context", "Context window"],
-  ["input", "Input $/1M"],
-  ["output", "Output $/1M"],
-  ["blended", "Blended $/1M"],
-  ["name", "Name (A–Z)"]
-];
-/// Headless TanStack Table v9 columns. `mxHeadHtml` renders the visible ones;
-/// hidden columns (lcb) still participate in sorting via the dropdown.
-const MX_TABLE_COLUMNS = [
-  { id: "name", accessorFn: r => r.name, header: "Model", sortFn: "alphanumeric", sortDescFirst: false },
-  { id: "context", accessorFn: r => Number(r.contextK) || 0, header: "Ctx", sortFn: "basic", sortDescFirst: true },
-  { id: "input", accessorFn: r => mxModelRate(r, "inputPerM"), header: "In", sortFn: "basic", sortDescFirst: false, sortUndefined: "last" },
-  { id: "output", accessorFn: r => mxModelRate(r, "outputPerM"), header: "Out", sortFn: "basic", sortDescFirst: false, sortUndefined: "last" },
-  { id: "blended", accessorFn: r => mxModelRate(r, "blendedNetCost"), header: "Blended", sortFn: "basic", sortDescFirst: false, sortUndefined: "last" },
-  { id: "swe", accessorFn: r => r.benchmarks?.swe ?? r.benchmarks?.lcb ?? -1, header: "SWE", sortFn: "basic", sortDescFirst: true },
-  { id: "lcb", accessorFn: r => r.benchmarks?.lcb ?? r.benchmarks?.swe ?? -1, header: "LCB", sortFn: "basic", sortDescFirst: true },
-  { id: "used", accessorFn: r => mxUsageTokens(r), header: "Used", sortFn: "basic", sortDescFirst: true },
-  { id: "score", accessorFn: r => r.perfScore ?? -1, header: "Value", sortFn: "basic", sortDescFirst: true }
-];
-/// Dropdown key → table column + default direction. Base modes (featured,
-/// value, usage) keep the app's blended order and clear column sorting.
-const MX_SORT_COLUMNS = {
-  swe: { id: "swe", desc: true },
-  lcb: { id: "lcb", desc: true },
-  context: { id: "context", desc: true },
-  input: { id: "input", desc: false },
-  output: { id: "output", desc: false },
-  blended: { id: "blended", desc: false },
-  name: { id: "name", desc: false }
+const MX_TESTS = {
+  swe: ["SWE-bench", "Resolving software issues", 106],
+  lcb: ["LiveCodeBench", "Writing code", 132],
+  aime: ["AIME", "Competition math", 92],
+  gpqa: ["GPQA", "Graduate science", 92],
+  horizon: ["Horizon", "Token Horizon · full task suite", 94]
 };
+const MX_FIELDS = {
+  attributes: ["Capabilities", 120],
+  released: ["Released", 116],
+  ...Object.fromEntries(Object.entries(MX_TESTS).map(([key, [label,,width]]) => [key, [label,width]])),
+  input: ["Input", 98], output: ["Output", 98], cache: ["Cache read", 108], blended: ["Blended", 98],
+  context: ["Context", 80], limit: ["Max output", 100], hosts: ["Hosts", 70]
+};
+const MX_DEFAULTS = {
+  directory: ["attributes", "released", "input", "output", "context"],
+  scores: [...Object.keys(MX_TESTS), "input", "output"]
+};
+const MX_SORTS = [
+  ["newest", "Newest first"], ["oldest", "Oldest first"], ["featured", "Featured"],
+  ["value", "Best value"], ["usage", "Most used"],
+  ...Object.entries(MX_TESTS).map(([key, [label]]) => [key, label]),
+  ["context", "Context window"], ["limit", "Max output"], ["hosts", "Hosts"],
+  ["input", "Input $/1M"], ["output", "Output $/1M"], ["cache", "Cache read $/1M"],
+  ["blended", "Blended $/1M"], ["name", "Name (A–Z)"]
+];
+const MX_PRICES = { input:"inputPerM", output:"outputPerM", cache:"cacheReadPerM", blended:"blendedNetCost" };
+const MX_DETAILS = { context:"contextK", limit:"outputLimitK", hosts:"hostCount" };
+function mxScore(m, key) {
+  const n = key === "horizon" ? m._horizon?.score : m.benchmarks?.[key];
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : undefined;
+}
+function mxEstimated(m, key) { return key !== "horizon" && Boolean(m.benchmarks?.approx); }
+function mxHasBench(m) { return Object.keys(MX_TESTS).some(key => mxScore(m,key) != null); }
+function mxLeaders(models) {
+  const leaders = {};
+  for (const key of Object.keys(MX_TESTS)) {
+    let best = -1, count = 0;
+    for (const m of models) {
+      const score = mxScore(m, key);
+      if (score == null || mxEstimated(m, key)) continue;
+      best = Math.max(best, score);
+      count++;
+    }
+    if (count >= 2) leaders[key] = best;
+  }
+  return leaders;
+}
+function mxScoreHtml(m, key, leaders, chart = false) {
+  const n = mxScore(m,key);
+  if (n == null) return "—";
+  const estimate = mxEstimated(m,key);
+  const lead = !estimate && n === leaders[key];
+  const value = (estimate ? "≈" : "") + Number(n.toFixed(2)).toLocaleString("en-US", { minimumFractionDigits:1, maximumFractionDigits:2 }) + (key === "horizon" ? "" : "%");
+  const info = key === "horizon" ? mxRunLabel(m) : m.benchmarks.source;
+  const label = [MX_TESTS[key][0], value, lead ? "Highest reported score" : "", estimate ? "Estimate" : "", info].filter(Boolean).join(" · ");
+  return `<span class="mx-result${lead?' mx-lead':''}${estimate?' mx-estimate':''}" title="${esc(label)}" aria-label="${esc(label)}">${lead?'<span aria-hidden="true">★ </span>':''}${value}${chart?`<i style="--result:${n}%"></i>`:''}</span>`;
+}
+function mxRunLabel(m) {
+  const r = m._horizon;
+  return r ? `${r.effort} effort · ${r.tasksTotal} tasks · ${r.requested} attempts` : "";
+}
+// Read the same public report as /benchmarks/. Never execute the data file or
+// mix a partial suite, effort variant or reseller into a full model result.
+async function mxLoadRuns(models) {
+  const {response, text} = await fetchText("./benchmarks/data/board.js", { priority:"low" }, 4500);
+  if (!response.ok) throw new Error("Report unavailable");
+  const board = JSON.parse(text.replace(/^window\.__BOARD__\s*=\s*/, "").replace(/;\s*$/, ""));
+  if (board.source?.target !== "public" || board.source.synthetic !== false) throw new Error("Not a public run");
+  const rows = board.glance.headline.all.rows;
+  for (const run of rows) {
+    if (!run.covering || !run.tasksTotal || run.tasksCovered !== run.tasksTotal) continue;
+    const config = board.models.find(c => c.id === run.modelId && c.id === c.baseModelId);
+    if (!config) continue;
+    const id = config.company.toLowerCase() + "/" + config.baseModelId;
+    const match = models.find(m => m.canonicalModelId === id && m.id.replaceAll(".", "-") === id);
+    if (match) match._horizon = { score:run.score, tasksTotal:run.tasksTotal, requested:run.requested,
+      effort:config.effort, interval:run.interval, date:board.generatedAt.slice(0,10) };
+  }
+}
+const MX_TABLE_COLUMNS = [
+  { id: "name", accessorFn: r => r.name, sortFn: "alphanumeric", sortDescFirst: false },
+  ...Object.entries(MX_DETAILS).map(([id, field]) => ({ id, accessorFn:r => r[field] || undefined, sortDescFirst:true })),
+  ...Object.entries(MX_PRICES).map(([id, field]) => ({ id, accessorFn:r => mxModelRate(r,field), sortDescFirst:false })),
+  ...Object.keys(MX_TESTS).map(id => ({ id, accessorFn:r => mxScore(r,id), sortDescFirst:true }))
+].map(col => ({ sortFn:"basic", sortUndefined:"last", ...col }));
+const MX_SORT_COLUMNS = Object.fromEntries(MX_TABLE_COLUMNS.map(c => [c.id,{ id:c.id, desc:c.sortDescFirst }]));
+const MX_PREF_KEY = "th.modelColumns";
+function mxPreferences() {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(MX_PREF_KEY)); } catch {}
+  const prefs = {};
+  for (const [mode, defaults] of Object.entries(MX_DEFAULTS)) {
+    const list = saved?.[mode];
+    const valid = Object.keys(MX_FIELDS).filter(key => Array.isArray(list) && list.includes(key));
+    prefs[mode] = valid.length ? valid : defaults;
+  }
+  return prefs;
+}
+function mxColumns() { const mx = mxState(); return mx.columns[mx.mode]; }
+function mxSetColumns(keys) {
+  const mx = mxState();
+  mx.columns[mx.mode] = Object.keys(MX_FIELDS).filter(k => keys.includes(k));
+  try { localStorage.setItem(MX_PREF_KEY, JSON.stringify(mx.columns)); } catch {}
+  const order = mx.tableSort[0]?.id || mx.sort;
+  const hidden = MX_FIELDS[order] && !keys.includes(order);
+  if (hidden) mxSetSort(mxDefaultSort());
+  mxLayout();
+  if (hidden) mxCompute();
+}
+function mxLayout() {
+  const mx = mxState(), fields = mxColumns();
+  const panel = $("#mx-scroll").closest(".mx-panel");
+  const compact = fields.join() === MX_DEFAULTS.directory.join();
+  panel.classList.toggle("mx-default", compact);
+  const widths = fields.map(k => {
+    const size = MX_FIELDS[k][1] + "px";
+    if (MX_TESTS[k]) return `var(--score-size, ${size})`;
+    return MX_PRICES[k] ? `var(--price-size, ${size})` : size;
+  });
+  const sheet = panel.querySelector(".mx-sheet");
+  sheet.style.setProperty("--mx-fields", widths.join(" "));
+  sheet.style.setProperty("--mx-width", `calc(${widths.join(" + ")} + ${fields.length} * var(--cell-gap))`);
+  $("#mx-head").innerHTML = mxHeadHtml();
+  $("#mx-evals").setAttribute("aria-pressed", String(mx.mode === "scores"));
+  for (const input of $$("#mx-column-menu [data-field]")) {
+    input.checked = fields.includes(input.dataset.field);
+    input.disabled = input.checked && fields.length === 1;
+  }
+  $("#mx-legend").hidden = !fields.some(k => MX_TESTS[k]);
+  $("#mx-units").hidden = !fields.some(k => MX_PRICES[k]);
+  $("#mx-scroll").scrollLeft = 0;
+  if (mx.mounted) { mxRenderList(true); mxUpdateBar(); mxSyncSortUI(); }
+}
+function mxControls() {
+  const group = (title, keys) => `<fieldset><legend>${title}</legend>${keys.map(k => `<label><input type="checkbox" data-field="${k}"><span>${MX_FIELDS[k][0]}${MX_TESTS[k]?`<small>${MX_TESTS[k][1]}</small>`:""}</span></label>`).join("")}</fieldset>`;
+  return `<div class="mx-actions">
+    <button id="mx-evals" type="button" aria-pressed="false">${mxIcon("benchmarks")}Benchmarks</button>
+    <button id="mx-columns" type="button" popovertarget="mx-column-menu"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M7.5 3v14M12.5 3v14"/></svg>Columns</button>
+    <div popover="auto" id="mx-column-menu" role="group" aria-label="Visible columns">
+      <div class="mx-menu-head"><strong>Columns</strong><button type="button" id="mx-column-reset">Reset columns</button><button type="button" popovertarget="mx-column-menu" popovertargetaction="hide" aria-label="Close columns">${mxIcon("close")}</button></div>
+      <div class="mx-field-groups">${group("Benchmarks",Object.keys(MX_TESTS))}<div>${group("Details",["attributes","released",...Object.keys(MX_DETAILS)])}${group("USD per 1M tokens",Object.keys(MX_PRICES))}</div></div>
+    </div>
+  </div>`;
+}
+function mxDefaultSort() {
+  return mxState().mode === "scores" ? mxColumns().find(k=>MX_TESTS[k]) || "featured" : "newest";
+}
+function mxSetSort(key) {
+  const mx = mxState(), spec = MX_SORT_COLUMNS[key];
+  mx.sort = key;
+  mx.tableSort = spec && window.TanStackTable ? [spec] : [];
+  mx.table?.setOptions({state:{sorting:mx.tableSort}});
+}
+function mxReadMode(params) {
+  const mx = mxState();
+  mx.mode = params.get("benchmarks") === "1" ? "scores" : "directory";
+  mx.counts = null;
+  mxSetSort(mxDefaultSort());
+}
+function mxWireColumns() {
+  const mx = mxState(), menu = $("#mx-column-menu");
+  $("#mx-evals").onclick = () => {
+    const url = new URL(location.href);
+    if (mx.mode === "scores") url.searchParams.delete("benchmarks");
+    else url.searchParams.set("benchmarks","1");
+    history.replaceState(history.state,"",url);
+    mxReadMode(url.searchParams);
+    mxLayout();
+    mxCompute();
+  };
+  menu.onbeforetoggle = e => {
+    if (e.newState !== "open") return;
+    const rect = $("#mx-columns").getBoundingClientRect();
+    menu.style.top = Math.max(10, Math.min(rect.bottom+6,innerHeight/3))+"px";
+    menu.style.right = Math.max(10,innerWidth-rect.right)+"px";
+  };
+  menu.onchange = e => {
+    const keys = $$("#mx-column-menu :checked").map(el=>el.dataset.field);
+    mxSetColumns(keys);
+    if (e.target.checked) mxReveal(e.target.dataset.field);
+  };
+  $("#mx-column-reset").onclick = () => mxSetColumns(MX_DEFAULTS[mx.mode]);
+  mxLayout();
+}
+function mxReveal(key) {
+  const scroller = $("#mx-scroll"), header = $("#mx-head [data-col='"+key+"']");
+  if (!header || !header.offsetWidth) return;
+  const start = $("#mx-head .mx-identity").getBoundingClientRect().right;
+  const rect = header.getBoundingClientRect();
+  scroller.scrollLeft += Math.min(0,rect.left-start-5) || Math.max(0,rect.right-scroller.getBoundingClientRect().right+8);
+}
+
 
 function mxState() {
   if (!state.mx) {
@@ -3758,6 +3915,7 @@ function mxState() {
       catalog: null, models: [], usage: new Map(), usageBare: new Map(),
       fuse: null, fuseReady: false, query: "", scope: "all", sort: "newest", provider: "all",
       caps: new Set(), filtered: [], counts: null, providers: null,
+      columns: mxPreferences(), mode: "directory", leaders: {}, runs: "pending",
       primary: true, primarySet: null, primaryHidden: 0,
       openId: null, pendingModel: null, pendingProvider: "", pendingProviderFilter: "", error: "", mounted: false,
       features: null, table: null, tableSort: [], plans: [], planFilter: "",
@@ -3821,7 +3979,7 @@ function mxCheapest(m) {
 function mxUsageKey(provider, model) {
   return String(provider || "").toLowerCase() + "|" + String(model || "").toLowerCase().replace(/_/g, "-");
 }
-function mxHasBench(m) { return Boolean(m.benchmarks && (m.benchmarks.swe != null || m.benchmarks.lcb != null)); }
+
 /// Community usage must belong to the same provider group — a bare name match
 /// from an unrelated gateway would misattribute adoption.
 function mxUsageProviderMatches(row, m) {
@@ -4000,6 +4158,14 @@ async function mxLoad() {
     mxBuildProviders();
     mxBuildPrimary();
     mxBuildTable();
+    mxLoadRuns(mx.models).then(() => { mx.runs = "ready"; }, () => { mx.runs = "unavailable"; }).then(() => {
+      if (state.mx !== mx || mx.catalog !== catalog) return;
+      mx.counts = null;
+      mxBuildPrimary();
+      mxRefreshTableData();
+      if (mx.mounted && $("#mx-scroll")) mxCompute(true);
+      if (state.view === "models") mxRefreshOpenDrawer();
+    });
     // Adoption enriches the mounted list in the background.
     mxLoadUsage().then(() => {
       if (state.mx !== mx) return;
@@ -4155,7 +4321,6 @@ function mxUsageFromLeaderboard() {
 function mxPassesScope(m) {
   const mx = mxState();
   switch (mx.scope) {
-    case "featured": return mxHasBench(m);
     case "active": return Boolean(mxUsageFor(m));
     case "cloud": return !m.isLocal;
     case "local": return Boolean(m.isLocal);
@@ -4206,7 +4371,11 @@ function mxValueIndex(m) {
 }
 function mxSorter() {
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
-  switch (mxState().sort) {
+  const key = mxState().sort;
+  if (MX_TESTS[key]) return (a,b) => ((mxScore(b,key) ?? -1) - (mxScore(a,key) ?? -1)) || byName(a,b);
+  if (MX_DETAILS[key]) return (a,b) => (b[MX_DETAILS[key]] || 0) - (a[MX_DETAILS[key]] || 0) || byName(a,b);
+  if (MX_PRICES[key]) return (a,b) => (mxModelRate(a,MX_PRICES[key]) ?? Infinity) - (mxModelRate(b,MX_PRICES[key]) ?? Infinity) || byName(a,b);
+  switch (key) {
     case "newest":
     case "oldest": {
       const direction = mxState().sort === "newest" ? -1 : 1;
@@ -4216,12 +4385,7 @@ function mxSorter() {
     }
     case "value": return (a, b) => mxValueIndex(b) - mxValueIndex(a) || byName(a, b);
     case "usage": return (a, b) => mxUsageTokens(b) - mxUsageTokens(a) || byName(a, b);
-    case "swe": return (a, b) => ((b.benchmarks?.swe ?? -1) - (a.benchmarks?.swe ?? -1)) || byName(a, b);
-    case "lcb": return (a, b) => ((b.benchmarks?.lcb ?? -1) - (a.benchmarks?.lcb ?? -1)) || byName(a, b);
-    case "context": return (a, b) => (Number(b.contextK) || 0) - (Number(a.contextK) || 0) || byName(a, b);
-    case "input": return (a, b) => (mxModelRate(a, "inputPerM") ?? Infinity) - (mxModelRate(b, "inputPerM") ?? Infinity) || byName(a, b);
-    case "output": return (a, b) => (mxModelRate(a, "outputPerM") ?? Infinity) - (mxModelRate(b, "outputPerM") ?? Infinity) || byName(a, b);
-    case "blended": return (a, b) => (mxModelRate(a, "blendedNetCost") ?? Infinity) - (mxModelRate(b, "blendedNetCost") ?? Infinity) || byName(a, b);
+
     case "name": return byName;
     default: return (a, b) => (mxHasBench(b) - mxHasBench(a))
       || ((Number(b.perfScore) || 0) - (Number(a.perfScore) || 0))
@@ -4238,6 +4402,7 @@ function mxCompute(keepScroll) {
   const baseSet = mx.primarySet;
   let list = mxSortedRows().filter(m =>
     (!mx.primary || !baseSet || baseSet.has(m.id))
+    && (mx.mode !== "scores" || mxHasBench(m))
     && (!mx.planFilter || mxInPlan(m, mx.planFilter))
     && mxPassesScope(m) && mxPassesProvider(m) && mxPassesCaps(m));
   if (q) {
@@ -4261,6 +4426,13 @@ function mxCompute(keepScroll) {
   if (!hasColumnSort && mx.sort !== "relevance") {
     list.sort(mxSorter());
   }
+  const test = mx.tableSort[0]?.id || mx.sort;
+  if (MX_TESTS[test]) {
+    // Sort within each group. Neither missing nor estimated results can lead.
+    const group = m => mxScore(m,test) == null ? 2 : mxEstimated(m,test) ? 1 : 0;
+    list.sort((a,b) => group(a) - group(b));
+  }
+  mx.leaders = mxLeaders(list);
   mx.filtered = list;
   mx.sig = [mx.scope, mx.sort, mx.provider, [...mx.caps].sort().join(","), mx.query.trim(), mx.models.length, mx.primary,
     (mx.tableSort || []).map(s => s.id + (s.desc ? "d" : "a")).join(",")].join("|");
@@ -4274,10 +4446,10 @@ function mxCompute(keepScroll) {
 function mxCounts() {
   const mx = mxState();
   if (mx.counts) return mx.counts;
-  const counts = { all: 0, featured: 0, active: 0, cloud: 0, local: 0, free: 0 };
+  const counts = { all: 0, active: 0, cloud: 0, local: 0, free: 0 };
   for (const m of mxBase()) {
+    if (mx.mode === "scores" && !mxHasBench(m)) continue;
     counts.all++;
-    if (mxHasBench(m)) counts.featured++;
     if (mxUsageFor(m)) counts.active++;
     if (m.isLocal) counts.local++; else counts.cloud++;
     if (m.isFree && mxPriceKnown(m)) counts.free++;
@@ -4290,6 +4462,8 @@ function mxResetSelection(mx) {
   mx.mounted = false;
   mx.query = "";
   mx.scope = "all";
+  mx.mode = "directory";
+  mx.counts = null;
   mx.sort = "newest";
   mx.provider = "all";
   mx.caps = new Set();
@@ -4301,8 +4475,11 @@ function mxClearFilters() {
   const mx = mxState();
   mxResetSelection(mx);
   mx.mounted = true;
+  mxLayout();
   $("[data-plan-clear]")?.remove();
-  const url = new URL(location.href); url.searchParams.delete("plan"); url.searchParams.delete("provider"); history.replaceState(history.state,"",url);
+  const url = new URL(location.href);
+  for (const key of ["plan","provider","benchmarks"]) url.searchParams.delete(key);
+  history.replaceState(history.state,"",url);
   const q = $("#mx-q"); if (q) q.value = "";
   const sort = $("#mx-sort"); if (sort) sort.value = mx.sort;
   const prov = $("#mx-provider"); if (prov) prov.value = "all";
@@ -4325,26 +4502,24 @@ function mxSyncChips() {
   }
 }
 function mxHeadHtml() {
-  const mx = mxState();
-  const sortState = mx.tableSort || [];
-  const ind = (id) => {
-    const s = sortState.find(x => x.id === id);
-    return s ? (s.desc ? " ▾" : " ▴") : "";
-  };
-  const cell = (id, label, cls) => `<span class="mx-head-cell ${cls}" data-col="${id}" data-label="${label}" role="button" tabindex="0" title="Sort by ${label}">${label}${ind(id)}</span>`;
-  return `<div class="mx-head-row" id="mx-head"><span class="mx-compare-space"></span><span class="mx-head-spacer"></span>
-    ${cell("name","Model","mx-head-name")}<span class="mx-attributes">Capabilities</span>
-    ${cell("released","Released","mx-released")}
-    <span class="mx-stats">${cell("input","Input","mx-stat mx-keep")}${cell("output","Output","mx-stat mx-keep")}${cell("context","Context","mx-stat mx-context")}</span></div>`;
+  const cell = (key,label,cls) => `<span class="mx-head-cell ${cls}" data-col="${key}" data-label="${label}" role="button" tabindex="0" title="Sort by ${label}${MX_TESTS[key]?' · '+MX_TESTS[key][1]:''}">${label}</span>`;
+  return `<div class="mx-identity"><span></span><span></span>${cell("name","Model","mx-head-name")}</div>
+    <div class="mx-stats">${mxColumns().map(k => k === "attributes" ? '<span class="mx-attributes">Capabilities</span>' :
+      cell(k,MX_FIELDS[k][0],"mx-stat mx-"+k)).join("")}</div>`;
 }
+
 function mxSyncSortUI() {
   const mx = mxState();
-  const sortState = mx.tableSort || [];
+  const sortState = mx.tableSort;
   $$("#mx-head .mx-head-cell").forEach(el => {
     const dateSort = !sortState.length && el.dataset.col === "released" && ["oldest", "newest"].includes(mx.sort);
     const s = dateSort ? { desc: mx.sort === "newest" } : sortState.find(x => x.id === el.dataset.col);
     el.classList.toggle("sorted", Boolean(s));
-    el.textContent = (el.dataset.label || "") + (s ? (s.desc ? " ▾" : " ▴") : "");
+    const arrow = s ? (s.desc ? " ▾" : " ▴") : "";
+    el.textContent = el.dataset.label + arrow;
+    if (MX_TESTS[el.dataset.col]) el.dataset.short = ({swe:"SWE", lcb:"LCB"})[el.dataset.col] || el.dataset.label;
+    el.dataset.arrow = arrow;
+    el.setAttribute("aria-label", "Sort by " + el.dataset.label + (s ? (s.desc ? ", descending" : ", ascending") : ""));
   });
   const sel = $("#mx-sort");
   if (!sel) return;
@@ -4352,8 +4527,7 @@ function mxSyncSortUI() {
   if (mx.query.trim() && !relevance) sel.add(new Option("Relevance", "relevance"), 0);
   if (!mx.query.trim()) relevance?.remove();
   if (sortState.length) {
-    const key = Object.keys(MX_SORT_COLUMNS).find(k => MX_SORT_COLUMNS[k].id === sortState[0].id);
-    if (key) sel.value = key;
+    sel.value = sortState[0].id;
   } else {
     sel.value = mx.sort;
   }
@@ -4363,6 +4537,12 @@ function mxUpdateBar() {
   const shown = $("#mx-shown");
   if (shown) shown.textContent = `${mx.filtered.length.toLocaleString()} of ${mx.models.length.toLocaleString()} models`;
   mxSyncChips();
+  const run = $("#mx-run-status");
+  if (run) {
+    run.hidden = !mxColumns().includes("horizon");
+    run.innerHTML = mx.runs === "ready" ? '<a href="./benchmarks/">Horizon report ↗</a>' :
+      mx.runs === "pending" ? "Loading Horizon…" : "Horizon unavailable";
+  }
   // Usage-dependent scope counts arrive after the adoption rollup resolves.
   const counts = mxCounts();
   $$("#mx-scopes .mx-chip").forEach(el => {
@@ -4394,7 +4574,7 @@ function mxWireTabs() {
 function mxScopeChipHtml(id, label) {
   const mx = mxState();
   const n = mxCounts()[id] ?? 0;
-  const icon = { all:"models", featured:"benchmarks", active:"usage", cloud:"gateway", local:"desktop", free:"pricing" };
+  const icon = { all:"models", active:"usage", cloud:"gateway", local:"desktop", free:"pricing" };
   return `<span class="mx-chip ${mx.scope === id ? "active" : ""}" data-scope="${id}" tabindex="0" role="button">${mxIcon(icon[id])}${label}<span class="n">${n.toLocaleString()}</span></span>`;
 }
 function mxCapabilityIcon(key) {
@@ -4412,10 +4592,10 @@ function mxCapChipHtml(key, label) {
 }
 function mxShellHtml() {
   const mx = mxState(), providers = mx.providers || [];
-  return `${mxHeader()}
+  return `${mxHeader()}<div class="mx-directory">
     ${mx.error ? `<div class="notice err">Catalog unavailable (${esc(mx.error)}). <button class="pill" id="mx-retry">Retry</button></div>` : ""}
     <div class="mx-toolbar"><div class="mx-search">${mxIcon("search")}<input id="mx-q" type="search" placeholder="Search models…" autocomplete="off" spellcheck="false" value="${esc(mx.query)}" aria-label="Search models"><span class="mx-kbd">/</span></div><select class="mx-select" id="mx-sort" aria-label="Sort models">${MX_SORTS.map(([k,l])=>`<option value="${k}" ${mx.sort===k?'selected':''}>${l}</option>`).join("")}</select></div>
-    <div class="mx-workspace"><aside class="mx-filters"><div class="mx-filter-heading"><strong>Filters</strong><button type="button" id="mx-filter-toggle" aria-expanded="false" aria-controls="mx-filter-controls">Filters <span>⌄</span></button><button class="mx-clear" id="mx-clear" type="button">Reset</button></div>
+    <div class="mx-workspace"><aside class="mx-filters"><div class="mx-filter-heading"><strong>Filters</strong><button type="button" id="mx-filter-toggle" aria-expanded="false" aria-controls="mx-filter-controls">Filters <span>⌄</span></button>${mxControls()}<button class="mx-clear" id="mx-clear" type="button">Reset</button></div>
       <div id="mx-filter-controls"><div id="mx-scopes">${MX_SCOPES.map(([k,l])=>mxScopeChipHtml(k,l)).join("")}</div>
       <h3>Capabilities</h3><div id="mx-caps">${MX_CAPS.map(([k,l])=>mxCapChipHtml(k,l)).join("")}</div>
       <h3>Provider</h3><select class="mx-select" id="mx-provider" aria-label="Filter by provider"><option value="all">All providers (${providers.length})</option>${providers.map(p=>`<option value="${esc(p.key)}" ${mx.provider===p.key?'selected':''}>${esc(p.label)} (${p.count.toLocaleString()})</option>`).join("")}</select>
@@ -4424,8 +4604,8 @@ function mxShellHtml() {
       ${mx.planFilter ? `<button class="mx-chip active" type="button" data-plan-clear="1" aria-label="Remove ${esc(mxPlanName(mx.planFilter))} filter">${esc(mxPlanName(mx.planFilter))} ×</button>` : ""}
       </aside>
       <section class="mx-results" aria-label="Model catalog">
-        <div class="catalog-summary"><span id="mx-shown" role="status"></span><span>USD per 1M tokens</span></div>
-        <div class="mx-panel" style="--mx-row-h:${MX_ROW_HEIGHT}px">${mxHeadHtml()}<div class="mx-scroll" id="mx-scroll" role="listbox" aria-label="Models"><div class="mx-spacer" id="mx-spacer"><div class="mx-rows" id="mx-rows"></div></div></div></div>${state.flatModels ? "" : `<details class="community-extra"><summary>Benchmarked picks</summary><div class="mx-picks" id="mx-picks"></div></details>`}</section></div>`;
+        <div class="catalog-summary"><span id="mx-shown" role="status"></span><span id="mx-legend" hidden><span class="mx-lead">★</span> Top reported <span>≈ Estimate</span> <span id="mx-run-status"></span></span><span id="mx-units">USD per 1M tokens</span></div>
+        <div class="mx-panel" style="--mx-row-h:${MX_ROW_HEIGHT}px"><div class="mx-scroll" id="mx-scroll" tabindex="0" role="region" aria-label="Model catalog columns"><div class="mx-sheet"><div class="mx-head-row" id="mx-head"></div><div class="mx-spacer" id="mx-spacer" role="listbox" aria-label="Models"><div class="mx-rows" id="mx-rows"></div></div></div></div></div>${state.flatModels ? "" : `<details class="community-extra"><summary>Benchmarked picks</summary><div class="mx-picks" id="mx-picks"></div></details>`}</section></div></div>`;
 }
 
 function mxPickHtml(p) {
@@ -4466,6 +4646,7 @@ function mxSaveComparison(models) {
     input: mxPriceKnown(m) ? mxRate(m.inputPerM) : null,
     output: mxPriceKnown(m) ? mxRate(m.outputPerM) : null,
     cacheRead: mxPriceKnown(m) ? mxRate(m.cacheReadPerM) : null,
+    benchmarks: m.benchmarks || null, horizon: m._horizon || null,
     reviewedExample: mxReviewedOffer(m),
     plans: m.plans || (m.plan ? [m.plan] : [])
   }));
@@ -4483,7 +4664,12 @@ function mxSaveComparison(models) {
 }
 function mxShowComparison(models) {
   $("#mx-comparison")?.remove();
+  const leaders = mxLeaders(models);
   const rows = [
+    ...Object.entries(MX_TESTS).filter(([key])=>key === "swe" || models.some(m=>mxScore(m,key) != null))
+      .map(([key,[label]]) => [key === "lcb" ? "LiveCode<wbr>Bench" : label,m => mxScoreHtml(m,key,leaders)]),
+    ...(models.some(m=>m._horizon) ? [["Horizon run",m=>esc(mxRunLabel(m) || "—")]] : []),
+    ["Benchmark source",m=>esc(m.benchmarks?.source || "—")],
     ["Listing ID",m=>esc(m.id)],
     ["Offer evidence",m=>mxOfferLink(m)],
     ["Provider",m=>esc(mxProviderName(m))],
@@ -4493,11 +4679,9 @@ function mxShowComparison(models) {
     ["Released",m=>m._released == null ? "—" : mxDateFormat.format(m._released)],
     ["Context",m=>mxCtx(m.contextK)], ["Deployment",m=>m.isLocal?"Local":"Cloud"],
     ...MX_CAPS.map(([key,label])=>[label,m=>m.capabilities?.[key]?"Yes":"—"]),
-    ["SWE-bench",m=>m.benchmarks?.swe!=null?`${m.benchmarks.approx?'~':''}${Number(m.benchmarks.swe).toFixed(1)}%`:"Not reported"],
-    ["LiveCodeBench",m=>m.benchmarks?.lcb!=null?`${m.benchmarks.approx?'~':''}${Number(m.benchmarks.lcb).toFixed(1)}%`:"Not reported"],
-    ["Benchmark source",m=>esc(m.benchmarks?.source || "Not reported")],
+
   ];
-  document.body.insertAdjacentHTML("beforeend",`<dialog id="mx-comparison" aria-labelledby="mx-comparison-title"><div class="mx-comparison-head"><div><h2 id="mx-comparison-title">Compare models</h2><p>Direct rates in USD per million tokens. Plan and local models have no per-token rate here. ${esc(mxCatalogDate())}. <a href="./blog/pricing-evidence#worked-comparison">Check pricing assumptions</a>.</p><button type="button" class="pill" id="mx-save-comparison">Save comparison</button> <a href="./docs/#track-a-model">Track usage locally</a></div><button id="mx-comparison-close" aria-label="Close comparison">×</button></div><div class="mx-comparison-scroll" role="region" aria-label="Model comparison" tabindex="0"><table><thead><tr><th>Compare models</th>${models.map(m=>`<th>${providerLogo(m.provider,22,m.id)}<br>${esc(m.name)}</th>`).join("")}</tr></thead><tbody>${rows.map(([label,read])=>`<tr><th>${label}</th>${models.map(m=>`<td>${read(m)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></dialog>`);
+  document.body.insertAdjacentHTML("beforeend",`<dialog id="mx-comparison" aria-labelledby="mx-comparison-title"><div class="mx-comparison-head"><div><h2 id="mx-comparison-title">Compare models</h2><p>★ Highest reported · ≈ Estimate</p><p>Direct rates in USD per million tokens. Plan and local models have no per-token rate here. ${esc(mxCatalogDate())}. <a href="./blog/pricing-evidence#worked-comparison">Check pricing assumptions</a>.</p><button type="button" class="pill" id="mx-save-comparison">Save comparison</button> <a href="./docs/#track-a-model">Track usage locally</a></div><button id="mx-comparison-close" aria-label="Close comparison">×</button></div><div class="mx-comparison-scroll" role="region" aria-label="Model comparison" tabindex="0"><table><thead><tr><th>Compare models</th>${models.map(m=>`<th>${providerLogo(m.provider,22,m.id)}<br>${esc(m.name)}</th>`).join("")}</tr></thead><tbody>${rows.map(([label,read])=>`<tr><th>${label}</th>${models.map(m=>`<td>${read(m)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></dialog>`);
   const dialog=$("#mx-comparison");dialog.showModal();
   $("#mx-save-comparison").onclick = () => mxSaveComparison(models);
   dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
@@ -4505,28 +4689,48 @@ function mxShowComparison(models) {
   dialog.addEventListener("close",()=>{$("#mx-compare-open")?.focus();dialog.remove();});
 }
 function mxRowHtml(m) {
-  const mx = mxState();
-  const plan = mxPlan(m);
+  const mx = mxState(), fields = mxColumns();
   const provider = mxProviderName(m);
-  const capabilities = MX_CAPS.filter(([key]) => m.capabilities?.[key]);
-  const attributes = capabilities.map(([, label]) => label).join(", ");
-  const released = m._released == null ? "" : mxDateFormat.format(m._released);
-  const input = mxPriceText(m.inputPerM, m);
-  const output = mxPriceText(m.outputPerM, m);
-  const price = plan ? `<span class="mx-tag plan" title="${esc(mxPlanName(plan))}">Plan</span>`
-    : m.isLocal ? "Local" : input === "—" && output === "—" ? "Unpriced" : "";
-  const label = price ? (plan ? "Subscription plan" : price) : `Input ${input}, output ${output} per million tokens`;
-  return `<div class="mx-row ${mx.openId===m.id?'active':''}" data-mx-id="${esc(m.id)}" tabindex="0" role="option" aria-selected="${mx.openId===m.id}" aria-label="${esc(m.name)}, ${esc(provider)}, ${label}, context ${mxCtx(m.contextK)}${released ? ", released " + released : ""}${attributes ? ", " + attributes : ""}">
-    <label class="mx-compare-target"><input class="mx-compare-check" type="checkbox" data-compare="${esc(m.id)}" aria-label="Compare ${esc(m.name)}" ${mxCompared.has(m.id)?'checked':''}></label>
+  const labels = [m.name,provider];
+  let termsShown = false;
+  const cells = fields.map(k => {
+    if (k === "attributes") {
+      const icons = MX_CAPS.filter(([key])=>m.capabilities?.[key]).map(([key,label])=>{
+        labels.push(label);
+        return `<span title="${label}" aria-label="${label}">${mxCapabilityIcon(key)}</span>`;
+      });
+      return `<span class="mx-attributes">${icons.join("") || "—"}</span>`;
+    }
+    if (k === "released") {
+      const day = m._released == null ? "" : mxDateFormat.format(m._released);
+      if (day) labels.push("Released "+day);
+      return `<span class="mx-released">${day ? `<time datetime="${m.releaseDate}">${day}</time>` : "—"}</span>`;
+    }
+    if (MX_TESTS[k]) {
+      const score = mxScore(m,k);
+      if (score != null) labels.push(MX_TESTS[k][0] + (mxEstimated(m,k) ? " estimated " : " ") + score + (mx.leaders[k] === score && !mxEstimated(m,k) ? " highest reported" : ""));
+      return `<span class="mx-stat mx-score-cell" data-score="${k}">${mxScoreHtml(m,k,mx.leaders,true)}</span>`;
+    }
+    if (MX_PRICES[k] && !mxPriceKnown(m)) {
+      if (termsShown) return "";
+      termsShown = true;
+      const plan = mxPlan(m);
+      const term = plan ? `<span class="mx-tag plan" title="${esc(mxPlanName(plan))}">Plan</span>` : m.isLocal ? "Local" : "Unpriced";
+      labels.push(plan ? "Subscription plan" : term);
+      return `<span class="mx-terms" style="grid-column:span ${fields.filter(key=>MX_PRICES[key]).length}">${term}</span>`;
+    }
+    const value = MX_PRICES[k] ? mxPriceText(m[MX_PRICES[k]],m) :
+      k === "hosts" ? m.hostCount || "—" : mxCtx(m[MX_DETAILS[k]]);
+    labels.push(MX_FIELDS[k][0]+" "+value);
+    return `<span class="mx-stat mx-${k} ${MX_PRICES[k]?'mx-keep':''}"><span class="v">${esc(String(value))}</span></span>`;
+  });
+  return `<div class="mx-row ${mx.openId===m.id?'active':''}" data-mx-id="${esc(m.id)}" tabindex="0" role="option" aria-selected="${mx.openId===m.id}" aria-label="${esc(labels.join(", "))}">
+    <div class="mx-identity"><label class="mx-compare-target"><input class="mx-compare-check" type="checkbox" data-compare="${esc(m.id)}" aria-label="Compare ${esc(m.name)}" ${mxCompared.has(m.id)?'checked':''}></label>
     <span class="mx-logo">${providerLogo(m.provider,32,m.id)}</span>
-    <span class="mx-main"><span class="mx-name" title="${esc(m.name)}">${esc(m.name)}</span><span class="mx-sub">${esc(provider)}</span></span>
-    <span class="mx-attributes">${capabilities.map(([key, label]) => `<span title="${label}" aria-label="${label}">${mxCapabilityIcon(key)}</span>`).join("") || "—"}</span>
-    <span class="mx-released">${released ? `<time datetime="${m.releaseDate}">${released}</time>` : "—"}</span>
-    <span class="mx-stats">
-      ${price ? `<span class="mx-terms">${price}</span>` : `<span class="mx-stat mx-keep"><span class="v">${input}</span></span><span class="mx-stat mx-keep"><span class="v">${output}</span></span>`}
-      <span class="mx-stat mx-context"><span class="v">${mxCtx(m.contextK)}</span></span>
-    </span></div>`;
+    <span class="mx-main"><span class="mx-name" title="${esc(m.name)}">${esc(m.name)}</span><span class="mx-sub">${esc(provider)}</span></span></div>
+    <div class="mx-stats">${cells.join("")}</div></div>`;
 }
+
 function mxRenderList(force) {
   const mx = mxState();
   const scroller = $("#mx-scroll");
@@ -4648,11 +4852,12 @@ function mxDrawerHtml(m) {
     .map(([label, key, previous]) => `<div class="mx-price"><div class="l">${label} / 1M</div>
       <div class="v">${mxPriceText(m[key], m)}${priced && previous && m[previous] ? `<span class="was">${mxCostText(m[previous])}</span>` : ""}</div></div>`);
 
-  const benchRows = [];
-  for (const [key, label] of [["swe", "SWE-bench"], ["lcb", "LiveCodeBench"], ["aime", "AIME"], ["gpqa", "GPQA"]]) {
-    if (bench && bench[key] != null) {
-      benchRows.push(`<div class="mx-bench-row"><span class="mx-counts">${label}</span><span class="bar"><i style="width:${Math.max(2, Math.min(100, Number(bench[key])))}%"></i></span><span class="val">${Number(bench[key]).toFixed(1)}%</span></div>`);
-    }
+  const benchRows = Object.entries(MX_TESTS).filter(([key])=>mxScore(m,key) != null).map(([key,[label]]) =>
+    `<div class="mx-bench-row"><span class="mx-counts">${label}</span><span class="bar"><i style="width:${mxScore(m,key)}%"></i></span>${mxScoreHtml(m,key,{})}</div>`);
+  if (m._horizon) {
+    const run = m._horizon;
+    const interval = run.interval?.map(n=>Number(n).toFixed(1)).join("–");
+    benchRows.push(`<p class="mini"><a href="./benchmarks/">Horizon report ↗</a> · ${esc(run.date)}<br>${esc(mxRunLabel(m))}${interval ? " · interval "+interval : ""}</p>`);
   }
   const capChips = MX_CAPS.filter(([k]) => k !== "openWeights" ? caps[k] : caps.openWeights)
     .map(([, l]) => `<span class="chip">${l}</span>`).join("") || `<span class="mini">No capability metadata</span>`;
@@ -4733,7 +4938,7 @@ function mxDrawerHtml(m) {
           : (!priced ? `<div class="notice" style="margin-top:10px">${m.isLocal ? "Local inference uses your hardware." : "No direct rate in this snapshot."}</div>` : "")}
         ${priced && m.discount?.detail ? `<div class="notice" style="margin-top:10px">${esc(m.discount.detail)}</div>` : ""}
       </div>
-      ${benchRows.length ? `<div class="mx-sec"><h3>Benchmarks ${bench.source ? `<span class="mini">source: ${esc(bench.source)}${bench.approx ? " (approx)" : ""}</span>` : ""}</h3>${benchRows.join("")}</div>` : ""}
+      ${benchRows.length ? `<div class="mx-sec"><h3>Benchmarks ${bench?.source ? `<span class="mini">${esc(bench.source)}</span>` : ""}${bench?.approx ? `<span class="mini">≈ Estimate</span>` : ""}</h3>${benchRows.join("")}</div>` : ""}
       <div class="mx-sec"><h3>Capabilities</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${capChips}</div></div>
       <div class="mx-sec"><h3>Community usage <span class="mini">all ${fmtNum(u.users)} publishers</span></h3>
         ${hasUsage ? `
@@ -5067,6 +5272,7 @@ function mxRenderPicks() {
 }
 function mxWire() {
   const mx = mxState();
+  mxWireColumns();
   $("#mx-filter-toggle").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-expanded", String(b.getAttribute("aria-expanded") !== "true")); };
   const q = $("#mx-q");
   q.addEventListener("input", () => {
@@ -5090,13 +5296,10 @@ function mxWire() {
     }
   });
   $("#mx-sort").onchange = (e) => {
-    mx.sort = e.target.value;
-    if (mx.table) {
-      const spec = MX_SORT_COLUMNS[mx.sort];
-      mx.tableSort = spec ? [{ id: spec.id, desc: spec.desc }] : [];
-      mx.table.setOptions({ state: { sorting: mx.tableSort } });
-    }
+    mxSetSort(e.target.value);
+    if (MX_FIELDS[mx.sort] && !mxColumns().includes(mx.sort)) mxSetColumns([...mxColumns(),mx.sort]);
     mxCompute();
+    if (MX_FIELDS[mx.sort]) mxReveal(mx.sort);
   };
   const planClear = $("[data-plan-clear]");
   if (planClear) planClear.onclick = () => {
@@ -7186,6 +7389,7 @@ async function init() {
   }
   if (params.get("provider")) mxState().pendingProviderFilter = params.get("provider");
   if (params.get("plan")) mxState().planFilter = params.get("plan");
+  if (params.get("benchmarks") === "1") mxReadMode(params);
   if (params.get("model")) mxState().pendingModel = params.get("model");
   renderNav();
   initDiscoveryNavigation();
