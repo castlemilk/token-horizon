@@ -14,7 +14,7 @@ h1, h2 { text-wrap: balance; letter-spacing: -.032em; word-spacing: .035em; font
 main, .journal-footer { width: min(1060px, 92%); margin-inline: auto; }
 main { padding: clamp(48px, 6vw, 88px) 0; }
 main > h1 { font-size: clamp(46px, 5vw, 72px); letter-spacing: -.055em; margin-bottom: 44px; }
-.art { width: 100%; height: auto; display: block; border-radius: 12px; outline: 1px solid #ffffff20; outline-offset: -1px; background: #060606; }
+.art { width: 100%; height: auto; display: block; border-radius: 12px; filter: var(--th-cosmos-art); outline: 1px solid #ffffff24; outline-offset: -1px; background: #060606; }
 .post-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 56px 36px; }
 .post-card { display: block; }
 .post-card .art { margin-bottom: 22px; }
@@ -30,9 +30,9 @@ main > h1 { font-size: clamp(46px, 5vw, 72px); letter-spacing: -.055em; margin-b
 .post-card:first-child .art { margin: 0; }
 .post-card:first-child h2 { font-size: clamp(32px, 3.65vw, 48px); margin: 16px 0; }
 .post-card:first-child p { font-size: 17px; }
-.post-card:is(:hover,:focus-visible) .art, .next:is(:hover,:focus-visible) .art { outline-color: #8c8c8c; filter: brightness(1.18); }
+.post-card:is(:hover,:focus-visible) .art, .next:is(:hover,:focus-visible) .art { outline-color: #8c8c8c; }
 @media (prefers-reduced-motion: no-preference) {
-  .art { transition: filter .2s, outline-color .2s; }
+  .art { transition: outline-color .2s; }
 }
 
 /* Keep lines of text short while letting the cover span the page. */

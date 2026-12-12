@@ -1,6 +1,6 @@
 # Landing page and interactive product tour
 
-The home page shows the animated ASCII black hole, a download action and a link to compare models. The four sections below it let visitors try the notch, widget, team rankings and report controls with sample data.
+The ASCII animation draws matter into a black hole in light mode and ejects it from a white hole in dark mode. Switching themes preserves the animation clock and the play or pause state. The four sections below it let visitors try the notch, widget, team rankings and report controls with sample data.
 
 ## Layout and artwork
 

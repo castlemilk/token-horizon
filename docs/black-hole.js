@@ -48,7 +48,10 @@ export function createBlackHole(opts = {}) {
         for (let s = 0; s < MAXSTEP; s++) {
           const r2 = px * px + py * py + pz * pz;
           const r = Math.sqrt(r2);
-          if (r < RS) break;                                // swallowed
+          if (r < RS) {
+            if (W >= 40 && !crossings.length) bg = 1;
+            break;
+          }
           if (s > 0 && r > 16 && (px * vx + py * vy + pz * vz) > 0) {
             if (STARS) {
               const sn = fract(Math.sin(Math.round(vx * 57) * 12.9898 + Math.round(vy * 57) * 78.233) * 43758.5453);
@@ -85,7 +88,7 @@ export function createBlackHole(opts = {}) {
   }
 
   /// Accretion-disk emission at a lensed crossing: radial profile,
-  /// turbulence, doppler beaming, plus the inbound token streams.
+  /// turbulence, doppler beaming, plus the radial token streams.
   function disk(rc, ang, t) {
     const u = ang / TAU + 0.5;
     let d = smoothstep(2.0, 2.6, rc) * (1 - smoothstep(4.55, 5.5, rc));
@@ -104,7 +107,7 @@ export function createBlackHole(opts = {}) {
     for (let j = 0; j < H; j++) {
       for (let i = 0; i < W; i++) {
         const cell = light[j * W + i];
-        let b = cell.bg, tok = false;
+        let b = cell.bg, tok = b === 1;
         for (let k = 0; k < cell.c.length; k += 2) {
           const [d, tk] = disk(cell.c[k], cell.c[k + 1], time);
           if (d > b) { b = d; tok = tk > 0.5; }
@@ -123,7 +126,8 @@ export function createBlackHole(opts = {}) {
     if (!el || !el.isConnected) { running = false; el = null; return; }
     raf = requestAnimationFrame(frame);
     if (now - lastNow < FRAME_MS) return;
-    if (lastNow) time += Math.min(0.12, (now - lastNow) / 1000);
+    const outward = document.documentElement.dataset.theme === "dark";
+    if (lastNow) time += (outward ? 1 : -1) * Math.min(0.12, (now - lastNow) / 1000);
     lastNow = now;
     draw();
   }

@@ -77,9 +77,9 @@
       color += vec3(.78,.90,.74)*lensArc*lensThread*.76;
       float outerDust = exp(-pow((r-.64)/.18,2.)) * noise(p*11.+uTime*.018)*.018;
       color += vec3(.38,.60,.43)*outerDust;
-      // A hard event horizon: no transparent hole or glowing pseudo-planet.
+      // The light theme reverses the luminance of the canvas, leaving logos intact.
       float occlusion = 1.-smoothstep(.415,.424,r);
-      color = mix(color, vec3(.010,.021,.016), occlusion);
+      color = mix(color, vec3(.99,1.,1.), occlusion);
       float edge = exp(-pow((r-.425)/.007,2.));
       color += vec3(.91,.98,.85)*edge*.72;
       color += vec3(.38,.63,.44)*exp(-pow((r-.435)/.017,2.))*.12;
@@ -152,6 +152,7 @@
     const edge = document.createElement("div"); edge.className = "th-team-hole-edge";
     host.append(fallback, providerLayer, edge);
 
+    const fract = value => value - Math.floor(value);
     function renderLogos(time) {
       if (!logosAnchored) {
         [...providerNodes, ...glyphs].forEach(node => { node.style.left = "50%"; node.style.top = "50%"; });
@@ -159,7 +160,7 @@
       }
       const aspect = width/height;
       providerNodes.forEach((node, i) => {
-        const phase = (i/PROVIDERS.length + time*.036) % 1;
+        const phase = fract(i/PROVIDERS.length + time*.036);
         const radius = .47 + Math.pow(1-phase, .8)*1.09;
         const angle = i*2.39996 + phase*phase*4.3;
         // Keep each recognisable mark inside the composition on narrow screens.
@@ -174,7 +175,7 @@
         node.style.opacity = String(Math.min(.95, (1-Math.max(0,phase-.7)/.3)*.95)*horizonFade);
       });
       glyphs.forEach((node,i) => {
-        const phase = (i/glyphs.length+time*.068)%1;
+        const phase = fract(i/glyphs.length+time*.068);
         const radius = .46+Math.pow(1-phase,1.2)*1.52;
         const angle = i*2.39996+phase*phase*5.4;
         const x = Math.cos(angle)*radius, y = Math.sin(angle)*radius*.70-x*.075;
@@ -214,7 +215,8 @@
       // Bounded 30fps desktop / 24fps mobile, with no catch-up work after pause.
       const budget = width < 600 ? 1000/24 : 1000/30;
       if (!lastFrame || stamp-lastFrame >= budget-1) {
-        if (previous) elapsed += Math.min(.08,(stamp-previous)/1000);
+        const direction = document.documentElement.dataset.theme === "dark" ? -1 : 1;
+        if (previous) elapsed += direction * Math.min(.08,(stamp-previous)/1000);
         previous=stamp; lastFrame=stamp;
         hole.material.uniforms.uTime.value=elapsed;
         tokens.material.uniforms.uTime.value=elapsed;

@@ -227,7 +227,7 @@ try {
     } finally { await f.close(); }
   }
 
-  console.log('Landing black hole responds to motion preference and pause without moving the page...');
+  console.log('The landing horizon changes polarity without changing playback or layout...');
   {
     const f = await fixture({ width: 390 });
     try {
@@ -238,22 +238,38 @@ try {
       const play = page.getByRole('button', { name: 'Play animation' });
       await play.waitFor();
       await settled(page);
-      const still = await frame();
-      const lit = await canvas.evaluate(el => {
-        const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
-        return pixels.some((channel, i) => i % 4 === 1 && channel > 100);
+      const core = () => canvas.evaluate(el => {
+        const ctx = el.getContext('2d');
+        const [red, , , alpha] = ctx.getImageData(el.width / 2, el.height * .53, 1, 1).data;
+        return alpha > 180 ? red : null;
       });
-      assert(lit, 'Reduced motion gets a visible still');
+      const bounds = await canvas.boundingBox();
+      const toggle = page.locator('.th-theme-toggle:visible');
+      if (await toggle.getAttribute('data-theme') !== 'light') await toggle.click();
+      const black = await core();
+      assert(black !== null && black < 50, 'Light mode has a black center');
+      assert.equal(await page.locator('.hero').evaluate(el => getComputedStyle(el).backgroundColor === getComputedStyle(document.body).backgroundColor), true);
+      await toggle.click();
+      assert(await core() > 225, 'Dark mode has a luminous center');
+      const white = await frame();
       await settled(page);
-      assert.equal(await frame() === still, true, 'Reduced motion starts paused');
+      assert.equal(await frame() === white, true, 'Theme changes respect reduced motion');
+      assert.deepEqual(await canvas.boundingBox(), bounds);
+      await toggle.click();
+      assert.equal(await core(), black);
+      const still = await frame();
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.waitForFunction(s => document.querySelector('.hero canvas').toDataURL() !== s, still);
       await page.getByRole('button', { name: 'Pause animation' }).click();
       const paused = await frame();
       await settled(page);
       assert.equal(await frame() === paused, true, 'Pause holds the current frame');
+      await toggle.click();
+      const pausedWhite = await frame();
+      await settled(page);
+      assert.equal(await frame() === pausedWhite, true, 'Manual pause survives a theme change');
       await play.click();
-      await page.waitForFunction(s => document.querySelector('.hero canvas').toDataURL() !== s, paused);
+      await page.waitForFunction(s => document.querySelector('.hero canvas').toDataURL() !== s, pausedWhite);
     } finally { await f.close(); }
   }
 
@@ -274,7 +290,7 @@ try {
       assert.deepEqual(wallpaper, [true, true, true], 'Notch, widget and team artwork loads without adding spoken content');
       await page.locator('#report-preview').evaluate(async report => {
         const image = new Image();
-        image.src = getComputedStyle(report).backgroundImage.match(/url\("([^"]+)"\)/)[1];
+        image.src = getComputedStyle(report, "::before").backgroundImage.match(/url\("([^"]+)"\)/)[1];
         await image.decode();
       });
       for (const [width, height] of [[1440, 900], [1024, 768], [844, 390], [390, 844], [320, 640]]) {

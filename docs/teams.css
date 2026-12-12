@@ -174,8 +174,8 @@
 @media(max-width:380px){.tm-analytics{padding:16px}.tm-panel-head{align-items:start;flex-direction:column}.tm-page .tm-segments>button{font-size:11px;padding:8px}.tm-comparison-label>strong{font-size:11px}}
 
 /* Optional motion has a complete static first paint and no inert controls. */
-.tm-hole-static{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#b6f2cf;stroke-width:1.5}
-.tm-hole-static circle{fill:#070a08}
+.tm-hole-static{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--th-muted);stroke-width:1.5}
+.tm-hole-static circle{fill:var(--th-text)}
 [data-team-blackhole][data-motion-state]>.tm-hole-static,.tm-page .tm-motion-toggle[hidden]{display:none!important}
 .tm-provider-name a{display:inline-flex;align-items:center;min-height:44px}
 .tm-provider-breakdown li{margin:4px 0}

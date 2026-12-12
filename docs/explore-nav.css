@@ -5,12 +5,11 @@ body {
   --bar-bottom: calc(var(--bar-gap) + var(--bar-height));
 }
 .explore-header {
-  --th-accent: #fff;
   position: relative; z-index: 100; box-sizing: border-box;
   width: min(1060px, 92%); min-height: var(--bar-height); margin: var(--bar-gap) auto 0;
   padding: 7px 7px 7px 21px; align-items: center; gap: 8px;
-  color: #fafafa; background: #101010; border: 1px solid #343434; border-radius: 40px;
-  box-shadow: inset 0 1px #ffffff08, 0 6px 20px #0003;
+  color: var(--th-text); background: var(--th-surface); border: 1px solid var(--th-rule); border-radius: 40px;
+  box-shadow: inset 0 1px #ffffff08, 0 6px 20px var(--th-shadow);
   font: 500 14px/1.4 var(--th-display);
 }
 .site-header { display: flex; position: sticky; top: var(--bar-gap); }
@@ -24,7 +23,7 @@ body {
 .explore-header nav { display: flex; align-items: center; margin-inline: auto; }
 .explore-header :is(nav > a, .explore-trigger, .menu-toggle, .discovery-menu-toggle) {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
-  min-height: 44px; padding: 0 12px; color: #d4d4d4; font: inherit; text-decoration: none;
+  min-height: 44px; padding: 0 12px; color: var(--th-text); font: inherit; text-decoration: none;
   background: transparent; border: 0; border-radius: 24px; cursor: pointer; white-space: nowrap;
 }
 .explore-header :is(.menu-toggle, .discovery-menu-toggle, [hidden]) { display: none; }
@@ -36,23 +35,23 @@ body {
 .explore-header [aria-expanded="true"]::after { transform: translateY(3px) rotate(225deg); }
 .explore-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
 .discovery-actions, .discovery-actions #auth-slot { display: flex; align-items: center; gap: 8px; }
-#discovery-header .user-chip { background: #191919; color: #fff; max-width: 166px; min-height: 44px; border-radius: 24px; white-space: nowrap; }
+#discovery-header .user-chip { background: var(--th-surface-2); color: var(--th-text); max-width: 166px; min-height: 44px; border-radius: 24px; white-space: nowrap; }
 #discovery-header .user-chip > span { min-width: 0; }
 #discovery-header .user-chip > .avatar { display: inline-grid; flex: none; }
 html[data-theme] :is(.site-header, #discovery-header) .th-theme-toggle {
-  border-radius: 50%; border-color: transparent; color: #d4d4d4; padding: 10px;
+  border-radius: 50%; border-color: transparent; color: var(--th-text); padding: 10px;
 }
 .explore-header :is(nav > a, .explore-trigger, .menu-toggle, .discovery-menu-toggle):is(:hover, [aria-expanded="true"]),
 .explore-header nav:not(:has([aria-expanded="true"])) > :is([aria-current], .is-current) {
-  color: #fff; background: #252525;
+  color: var(--th-text); background: var(--th-selected);
 }
 .site-header .th-nav-signin, #discovery-header #auth-slot #signin-btn {
-  background: #fafafa; border: none; border-radius: 24px; padding: 0 18px;
-  color: #111; font: 600 14px/1 var(--th-display); min-height: 44px; white-space: nowrap;
+  background: var(--th-accent); border: none; border-radius: 24px; padding: 0 18px;
+  color: var(--th-accent-ink); font: 600 14px/1 var(--th-display); min-height: 44px; white-space: nowrap;
 }
-.site-header .th-nav-signin:hover, #discovery-header #auth-slot #signin-btn:hover { background: #ddd; }
+.site-header .th-nav-signin:hover, #discovery-header #auth-slot #signin-btn:hover { background: color-mix(in srgb, var(--th-accent) 88%, var(--th-bg)); }
 .site-header .th-nav-signin svg { width: 17px; height: 17px; stroke-width: 2; }
-.explore-header :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.explore-header :focus-visible { outline: 2px solid var(--th-accent); outline-offset: 2px; }
 @media (min-width: 961px) {
   .explore-header nav > .nav-github { width: 44px; font-size: 0; gap: 0; }
   .nav-github::before { content: ""; width: 20px; height: 20px; background: currentColor; mask: url("./assets/brands/github.svg") center / contain no-repeat; }
@@ -86,25 +85,25 @@ html[data-theme] :is(.site-header, #discovery-header) .th-theme-toggle {
 .explore-panel.is-open { opacity: 1; transform: none; pointer-events: auto; }
 .explore-panel, .explore-header nav.open, .nav-open #discovery-navigation {
   max-height: calc(100dvh - var(--bar-bottom) - 24px); overflow: auto; overscroll-behavior: contain;
-  background: #101010; border: 1px solid #353535; box-shadow: 0 12px 36px #0005;
+  background: var(--th-surface); border: 1px solid var(--th-rule); box-shadow: 0 12px 36px var(--th-shadow);
 }
 .explore-section { display: grid; grid-template-columns: 1.28fr 1fr; gap: 10px; }
 .explore-section::after {
-  content: ""; border-radius: 13px; background: #050505 url("./assets/cosmos/rings.webp") center / cover no-repeat;
+  content: ""; border-radius: 13px; filter: var(--th-cosmos-art); background: #050505 url("./assets/cosmos/rings.webp") center / cover no-repeat;
 }
 [data-explore-group="community"]::after { background-image: url("./assets/cosmos/cluster.webp"); }
 .explore-link {
   display: flex; gap: 12px; align-items: center; padding: 10px; min-height: 64px;
-  border-radius: 12px; color: #fafafa; text-decoration: none;
+  border-radius: 12px; color: var(--th-text); text-decoration: none;
 }
-.explore-link:is(:hover, :focus-visible, [aria-current]) { color: #fff; background: #252525; }
+.explore-link:is(:hover, :focus-visible, [aria-current]) { color: var(--th-text); background: var(--th-selected); }
 .explore-link:focus-visible { outline-offset: -2px; }
-.explore-icon { display: flex; color: #ddd; }
+.explore-icon { display: flex; color: var(--th-text); }
 .explore-icon svg { width: 22px; height: 22px; }
 .explore-link-copy { display: grid; gap: 3px; }
 .explore-link-copy strong { font-weight: 600; font-size: 14px; }
-.explore-link-copy small { color: #aaa; font: 400 12px/1.4 var(--th-display); }
-.explore-arrow { margin-left: auto; display: flex; color: #aaa; }
+.explore-link-copy small { color: var(--th-muted); font: 400 12px/1.4 var(--th-display); }
+.explore-arrow { margin-left: auto; display: flex; color: var(--th-muted); }
 .explore-arrow svg { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: no-preference) {
   .explore-trigger svg, .explore-header button::after { transition: transform .18s ease; }
