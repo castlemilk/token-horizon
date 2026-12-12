@@ -28,7 +28,9 @@ enum ModelCatalogExport {
         let plansDoc = loadPlans()
         let plans = plansDoc.plans
         let listings = listingsByFamily(catalog)
-        let models = result.base.map { row -> [String: Any] in
+        // Keep snapshots and provider labels stable across dictionary seeds.
+        let rows = result.base.sorted { $0.id < $1.id }
+        let models = rows.map { row -> [String: Any] in
             var dict = rowPayload(row, aux: aux, listings: listings[row.usage.model] ?? [])
             // Stamped by ModelsPipeline.compute from the same raw-source pass
             // the app uses, so the artifact and the MODELS tab agree.
@@ -41,14 +43,17 @@ enum ModelCatalogExport {
         let picks = result.topPicks.map { pickPayload($0) }
 
         var providerCounts: [String: [String: Any]] = [:]
-        for row in result.base {
+        for row in rows {
             let key = row.usage.provider
             var entry = providerCounts[key] ?? ["id": key, "name": row.providerDisplay, "models": 0]
             entry["models"] = (entry["models"] as? Int ?? 0) + 1
             providerCounts[key] = entry
         }
         let providers = providerCounts.values.sorted {
-            (($0["models"] as? Int) ?? 0) > (($1["models"] as? Int) ?? 0)
+            let lhs = $0["models"] as? Int ?? 0
+            let rhs = $1["models"] as? Int ?? 0
+            if lhs != rhs { return lhs > rhs }
+            return ($0["id"] as? String ?? "") < ($1["id"] as? String ?? "")
         }
         let plansPayload = plans.map { plan -> [String: Any] in
             var enriched = plan
@@ -284,7 +289,7 @@ enum ModelCatalogExport {
             dict["listings"] = sorted.prefix(8).map { $0.payload }
             if let cheapest = sorted.first(where: { $0.inputPerM > 0 }) {
                 let canonical = row.isLocal ? 0 : row.inputPrice
-                if canonical <= 0 || cheapest.inputPerM < canonical {
+                if !row.isFree && (canonical <= 0 || cheapest.inputPerM < canonical) {
                     dict["priceFrom"] = cheapest.inputPerM
                     dict["priceFromProvider"] = cheapest.provider
                     dict["priceFromOutputPerM"] = cheapest.outputPerM

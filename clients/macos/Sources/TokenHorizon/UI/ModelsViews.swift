@@ -54,6 +54,7 @@ struct ModelRow: Identifiable {
     var isFree: Bool {
         if isLocal { return true }
         if inputPrice > 0 || outputPrice > 0 { return false }
+        if catalog?.publishedFree == true { return true }
         // Zero prices are ambiguous: subscription plans (Kimi Code, Copilot,
         // coding plans) publish `cost: 0` exactly like genuinely free tiers,
         // and missing provider pricing also parses as 0. Only claim "free"
@@ -163,9 +164,7 @@ struct ModelRow: Identifiable {
 
     /// Blended net cost per 1M tokens across a standard 3:1 prompt to completion ratio, accounting for net prompt caching discounts and promo rates.
     var blendedNetCost: Double {
-        if isLocal || isFree { return 0.04 }
-        let blended = (effectiveInputPrice * 3.0 + effectiveOutputPrice) / 4.0
-        return max(0.04, blended)
+        (effectiveInputPrice * 3.0 + effectiveOutputPrice) / 4.0
     }
 
     var blendedNetCostText: String {

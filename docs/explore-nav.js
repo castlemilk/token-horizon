@@ -229,8 +229,12 @@
       open(next);
     }
     Object.entries(triggers).forEach(([key, trigger]) => {
-      trigger.addEventListener("pointerenter", () => {
-        if (!media.matches && finePointer.matches) { input = "pointer"; open(key, null, "hover"); }
+      // A page change can put a trigger under a stationary pointer.
+      trigger.addEventListener("pointermove", () => {
+        if (media.matches || !finePointer.matches) return;
+        input = "pointer";
+        if (active === key) cancelClose();
+        else open(key, null, "hover");
       });
       trigger.addEventListener("pointerleave", () => { if (!media.matches && finePointer.matches) scheduleClose(); });
       trigger.addEventListener("focus", () => { if (!media.matches && input === "keyboard" && !suppressFocus) open(key, null, "focus"); });

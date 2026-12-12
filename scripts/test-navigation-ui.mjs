@@ -527,6 +527,8 @@ try {
     try {
       await open(f.page, '/leaderboard');
       const models = f.page.locator('[data-explore-trigger="models"]'), community = f.page.locator('[data-explore-trigger="community"]'), panel = f.page.locator('[data-explore-panel]');
+      await community.dispatchEvent('pointerenter', { pointerType: 'mouse' });
+      assert.equal(await panel.isVisible(), false, 'Navigation under a stationary pointer keeps the menu closed');
       await models.hover(); await panel.waitFor({ state: 'visible' });
       const trigger = await models.boundingBox(), box = await panel.boundingBox();
       await f.page.mouse.move(trigger.x + trigger.width / 2, Math.max(trigger.y + trigger.height + 1, box.y - 3));

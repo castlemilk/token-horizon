@@ -74,6 +74,36 @@ final class ModelCatalogExportTests: XCTestCase {
         }
     }
 
+    func testFreeGoogleOfferSurvivesPaidListingsInEitherOrder() throws {
+        let id = "gemma-4-31b-it"
+        let key = "google/" + id
+        let rates = ["cost": ["input": 0, "output": 0]]
+        let api = ["google": ["models": [id: rates, "gemma-4-no-price": [:]]],
+                   "inferx": ["models": ["gemma-4-31b-it-fp8": rates]],
+                   "openrouter": ["models": [id: ["cost": ["input": 0.2, "output": 0.4]]]]] as [String: Any]
+        let parsed = ModelCatalog.parseModelsDev(api: api, benchmarks: [:])
+        let lab = try XCTUnwrap(parsed[key])
+        let reseller = try XCTUnwrap(parsed["openrouter/" + id])
+        let missing = try XCTUnwrap(parsed["google/gemma-4-no-price"])
+        let hosted = try XCTUnwrap(parsed["inferx/gemma-4-31b-it-fp8"])
+        let unpriced = ModelsPipeline.compute(search: "", scope: .all, sortColumn: .sweBench, sortAscending: false,
+                                              catalog: [hosted, missing], syntheticModels: [], usageModels: [])
+        XCTAssertEqual(unpriced.base.count, 2)
+        XCTAssertFalse(unpriced.base.contains(where: { $0.isFree }))
+        var map = [key: lab]
+        ModelCatalog.applyOpenRouterEntries(into: &map, parsed: [key: reseller])
+        XCTAssertEqual(map[key]?.inputPerM, 0)
+        for entries in [[lab, reseller], [reseller, lab]] {
+            let result = ModelsPipeline.compute(search: "", scope: .all, sortColumn: .sweBench, sortAscending: false,
+                                                 catalog: entries, syntheticModels: [], usageModels: [])
+            let row = try XCTUnwrap(result.base.first)
+            XCTAssertTrue(row.isFree)
+            XCTAssertEqual(row.inputPrice, 0)
+            XCTAssertEqual(row.outputPrice, 0)
+            XCTAssertEqual(row.blendedNetCost, 0)
+        }
+    }
+
     func testPricing_neverClaimsFreeWithoutEvidence() throws {
         // Regression: subscription-plan models (Kimi Code, Copilot, …) publish
         // `cost: 0`, which used to surface as "Free" with a fake $0.04 blended
@@ -89,9 +119,12 @@ final class ModelCatalogExportTests: XCTestCase {
             let known = row["priceKnown"] as? Bool ?? true
             if isFree {
                 let hay = ((row["name"] as? String ?? "") + " " + (row["id"] as? String ?? "")).lowercased()
-                XCTAssertTrue(hay.contains("free"),
+                let googleGemma = (row["id"] as? String)?.hasPrefix("google/gemma-4-") == true
+                XCTAssertTrue(hay.contains("free") || googleGemma,
                               "zero-price row claimed free without evidence: \(row["id"] as? String ?? "?")")
                 XCTAssertTrue(known, "explicitly free rows must have known pricing")
+                XCTAssertEqual(row["blendedNetCost"] as? Double, 0)
+                XCTAssertNil(row["priceFrom"])
             }
             if !known {
                 unknown += 1

@@ -150,10 +150,8 @@ enum ModelsPipeline {
                 if rank < existingRank {
                     // A more authoritative route: it represents the model now.
                     mergedCat = cat
-                    // …unless it carries no price of its own (a preview id, a
-                    // plan tier): the model still has a price, and the list
-                    // never shows $0 for a model other routes sell.
-                    if mergedCat.inputPerM == 0, let old = existing.catalog, old.inputPerM > 0 {
+                    // Missing prices can inherit a paid offer. A confirmed free tier cannot.
+                    if mergedCat.publishedFree != true, mergedCat.inputPerM == 0, let old = existing.catalog, old.inputPerM > 0 {
                         mergedCat.inputPerM = old.inputPerM
                         mergedCat.outputPerM = old.outputPerM
                         mergedCat.cacheReadPerM = old.cacheReadPerM
@@ -162,9 +160,11 @@ enum ModelsPipeline {
                     familyRep[familyKey] = rep
                     entryRank[familyKey] = rank
                 } else if rank == existingRank {
-                    if mergedCat.inputPerM == 0 && cat.inputPerM > 0 { mergedCat.inputPerM = cat.inputPerM }
-                    if mergedCat.outputPerM == 0 && cat.outputPerM > 0 { mergedCat.outputPerM = cat.outputPerM }
-                    if mergedCat.cacheReadPerM == nil && cat.cacheReadPerM != nil { mergedCat.cacheReadPerM = cat.cacheReadPerM }
+                    if mergedCat.publishedFree != true {
+                        if mergedCat.inputPerM == 0 && cat.inputPerM > 0 { mergedCat.inputPerM = cat.inputPerM }
+                        if mergedCat.outputPerM == 0 && cat.outputPerM > 0 { mergedCat.outputPerM = cat.outputPerM }
+                        if mergedCat.cacheReadPerM == nil { mergedCat.cacheReadPerM = cat.cacheReadPerM }
+                    }
                     if mergedCat.contextK == 0 && cat.contextK > 0 { mergedCat.contextK = cat.contextK }
                     if mergedCat.benchmarks == nil && cat.benchmarks != nil { mergedCat.benchmarks = cat.benchmarks }
                     if mergedCat.reasoning == nil && cat.reasoning != nil { mergedCat.reasoning = cat.reasoning }
@@ -180,7 +180,7 @@ enum ModelsPipeline {
                     // corrupt the model's own price — but do not leave the
                     // model priceless either: a route that does quote a price
                     // fills an empty one.
-                    if mergedCat.inputPerM == 0 && cat.inputPerM > 0 {
+                    if mergedCat.publishedFree != true && mergedCat.inputPerM == 0 && cat.inputPerM > 0 {
                         mergedCat.inputPerM = cat.inputPerM
                         mergedCat.outputPerM = cat.outputPerM
                         mergedCat.cacheReadPerM = cat.cacheReadPerM
@@ -280,7 +280,7 @@ enum ModelsPipeline {
                 if m.tokPerSec != nil { u.tokPerSec = m.tokPerSec }
                 if m.contextK > 0 { u.contextK = m.contextK }
                 if m.localModelName != nil { u.localModelName = m.localModelName }
-                if catMerged != nil {
+                if catMerged != nil && catMerged?.publishedFree != true {
                     if catMerged!.inputPerM == 0 && (cat?.inputPerM ?? 0) > 0 { catMerged!.inputPerM = cat!.inputPerM }
                     if catMerged!.outputPerM == 0 && (cat?.outputPerM ?? 0) > 0 { catMerged!.outputPerM = cat!.outputPerM }
                 }
@@ -506,18 +506,13 @@ enum ModelsPipeline {
             // Quality floor: candidate must exhibit solid general coding capability
             guard perf >= 35.0 else { continue }
 
-            // 3:1 input to output token ratio for blended prompt/completion pricing with net pricing
-            let blendedCost: Double
-            if row.isLocal || (row.isFree && row.inputPrice == 0 && row.outputPrice == 0) {
-                blendedCost = 0.04
-            } else {
-                blendedCost = max(0.04, row.blendedNetCost)
-            }
+            // The floor stabilizes ranking only. The displayed rate is the actual blend.
+            let scoringCost = max(0.04, row.blendedNetCost)
 
             // Balanced Pareto value scoring function:
             // High capability weighting with frontier premium for SWE/LCB >= 80% (exceptional reasoning & autonomous coding capability),
             // combined with net token pricing efficiency and active prompt cache/promotional discounts.
-            let costFactor = log2(1.0 + blendedCost * 2.5) + 1.2
+            let costFactor = log2(1.0 + scoringCost * 2.5) + 1.2
             var perfFactor = pow(perf / 50.0, 2.6)
             if perf >= 83.0 {
                 perfFactor *= 2.20 // Premier Frontier Flagship (Astra, Opus 5, Daybreak)
@@ -538,10 +533,13 @@ enum ModelsPipeline {
             }
 
             let rawScore = (perfFactor * 100.0 / costFactor) * discountBonus
-            candidates.append((row, perf, blendedCost, rawScore))
+            candidates.append((row, perf, row.blendedNetCost, rawScore))
         }
 
-        candidates.sort { $0.rawScore > $1.rawScore }
+        candidates.sort {
+            if $0.rawScore != $1.rawScore { return $0.rawScore > $1.rawScore }
+            return $0.row.id < $1.row.id
+        }
 
         // One pick per model: a free tier, a plan route and the paid route of
         // the same weights are one model, and listing them side by side spent
@@ -599,8 +597,10 @@ enum ModelsPipeline {
             if item.row.hasDiscount, let label = item.row.discountLabel {
                 reasonParts.append(label)
             }
-            if item.cost < 0.1 {
+            if item.row.isFree {
                 reasonParts.append("Free/Local")
+            } else if item.cost == 0 {
+                reasonParts.append("Unpriced")
             } else if item.row.netSavingsPercent > 0 {
                 reasonParts.append(String(format: "$%.2f/1M net", item.cost))
             } else {

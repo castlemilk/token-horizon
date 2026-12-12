@@ -64,7 +64,7 @@ final class ModelRowTests: XCTestCase {
         XCTAssertTrue(local.isLocal)
         XCTAssertTrue(local.isFree)
         XCTAssertEqual(local.inputPrice, 0)
-        XCTAssertEqual(local.blendedNetCost, 0.04)
+        XCTAssertEqual(local.blendedNetCost, 0)
 
         // Zero prices are ambiguous (subscription plans and missing pricing
         // also parse as 0) — never claim free without explicit evidence.
@@ -98,8 +98,9 @@ final class ModelRowTests: XCTestCase {
         XCTAssertEqual(promo.effectiveInputPrice, 5, accuracy: 1e-9)
         XCTAssertTrue(promo.hasDiscount)
         XCTAssertEqual(promo.discountLabel, "-50%")
-        // Blended 3:1 over net prices, floored at 0.04.
-        XCTAssertEqual(promo.blendedNetCost, max(0.04, (5 * 3 + 10) / 4), accuracy: 1e-9)
+        XCTAssertEqual(promo.blendedNetCost, (5 * 3 + 10) / 4, accuracy: 1e-9)
+        let cheap = ModelRow(usage: usage(), catalog: entry(input: 0.01, output: 0.05))
+        XCTAssertEqual(cheap.blendedNetCost, 0.02, accuracy: 1e-9)
         XCTAssertGreaterThan(cached.netSavingsPercent, 0)
         XCTAssertEqual(ModelRow(usage: usage(), catalog: entry(input: 10, output: 10)).netSavingsPercent, 0)
     }

@@ -56,6 +56,9 @@ final class ModelCatalog {
         var inputPerM: Double
         var outputPerM: Double
         var cacheReadPerM: Double?
+        // Set before canonicalization replaces the seller with the lab.
+        // Missing on older caches and on offers with no verified free tier.
+        var publishedFree: Bool?
         var contextK: Int
         var benchmarks: Benchmarks?
         var docUrl: String?
@@ -1852,6 +1855,11 @@ final class ModelCatalog {
                 // weights inherits that score, marked approximate.
                 let bench = benchmarkLookup(norm: norm, fullKey: key, table: bm)
                 let doc = (m["doc"] as? String) ?? provDoc
+                let input = (cost["input"] as? NSNumber)?.doubleValue
+                let output = (cost["output"] as? NSNumber)?.doubleValue
+                // Google lists Gemma 4 on the free tier. Other hosts set their own rates.
+                // https://ai.google.dev/gemini-api/docs/pricing
+                let free = key.hasPrefix("google/gemma-4-") && input == 0 && output == 0
                 let cacheRead = (cost["cache_read"] as? NSNumber)?.doubleValue
                 let reasoning = m["reasoning"] as? Bool
                 let toolCall = m["tool_call"] as? Bool
@@ -1869,9 +1877,10 @@ final class ModelCatalog {
                                  name: bench?.name ?? (m["name"] as? String) ?? modelId,
                                  provider: providerId,
                                  providerName: providerName,
-                                 inputPerM: (cost["input"] as? NSNumber)?.doubleValue ?? 0,
-                                 outputPerM: (cost["output"] as? NSNumber)?.doubleValue ?? 0,
+                                 inputPerM: input ?? 0,
+                                 outputPerM: output ?? 0,
                                  cacheReadPerM: cacheRead,
+                                 publishedFree: free ? true : nil,
                                  contextK: ((limit["context"] as? NSNumber)?.intValue ?? 0) / 1000,
                                  benchmarks: bench.map { Benchmarks(swe: $0.swe, lcb: $0.lcb, source: $0.source, approx: $0.approx) },
                                  docUrl: doc,
@@ -1937,7 +1946,7 @@ final class ModelCatalog {
         if e.canonicalModelId == nil { e.canonicalModelId = src.canonicalModelId }
         if (e.description ?? "").isEmpty { e.description = src.description }
         if e.docUrl == nil { e.docUrl = src.docUrl }
-        if e.inputPerM == 0 && src.inputPerM > 0 {
+        if e.publishedFree != true && e.inputPerM == 0 && src.inputPerM > 0 {
             e.inputPerM = src.inputPerM
             e.outputPerM = src.outputPerM
             e.cacheReadPerM = src.cacheReadPerM
@@ -2811,7 +2820,7 @@ final class ModelCatalog {
     static func applyOpenRouterEntries(into map: inout [String: Entry], parsed: [String: Entry]) {
         for (key, entry) in parsed {
             if let existing = map[key] {
-                if existing.inputPerM == 0 && existing.outputPerM == 0
+                if existing.publishedFree != true && existing.inputPerM == 0 && existing.outputPerM == 0
                     && (entry.inputPerM > 0 || entry.outputPerM > 0) {
                     var merged = existing
                     merged.inputPerM = entry.inputPerM
