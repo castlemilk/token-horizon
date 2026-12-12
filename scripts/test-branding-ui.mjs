@@ -272,6 +272,7 @@ try {
           await settled(page);
           assert(await scene.evaluate(el => [...el.querySelectorAll('button,select')].every(control => {
             const r = control.getBoundingClientRect(), area = el.getBoundingClientRect();
+            if (!control.getClientRects().length) return true;
             return r.left >= area.left && r.right <= area.right + 1 && r.top >= area.top && r.bottom <= area.bottom + 1;
           })), id + ' controls fit at ' + width);
         }
@@ -289,8 +290,18 @@ try {
         await settled(page);
       };
       await scrollNotch(.5);
-      await page.locator('#tour-screen[data-scene="limits"]').waitFor();
-      await page.locator('#tour-feature').selectOption('local');
+      const panel = page.locator('#showcase');
+      const chart = panel.locator('.usage-bars');
+      await panel.locator('[data-range="1W"][aria-pressed=true]').waitFor();
+      assert.equal(await chart.locator('i').count(), 7);
+      await panel.locator('[data-range="1M"]').click();
+      await scrollNotch(.9);
+      assert.equal(await chart.locator('i').count(), 30);
+      assert.equal(await panel.locator('.activity-grid i').count(), 24 * 7);
+      await panel.getByText('Show 52 weeks').click();
+      assert.equal(await panel.locator('.activity-grid i').count(), 52 * 7);
+      assert.equal(await panel.locator('.profile-line').count(), 3);
+      await panel.getByRole('button', { name: 'Local', exact: true }).click();
       await scrollNotch(.9);
       assert.equal(await page.locator('#tour-feature').inputValue(), 'local', 'Scrolling preserves a manual selection');
       await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -324,10 +335,8 @@ try {
     };
     try {
       await f.page.goto(origin + '/'); await f.page.waitForSelector('#tour-screen[data-scene="notch"]');
-      // Phone widths swap the scene buttons for one native <select> control.
       const pickScene = async scene => {
-        if (await f.page.locator('.scene-select').isVisible()) await f.page.locator('button[data-scene="' + scene + '"]').click();
-        else await f.page.locator('#tour-feature').selectOption(scene);
+        await f.page.locator('#tour-feature').selectOption(scene);
         await f.page.waitForSelector('#tour-screen[data-scene="' + scene + '"]'); await settled(f.page);
       };
       for (const width of [320, 390, 768, 1142, 1440]) {

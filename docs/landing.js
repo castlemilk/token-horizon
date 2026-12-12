@@ -27,11 +27,86 @@
   const claude = meter(brand('Claude', 'anthropic'), 64, 'resets in 2h 14m');
   const row = (label, value) => `<div class="reading"><strong>${label}</strong><span>${value}</span></div>`;
   const total = (label, value, note) => `<div class="reading"><div>${label}<b>${value}</b></div><div>${note}</div></div>`;
+  // Sample daily token counts in thousands. Both charts and the totals use this series.
+  const days = Array.from({ length: 52 * 7 - 30 }, (_, i) => {
+    const age = 52 * 7 - 1 - i;
+    if (age > 108 || (age > 65 && i % 13 === 0)) return 0;
+    return Math.round((450 + 1540 * Math.sin(i * 1.73) ** 2) * Math.min(1, (115 - age) / 60));
+  });
+  days.push(
+    1050, 890, 300, 860, 1450, 1880, 1600, 1370, 1490, 470, 1240, 1090, 255, 1480, 1550,
+    1020, 1330, 1660, 1180, 890, 1460, 1820, 1140, 980, 1570, 730, 1150, 1870, 560, 1840
+  );
+  const sum = values => values.reduce((a, b) => a + b, 0);
+  const tokens = k => k < 1000 ? Math.round(k) + 'K' : (k / 1000).toFixed(2) + 'M';
+  const activeDays = days.filter(Boolean).length;
+  const peak = Math.max(...days);
+  const lifetime = tokens(sum(days));
+  const ranges = {
+    '1D': hours.map(h => h * days.at(-1) / sum(hours)),
+    '1W': days.slice(-7), '1M': days.slice(-30), '3M': days.slice(-90),
+    '1Y': Array.from({ length: 52 }, (_, w) => sum(days.slice(7 * w, 7 * w + 7)))
+  };
+  const today = tokens(days.at(-1));
+  const week = tokens(sum(ranges['1W']));
+  let range = '1M';
+  let fullYear = false;
+  const stat = (v, label) => `<div><b>${v}</b>${label}</div>`;
+  function calendar() {
+    const weeks = fullYear ? 52 : 24;
+    const cells = days.slice(-7 * weeks).map(n =>
+      `<i style="--level:${(n / peak).toFixed(2)}" title="${tokens(n)} tokens"></i>`).join('');
+    const months = fullYear ? ['Jan','Mar','May','Jul','Sep','Nov'] : ['Jul','Aug','Sep','Oct','Nov','Dec'];
+    return `<div class="usage-calendar">
+      <div class="plot-head">Activity<button id="calendar-size">Show ${fullYear ? 24 : 52} weeks</button></div>
+      <div class="grid-months">${months.map(m => `<span>${m}</span>`).join('')}</div>
+      <div class="grid-days"><div>Mon<br>Wed<br>Fri</div>
+        <div class="activity-grid" aria-hidden="true" style="--weeks:${weeks}">${cells}</div>
+      </div>
+      <div class="grid-key">busy ≈ ${tokens(peak * .8)}/day<span>Less</span><i></i>Spike</div>
+      <div class="usage-stats">${stat(lifetime, 'Total tokens')}${stat(tokens(peak), 'Peak day')}${stat(activeDays, 'Active days')}</div>
+    </div>`;
+  }
+  function trends() {
+    const values = ranges[range];
+    const max = Math.max(...values);
+    const total = sum(values);
+    const bars = values.map((n, i) => {
+      const base = Math.min(100, 79 + 21 * Math.cos(i * 1.37) + 12 * Math.cos(i * .41));
+      return `<i title="${tokens(n)} tokens" style="height:${100*n/max}%;--base:${base}%;--top:${base + (100-base)*.7}%"></i>`;
+    }).join('');
+    return `<div class="usage-trend">
+      <div class="plot-head">Usage over time${Object.keys(ranges).map(label =>
+        `<button data-range="${label}" aria-label="Usage over ${label}" aria-pressed="${label === range}">${label}</button>`).join('')}</div>
+      <div class="usage-stats">${stat(tokens(total), 'Window total')}${stat(tokens(total / values.filter(Boolean).length), 'Average')}</div>
+      <div class="usage-bars" aria-hidden="true">${bars}</div>
+    </div>`;
+  }
+  function usage() {
+    const profiles = [
+      ['studio', 'mira@studio.example', '812K', '48.12M', '$2.34'],
+      ['personal', 'mira@example.com', '346K', '19.43M', '$0.92'],
+      ['labs', 'dev@labs.example', '0', '6.65M', '$0.00']
+    ];
+    return `<div class="usage-summary">
+        <div><b>${today}</b> tokens today<strong>$4.82</strong></div>
+        <div>all-time ${lifetime} · $256.31<span>streak <em>${days.length - 1 - days.lastIndexOf(0)}d</em></span></div>
+      </div>
+      <div class="usage-history">${calendar()}${trends()}</div>
+      <div class="panel-profiles"><div>Claude profiles (${profiles.length})</div>
+        ${profiles.map(([name, email, today, total, cost]) => `<div class="profile-line"><b>${name}</b><span>${email}</span><em>${today} today</em><span>${total}</span><strong>${cost}</strong></div>`).join('')}
+      </div>`;
+  }
+
+  const syncMode = $('#sync-mode');
   const scenes = {
-    notch: () => total('Tokens today', '1.84M', '<strong>$4.82</strong> estimated cost<br>284 requests')
-      + chart(hours, '12 am', '12 pm') + codex + claude,
+    notch: usage,
+    analytics: () => trends() + calendar(),
+    settings: () => row('Sync', '<button id="toggle-sync">Automatic sync ' + (syncMode.ariaPressed === 'true' ? 'on' : 'off') + '</button>')
+      + row('Activity', '<button id="calendar-size">Show ' + (fullYear ? 24 : 52) + ' weeks</button>')
+      + row('Data', 'Local preview · Sample profiles'),
     widgets: widget,
-    dashboard: () => total('Tokens today', '1.84M', '284 requests<br>$4.82 estimated cost')
+    dashboard: () => total('Tokens today', today, '284 requests<br>$4.82 estimated cost')
       + chart(hours, '12 am', '12 pm') + row('Input', '1.23M · 640k cached') + row('Output', '610k')
       + row('token-horizon', '824k tokens'),
     limits: () => row('Plan limits', 'Next reset first') + claude + codex
@@ -47,18 +122,21 @@
       + '<a href="./models/">Compare model prices ↗</a>'
   };
 
+  const monthlyTotals = Array.from({ length: 12 }, (_, m) =>
+    sum(days.slice(Math.round(m * days.length / 12), Math.round((m + 1) * days.length / 12))));
   const windows = [
-    ['Today', '1.84M', 24, '12 am', '12 pm'], ['Last 7 days', '8.7M', 7, 'Mon', 'Thu'],
-    ['Last 17 weeks', '142M', 17, 'Week 1', 'Week 9'], ['Last 30 days', '36.2M', 30, 'Day 1', 'Day 15'],
-    ['Last 12 months', '426M', 12, 'Oct', 'Apr']
+    ['Today', ranges['1D'], '12 am', '12 pm'], ['Last 7 days', ranges['1W'], 'Mon', 'Thu'],
+    ['Last 17 weeks', ranges['1Y'].slice(-17), 'Week 1', 'Week 9'],
+    ['Last 30 days', ranges['1M'], 'Day 1', 'Day 15'], ['Last 12 months', monthlyTotals, 'Jan', 'Jul']
   ];
   function widget() {
-    const [label, value, count, start, middle] = windows[period];
-    const values = hours.concat(hours).slice(0, count);
+    const [label, entries, start, middle] = windows[period];
+    const max = Math.max(...entries);
+    const values = entries.map(n => n * 100 / max);
     const graph = activity
       ? `<div class="heatmap" aria-hidden="true">${values.map(v => `<i style="opacity:${v/100}"></i>`).join('')}</div>`
       : chart(values, start, middle);
-    return total('Tokens', value, label) + graph +
+    return total('Tokens', tokens(sum(entries)), label) + graph +
       `<div class="widget-tools"><select aria-label="Widget time window" id="window-picker">
         ${windows.map(([name], i) => `<option ${i === period ? 'selected' : ''}>${name}</option>`).join('')}
       </select><button type="button" id="widget-mode" aria-pressed="${activity}">Activity</button></div>`;
@@ -69,11 +147,33 @@
   const screen = $('#tour-screen');
   let period = 1;
   let activity = false;
+  syncMode.addEventListener('click', () => {
+    const enabled = syncMode.ariaPressed !== 'true';
+    syncMode.ariaPressed = String(enabled);
+    syncMode.textContent = enabled ? 'Auto' : 'Off';
+    if (picker.value === 'settings') render();
+  });
+  $('#sync-now').addEventListener('click', event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    $('#sync-status').textContent = 'Syncing sample data…';
+    setTimeout(() => {
+      $('#sync-status').textContent = 'Last completed just now';
+      button.disabled = false;
+    }, 700);
+  });
   function render() {
+    for (const tab of $$('.tour-controls [data-page]')) tab.ariaPressed = String(tab.dataset.page === picker.value);
+    $('.panel-more span').textContent = ['limits','traces','models','widgets'].includes(picker.value)
+      ? picker.selectedOptions[0].text : 'More';
     screen.dataset.scene = picker.value;
     screen.innerHTML = scenes[picker.value]();
   }
   picker.addEventListener('change', render);
+  for (const tab of $$('[data-page]')) tab.addEventListener('click', () => {
+    picker.value = tab.dataset.page;
+    render();
+  });
   screen.addEventListener('change', event => {
     if (event.target.id !== 'window-picker') return;
     period = event.target.selectedIndex;
@@ -81,12 +181,21 @@
     $('#window-picker').focus({ preventScroll: true });
   });
   screen.addEventListener('click', event => {
-    if (event.target.id !== 'widget-mode') return;
-    activity = !activity;
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.range) {
+      range = button.dataset.range;
+      $('.usage-trend').outerHTML = trends();
+      $('[data-range="' + range + '"]').focus({ preventScroll: true });
+      return;
+    }
+    if (button.id === 'widget-mode') activity = !activity;
+    else if (button.id === 'calendar-size') fullYear = !fullYear;
+    else if (button.id === 'toggle-sync') return syncMode.click();
+    else return;
     render();
-    $('#widget-mode').focus({ preventScroll: true });
+    $('#' + button.id).focus({ preventScroll: true });
   });
-  $('.tour-controls').hidden = false;
   render();
 
   // Move the same preview into the dialog so its selection and controls survive.
@@ -95,6 +204,7 @@
   const home = preview.parentElement;
   expand.addEventListener('click', () => {
     if (dialog.open) return dialog.close();
+    delete scrub.notch;
     home.style.minHeight = home.offsetHeight + 'px';
     dialog.append(preview);
     expand.setAttribute('aria-label', 'Close demo');
@@ -129,9 +239,14 @@
     if (event.pointerType === 'mouse' && home.inert) hover = setTimeout(() => setNotch(true), 180);
   });
 
+  $('#dismiss-panel').addEventListener('click', () => {
+    if (dialog.open) return dialog.close();
+    setNotch(false);
+    notch.focus({ preventScroll: true });
+  });
   scrub.notch = step => {
-    picker.value = ['notch', 'limits', 'traces'][step];
-    render();
+    range = ['1M', '1W', '3M'][step];
+    if (picker.value === 'notch') $('.usage-trend').outerHTML = trends();
   };
 
   // The sky stays fixed while successive ridgelines move at different speeds.
@@ -163,7 +278,7 @@
   const kimi = brand('Kimi', 'kimi');
   switchViews('#widgets', 'view', view => {
     const views = {
-      week: () => total('Last 7 days', '8.7M', 'Tokens') + chart(hours.slice(0, 7), 'Mon', 'Thu', 'Sun'),
+      week: () => total('Last 7 days', week, 'Tokens') + chart(ranges['1W'].map(n => n * 100 / peak), 'Mon', 'Thu', 'Sun'),
       limits: () => claude + codex + meter(kimi, 81, 'resets in 1d 6h'),
       resets: () => row('Next reset', 'In') + row(brand('Claude', 'anthropic'), '2h 14m')
         + row(brand('Codex', 'openai'), '4h 08m') + row(kimi, '1d 6h')
@@ -209,7 +324,7 @@
     const chapter = event.target.closest('.chapter');
     if (chapter) delete scrub[chapter.id];
   }
-  for (const event of ['input', 'click', 'focusin']) tour.addEventListener(event, takeControl);
+  for (const event of ['change', 'click', 'focusin']) tour.addEventListener(event, takeControl, true);
   let queued = false;
   function positionTour() {
     queued = false;
