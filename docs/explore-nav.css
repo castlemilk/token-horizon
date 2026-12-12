@@ -1,10 +1,11 @@
-/* The landing page and public app share one bar. Only the tour keeps it pinned. */
+/* The landing page and public app share one bar. The tour and articles keep it pinned. */
 body {
   --bar-gap: clamp(10px, 1.35vw, 20px);
   --bar-height: 60px;
   --bar-bottom: calc(var(--bar-gap) + var(--bar-height));
 }
 .explore-header {
+  --th-accent: #fff;
   position: relative; z-index: 100; box-sizing: border-box;
   width: min(1060px, 92%); min-height: var(--bar-height); margin: var(--bar-gap) auto 0;
   padding: 7px 7px 7px 21px; align-items: center; gap: 8px;
