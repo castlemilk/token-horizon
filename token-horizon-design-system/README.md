@@ -1,51 +1,36 @@
 # Token Horizon design system
 
-**Quiet precision:** mineral white, graphite, controlled mint, crisp rules, extended technical typography and a signature eclipse seam.
+Open [the manual](index.html) in a browser. It works offline. Use the theme button to inspect both palettes. Choose an image or icon to open its file. When served over HTTP, the same links download the files. The ZIP also contains the originals. [The specification](DESIGN_SYSTEM.md) explains placement, typography, consent, motion and account states.
 
-Open [index.html](index.html) for the browsable manual. It includes light/dark themes, downloadable SVGs, live component specimens, a replayable notch entrance, reduced-motion preview and the generated concept gallery.
+## December 2026 artwork
 
-For browser preview, serve this directory locally:
+The four original illustrations and the icon sketch sheet were generated with the built-in imagegen tool. The nine new editable symbols were drawn in SVG from that study. The five existing article covers were made with Canvas and are included as WebP files.
 
-```sh
-python3 -m http.server 4174 --bind 127.0.0.1 --directory token-horizon-design-system
-```
+| Original | Prompt | Use |
+| --- | --- | --- |
+| [Lunar dawn](assets/cosmos/lunar-dawn.png) | [Prompt](prompts/lunar-dawn.txt) | Notch wallpaper |
+| [Rings](assets/cosmos/rings.png) | [Prompt](prompts/rings.txt) | Model navigation and widget |
+| [Cluster](assets/cosmos/cluster.png) | [Prompt](prompts/cluster.txt) | Community navigation and teams |
+| [Totality](assets/cosmos/totality.png) | [Prompt](prompts/totality.txt) | Usage report and manual cover |
+| [Symbol study](concepts/07-cosmos-glyphs.png) | [Prompt](prompts/glyphs.txt) | [Nine astronomical symbols](index.html#icons) |
 
-Then visit [the local manual](http://127.0.0.1:4174/).
+## Files for implementation
 
-## Deliverables
+- [27 editable icons](assets/icons/) and the [16](assets/mark-16.svg), [24](assets/mark-24.svg) and [64](assets/mark-64.svg) pixel marks.
+- [CSS tokens](tokens.css), [JSON tokens](tokens.json), [measured contrast](contrast.json) and [licensed fonts](fonts/).
+- [Team toolbar](index.html#icon-actions), [component sources](components/) and [usage and motion examples](index.html#components).
+- [File hashes and provenance](manifest.json) and [verification notes](VERIFICATION.md).
 
-| File | Purpose |
-| --- | --- |
-| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Brand, typography, materials, accessibility, component behavior, motion and adoption rules |
-| [tokens.css](tokens.css) / [tokens.json](tokens.json) | Scoped, reusable light/dark semantic tokens |
-| [concepts/01-direction.png](concepts/01-direction.png) | Master art-direction board |
-| [concepts/02-surfaces.png](concepts/02-surfaces.png) | Model explorer, notch, widget and leaderboard visual concepts |
-| [concepts/03-identity.png](concepts/03-identity.png) | Custom lettering study, optical marks and iconography concept |
-| [assets/event-horizon.png](assets/event-horizon.png) | Standalone text-free hero artwork, 1983 × 793 |
-| [concepts/05-connection.png](concepts/05-connection.png) | ASCII/dither connection concept and motion storyboard |
-| [concepts/06-workspace.png](concepts/06-workspace.png) | Observability workspace concept; [built-in imagegen prompt](prompts/06-workspace.txt) |
-| [assets/icons/](assets/icons/) | Eighteen original, editable 24-unit SVG icons |
-| [assets/mark-16.svg](assets/mark-16.svg), [mark-24.svg](assets/mark-24.svg), [mark-64.svg](assets/mark-64.svg) | Original eclipse mark at three optical sizes |
-| [fonts/](fonts/) | Unmodified Hubot Sans variable font and existing JetBrains Mono, with licenses |
-| [contrast.json](contrast.json) | Calculated core token contrast ratios |
-| [manifest.json](manifest.json) | Asset provenance, dimensions and checksums |
+## Refresh the kit
 
-The images were created using **built-in imagegen**, not the CLI/API fallback. The five final prompt files are [01-direction](prompts/01-direction.txt), [02-surfaces](prompts/02-surfaces.txt), [03-identity](prompts/03-identity.txt), [04-event-horizon](prompts/04-event-horizon.txt) and [05-connection](prompts/05-connection.txt). A targeted [surface refinement](prompts/02-surfaces-refinement.txt) corrected the generated navigation labels.
-
-The raster lettering is a custom wordmark study, not a new installable font. The live typography uses the licensed [Hubot Sans](https://github.com/github/hubot-sans) family with a distinctive width/weight treatment. Concept-board copy, data and layouts are illustrative; use the specification for implementation.
-
-The reviewed web guidance lives in [DESIGN.md](../DESIGN.md), with the [Teams surface brief](../.impeccable/surfaces/docs-leaderboard-html.md) recording its application. The web implementation uses [horizon-system.css](../docs/horizon-system.css), [theme.css](../docs/theme.css) and [surfaces.css](../docs/surfaces.css), shared by the landing page, public model explorer, community leaderboard and worker-generated connector/consent pages. The landing page opts in with `body.landing`; public discovery uses `body.discovery`; the observability workspace uses [workspace.css](../docs/workspace.css). Device wallpaper is served as an optimized WebP derivative. Page-specific styles continue to own layout and the 72px virtual model rows.
-
-The shared Teams icon-action pattern in [production icon-actions.js](../docs/icon-actions.js) reuses [leaderboard.svg](assets/icons/leaderboard.svg) and [usage.svg](assets/icons/usage.svg), with matching original crew, invite, information, share and close glyphs authored in production code. Every action has a 44×44px minimum target, a persistent accessible name/description and detailed hover/focus help. A normal touch tap acts immediately; a 450ms hold reveals help without activating that held action. Modes and filters keep visible text. See [the specification](DESIGN_SYSTEM.md#shared-web-icon-actions) for the complete behavior contract.
-
-These are developer references for the local manual and production components. They do not add a design-system destination to public product navigation. The root `token-horizon-design-system.zip` is refreshed from this working directory; concept imagery keeps its original 27 September provenance.
-
-## Refresh the working component kit
-
-The [icon-action specimen](index.html#icon-actions) runs the same renderer and styles as the live Teams toolbar. The bundled files in `components/` are generated from the canonical web sources. After changing those sources, run:
+Run `python3 scripts/package-design-system.py` from the repository root. The script reads the web theme, copies the shared toolbar and article covers, exports the navigation icons, updates the tour glyphs and checks the contrast pairs. It also rebuilds the manifest and the standalone ZIP. The site uses WebP copies of the four PNGs. Regenerate each from the repository root when the master changes.
 
 ```sh
-python3 scripts/package-design-system.py
+for image in lunar-dawn rings cluster totality; do
+  cwebp -q 85 "token-horizon-design-system/assets/cosmos/$image.png" -o "docs/assets/cosmos/$image.webp"
+done
 ```
 
-Run this from the repository root. It refreshes the editable action SVGs, component copies, manifest checksums and `token-horizon-design-system.zip`. The archive includes the standalone interactive specimen and the updated interaction guidance; generated concepts retain their original provenance.
+## September archive
+
+Earlier studies include the [direction](concepts/01-direction.png), [surfaces](concepts/02-surfaces.png), [lettering](concepts/03-identity.png), [event horizon](assets/event-horizon.png), [connection](concepts/05-connection.png) and [workspace](concepts/06-workspace.png). The manifest records their original prompts. Use the live specimens for current colors and controls.

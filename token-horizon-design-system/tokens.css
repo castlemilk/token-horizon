@@ -1,4 +1,4 @@
-/* Token Horizon / Quiet precision / v1.0
+/* Token Horizon / Midnight / v1.2
    Opt-in scope: <body data-th-system data-theme="light|dark"> */
 @font-face {
   font-family: "Hubot Sans";
@@ -15,28 +15,28 @@
 }
 [data-th-system] {
   color-scheme: light;
-  --th-mineral: #f3f4ef;
-  --th-titanium: #cdd3cc;
-  --th-graphite: #121714;
-  --th-void: #070a08;
-  --th-signal: #b6f2cf;
-  --th-forest: #235e43;
-  --th-canvas: var(--th-mineral);
+  --th-mineral: #fafafa;
+  --th-titanium: #e5e5e5;
+  --th-graphite: #000000;
+  --th-void: #000000;
+  --th-signal: #ffffff;
+  --th-forest: #171717;
+  --th-canvas: #fafafa;
   --th-surface: #ffffff;
-  --th-raised: #fafbf8;
-  --th-ink: var(--th-graphite);
-  --th-muted: #56635a;
-  --th-rule: var(--th-titanium);
-  --th-control-border: #79867c;
-  --th-action: var(--th-forest);
+  --th-raised: #f5f5f5;
+  --th-ink: #0a0a0a;
+  --th-muted: #525252;
+  --th-rule: #e5e5e5;
+  --th-control-border: #737373;
+  --th-action: #171717;
   --th-on-action: #ffffff;
-  --th-selected: #e0efdf;
-  --th-focus: #235e43;
-  --th-positive: #235e43;
-  --th-caution: #89520e;
-  --th-negative: #aa3939;
+  --th-selected: #e9e9e9;
+  --th-focus: #171717;
+  --th-positive: #166534;
+  --th-caution: #844300;
+  --th-negative: #a33535;
   --th-info: #265aa6;
-  --th-chart-1: #235e43;
+  --th-chart-1: #171717;
   --th-chart-2: #586a9b;
   --th-chart-3: #9c572a;
   --th-chart-4: #715582;
@@ -64,29 +64,29 @@
   --th-duration-arrive: 420ms;
   --th-ease-out: cubic-bezier(.2,.8,.2,1);
   --th-ease-in-out: cubic-bezier(.4,0,.2,1);
-  --th-shadow-float: 0 12px 40px #070a0814, 0 2px 6px #070a080a;
+  --th-shadow-float: 0 12px 40px #00000014, 0 2px 6px #0000000a;
   --th-target: 44px;
   --th-table-row: 56px;
 }
 [data-th-system][data-theme="dark"],
 [data-th-system] [data-theme="dark"] {
   color-scheme: dark;
-  --th-canvas: #070a08;
-  --th-surface: #121714;
-  --th-raised: #1c241f;
-  --th-ink: #f3f4ef;
-  --th-muted: #abb5ac;
-  --th-rule: #35423a;
-  --th-control-border: #77877b;
-  --th-action: #b6f2cf;
-  --th-on-action: #121714;
-  --th-selected: #233d2e;
-  --th-focus: #b6f2cf;
-  --th-positive: #b6f2cf;
-  --th-caution: #efc17d;
-  --th-negative: #ffaaa1;
+  --th-canvas: #000000;
+  --th-surface: #0a0a0a;
+  --th-raised: #141414;
+  --th-ink: #f5f5f5;
+  --th-muted: #b4b4b4;
+  --th-rule: #252525;
+  --th-control-border: #858585;
+  --th-action: #f5f5f5;
+  --th-on-action: #0a0a0a;
+  --th-selected: #292929;
+  --th-focus: #f5f5f5;
+  --th-positive: #6bdd9b;
+  --th-caution: #ffc46b;
+  --th-negative: #ff9999;
   --th-info: #a6c4ff;
-  --th-chart-1: #b6f2cf;
+  --th-chart-1: #f5f5f5;
   --th-chart-2: #adbfed;
   --th-chart-3: #edbd94;
   --th-chart-4: #cfb6de;

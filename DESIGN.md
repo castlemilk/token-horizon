@@ -1,13 +1,13 @@
 ---
 name: Token Horizon
-description: Quiet precision for voluntarily shared AI usage
+description: Midnight surfaces, astronomical artwork and measured AI usage
 colors:
-  mineral: "#f3f4ef"
-  graphite: "#121714"
-  forest: "#235e43"
-  signal: "#b6f2cf"
-  titanium: "#cdd3cc"
-  void: "#070a08"
+  mineral: "#fafafa"
+  graphite: "#000000"
+  forest: "#171717"
+  signal: "#ffffff"
+  titanium: "#e5e5e5"
+  void: "#000000"
 typography:
   display:
     fontFamily: "Hubot Sans"
@@ -19,7 +19,7 @@ typography:
 
 ## Overview
 
-Preserve the committed **Quiet precision** identity. Its visual signature is the eclipse with a horizontal horizon seam: a precise instrument, confident measurements and space to think. This document records the incumbent web system and the reviewed Teams implementation; it does not replace the native design specification.
+The eclipse and its horizontal seam connect the app icon, the ASCII black hole and the photographic artwork. Keep the surrounding UI quiet. A user looking up a model should see the provider, cost and context window immediately. Keep imagery in introductions, navigation previews and device wallpaper. Keep it clear of working tables and permission forms.
 
 The detailed identity, optical SVG marks, original icons and licensed fonts are in [the design-system specification](token-horizon-design-system/DESIGN_SYSTEM.md) and [local component manual](token-horizon-design-system/index.html). The [kit README](token-horizon-design-system/README.md) explains how to preview it. Runtime styles are authoritative for computed web behavior: [horizon-system.css](docs/horizon-system.css), [theme.css](docs/theme.css), [surfaces.css](docs/surfaces.css) and the relevant surface stylesheet.
 
@@ -35,9 +35,9 @@ The account destination **Model costs** opens Workspace's **Models & costs** sec
 
 ## Colors
 
-Mineral, Graphite, Forest, Signal, Titanium and Void are the existing brand pigments. Components consume semantic `--th-*` roles instead of using these pigments as fixed interaction colors. `theme.css` supplies independent light/dark values for surfaces, text, muted text, rules, selected states, controls and focus.
+Use black for the midnight canvas and near-white for its text. In light mode reverse the contrast. The floating navigation bar stays dark with a white focus ring in either theme. [Theme colors](docs/theme.css) drive the public site and the [kit export](scripts/package-design-system.py). The historical pigment names remain available to existing consumers.
 
-Forest is the light-theme action color; Signal is the dark-theme action color. Provider colors identify reported model usage and retain their brand associations. They are data colors, not permission, success or error states. The provider horizon uses a contrasting boundary behind pale segments. Team histories use a small, stable series palette and written names; the aggregated Other series also has a dashed stroke.
+Provider colors identify reported model usage and retain their brand associations. They are data colors, not permission, success or error states. The provider horizon uses a contrasting boundary behind pale segments. Team histories use a small, stable series palette and written names; the aggregated Other series also has a dashed stroke.
 
 ## Typography
 
@@ -59,7 +59,7 @@ Preserve the original optical eclipse marks at their intended sizes. Functional 
 
 ## Components
 
-- **Public exploration navigation:** Models and Community share an anchored panel that moves between triggers. Native links support copying and modified clicks; a direct Teams destination stays visible. Compact menus reveal the same groups inline. Escape returns focus to the trigger; reduced motion removes movement.
+- **Public exploration navigation:** Models and Community share one centered panel. The ringed planet identifies Models and a star cluster identifies Community. Native links support copying and modified clicks; a direct Teams destination stays visible. Compact menus reveal the same groups inline. Escape returns focus to the trigger; reduced motion removes movement.
 - **Sign-in entry:** landing, documentation and blog headers keep a visible “Sign in” link outside collapsed menus, with a minimum 44px target height and a matching original entry SVG beside the text. Use the canonical `/login` route on the Worker and a relative login alias that preserves the site base on static mirrors. The signed-in SPA account menu remains authoritative. Connect and OAuth consent headers link to their embedded authentication section on the current page, preserving the authorization flow and its request state.
 - **Icon actions:** compact destination and utility actions share `.th-icon-action` and the `TokenHorizonActions` renderer. Each action has a minimum 44×44px target, an original SVG, a persistent accessible name and a detailed description. Hover/focus reveals one shared tooltip; a normal touch tap acts immediately, while a stationary 450ms hold reveals help. Keep radio, mode, window and filter choices visibly labelled.
 - **Teams directory introduction:** the compact heading and standings lead. “About teams” reveals the decorative introduction, with both open and closed preferences remembered locally. Closed introductions load no scene runtime, and closing cancels pending mounts and disposes the scene.

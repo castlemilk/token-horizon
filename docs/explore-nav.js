@@ -5,13 +5,13 @@
   const siteBase = new URL(".", script?.src || document.baseURI).href;
   const instances = [];
   const iconPaths = {
-    explorer: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.2 15.2 4.8 4.8M7.5 10.5h6M10.5 7.5v6"/>',
+    explorer: '<circle cx="12" cy="12" r="7"/><path d="M5 12c-5 3.8-4.6 6.1 8 1S23 6 18 7.2"/>',
     cheapest: '<path d="M4 4h8l8 8-8 8-8-8V4Z"/><circle cx="8.5" cy="8.5" r="1"/><path d="m11 15 4-4"/>',
-    providers: '<rect x="3.5" y="3.5" width="6" height="6" rx="1"/><rect x="14.5" y="3.5" width="6" height="6" rx="1"/><rect x="3.5" y="14.5" width="6" height="6" rx="1"/><rect x="14.5" y="14.5" width="6" height="6" rx="1"/><path d="M9.5 6.5h5M6.5 9.5v5M17.5 9.5v5M9.5 17.5h5"/>',
+    providers: '<circle cx="12" cy="4.5" r="2.25"/><circle cx="4.5" cy="18" r="2.25"/><circle cx="19.5" cy="18" r="2.25"/><path d="m5.7 16 5.1-9.5m2.4 0 5.1 9.5M7 18h10"/>',
     plans: '<path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Zm-9 9 9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/>',
     rankings: '<circle cx="12" cy="7" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2H5Z"/>',
     "team-standings": '<circle cx="12" cy="7.5" r="3"/><path d="M6 20v-1a6 6 0 0 1 12 0v1H6ZM5 5a3 3 0 0 0 0 6m14-6a3 3 0 0 1 0 6M2 18v-1a5 5 0 0 1 3-4.6M22 18v-1a5 5 0 0 0-3-4.6"/>',
-    "team-analytics": '<path d="M4 20V12M12 20V4M20 20V8M2 20h20"/>',
+    "team-analytics": '<path d="M2 20h20M5 20v-4m4.5 4v-8m5 8V8M19 20V3"/>',
     leagues: '<path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v6M8 21h8"/>'
   };
   const groups = {

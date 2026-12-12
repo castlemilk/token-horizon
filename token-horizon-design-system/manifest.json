@@ -1,6 +1,6 @@
 {
-  "name": "Token Horizon \u2014 Quiet precision",
-  "version": "1.1.0",
+  "name": "Token Horizon",
+  "version": "1.2.0",
   "date": "2026-09-27",
   "generationMode": "built-in imagegen",
   "images": [
@@ -59,11 +59,51 @@
       "refinementPrompts": [],
       "originalFilename": "exec-7b010cbe-ac23-4519-af9f-20b2f849b7df.png",
       "styleReference": null
+    },
+    {
+      "file": "assets/cosmos/lunar-dawn.png",
+      "width": 1536,
+      "height": 1024,
+      "prompt": "prompts/lunar-dawn.txt",
+      "originalFilename": "exec-fbb71849-aeec-44fd-a266-9a8c89c61385.png",
+      "createdAt": "2026-12-12"
+    },
+    {
+      "file": "assets/cosmos/rings.png",
+      "width": 1254,
+      "height": 1254,
+      "prompt": "prompts/rings.txt",
+      "originalFilename": "exec-318a798f-075c-4bb8-a9c9-bf30d456a824.png",
+      "createdAt": "2026-12-12"
+    },
+    {
+      "file": "assets/cosmos/cluster.png",
+      "width": 1254,
+      "height": 1254,
+      "prompt": "prompts/cluster.txt",
+      "originalFilename": "exec-78736d90-fe4b-4fd1-a059-a0a746857761.png",
+      "createdAt": "2026-12-12"
+    },
+    {
+      "file": "assets/cosmos/totality.png",
+      "width": 1942,
+      "height": 809,
+      "prompt": "prompts/totality.txt",
+      "originalFilename": "exec-c45e94d4-c77f-4a62-ac38-40b7ba471458.png",
+      "createdAt": "2026-12-12"
+    },
+    {
+      "file": "concepts/07-cosmos-glyphs.png",
+      "width": 1254,
+      "height": 1254,
+      "prompt": "prompts/glyphs.txt",
+      "originalFilename": "exec-a5de9458-678c-4787-b15e-df946d04a0df.png",
+      "createdAt": "2026-12-12"
     }
   ],
   "vectors": {
     "authorship": "original code-authored SVGs, separate from raster concepts",
-    "icons": 18,
+    "icons": 27,
     "opticalMarks": 3
   },
   "fonts": {
@@ -82,18 +122,63 @@
   "files": [
     {
       "path": "DESIGN_SYSTEM.md",
-      "bytes": 21643,
-      "sha256": "46f200cd9b6ea7209362fb1d8312b37f3228c86bee35e6c6096779375752f43e"
+      "bytes": 20775,
+      "sha256": "8983e3a62efe2917ec7acc38cc274bda7522d11996708073dcf185986e8777d2"
     },
     {
       "path": "README.md",
-      "bytes": 5141,
-      "sha256": "59dfc26f9a62a072f5fd82aec1e043d5aae30ca507ab52e84ab4beb15b7b5035"
+      "bytes": 2757,
+      "sha256": "3541a3c22bc067b5554d86d4e58fc75dad7c1ce914cdc1d5094dcca996f017e4"
     },
     {
       "path": "VERIFICATION.md",
-      "bytes": 1303,
-      "sha256": "91fa5da1e35f86dd93e8d1e4c32a2e4c2b9e5b3d929f346452159cbd6fe686c5"
+      "bytes": 1220,
+      "sha256": "5d15681f4dc40534279a8cf48863570b7c56fb9fc0adab482bf6caaa9cd75cf5"
+    },
+    {
+      "path": "assets/blog/benchmark-results.webp",
+      "bytes": 124016,
+      "sha256": "8672e480f03f1ebefa589b9f9cda41fd49993bb441585f8f942254552abf1531"
+    },
+    {
+      "path": "assets/blog/context-injection.webp",
+      "bytes": 114596,
+      "sha256": "fb2f5bd572d195af54f1b6ad3fc682cc90fd249f5c1e62125bdbfc362bfa04af"
+    },
+    {
+      "path": "assets/blog/pricing-evidence.webp",
+      "bytes": 141504,
+      "sha256": "da4bc6307b8f6f585b5addc9d10f15f735fdf9a7a5bedbe10762a18464b10563"
+    },
+    {
+      "path": "assets/blog/tracking-tokens.webp",
+      "bytes": 190920,
+      "sha256": "b13fa397b5c88184424cdaa2fd9a0669c628036924e0ea829a0c9386005a8ae0"
+    },
+    {
+      "path": "assets/blog/why-token-horizon.webp",
+      "bytes": 120686,
+      "sha256": "d5812bca47519ab43e421ecd89124ea7ea89f188c10395cab8af0efbe8da93d1"
+    },
+    {
+      "path": "assets/cosmos/cluster.png",
+      "bytes": 2038668,
+      "sha256": "d46d0605f0d49dd85755d2372114d36b64c0e5c5e96de7af9c6b40d1b5da8a16"
+    },
+    {
+      "path": "assets/cosmos/lunar-dawn.png",
+      "bytes": 2135060,
+      "sha256": "c711951f43d13038b7dd84109dd0ae52efc4ec2537c3938ce7de45422e71d12e"
+    },
+    {
+      "path": "assets/cosmos/rings.png",
+      "bytes": 2145548,
+      "sha256": "4e18f94280150b51a9e4ab164fb0a05956ec5921ae52c0e9dbb9e7e944c86f52"
+    },
+    {
+      "path": "assets/cosmos/totality.png",
+      "bytes": 1011987,
+      "sha256": "dad58d90abf316655b61bc48366d6ecac6e7da66946cc36c33bf3d5896ac665e"
     },
     {
       "path": "assets/event-horizon.png",
@@ -116,14 +201,39 @@
       "sha256": "7b36f8209456532bdf0e0c80464048f4135dcfc5b45f657469087e796ccfff21"
     },
     {
+      "path": "assets/icons/constellation.svg",
+      "bytes": 374,
+      "sha256": "510d84979849fca397f3c932421ec32bcc902f928d1b07af61a8bfcc3e5420aa"
+    },
+    {
+      "path": "assets/icons/crescent.svg",
+      "bytes": 279,
+      "sha256": "105f382babd508698262ec40042497394582ad823336bdc8fa6b77e3b1109084"
+    },
+    {
       "path": "assets/icons/crew.svg",
       "bytes": 315,
       "sha256": "7196a73c8ac7b6944fbb1d42f8f566d5f4046ecf509b6646d3f6fc301308f3c2"
     },
     {
+      "path": "assets/icons/eclipse.svg",
+      "bytes": 275,
+      "sha256": "0e65fbab94107a171cdf6dca0ab98520d5f0c6187813d4f3cd983c1e6d6fbae7"
+    },
+    {
       "path": "assets/icons/engine.svg",
       "bytes": 382,
       "sha256": "0f88e93195f959168b3b95d56a3a4f98274ceefc8e1319ce17461843cfec8cfe"
+    },
+    {
+      "path": "assets/icons/galaxy.svg",
+      "bytes": 345,
+      "sha256": "8f54fc7d98fb5e05bc4ff91cbc000806fef0468b0ff9ea91e7b6d677682245b0"
+    },
+    {
+      "path": "assets/icons/horizon-chart.svg",
+      "bytes": 270,
+      "sha256": "dff807e0b7485a3c3ded0875d40dbc30652881409cd37be3812e8d4ca9cae8b4"
     },
     {
       "path": "assets/icons/invite.svg",
@@ -141,6 +251,11 @@
       "sha256": "3e8a0285437a276c9a498c50a35ff9ec23eae9992fce94706d31b7d704b51585"
     },
     {
+      "path": "assets/icons/meteor.svg",
+      "bytes": 306,
+      "sha256": "7f6556653438cb4840e3ccf2acfb3549e8c347640e0df5e7e2534f3b12620af6"
+    },
+    {
       "path": "assets/icons/models.svg",
       "bytes": 298,
       "sha256": "093df2fa63be80c147abbb37113645f89c220e10cbef5d976806616392b7f379"
@@ -151,9 +266,19 @@
       "sha256": "c4eb8deccffc239228378dca4fa32bad654b4f43dd4f2636e8eb96ee9ff0cdb3"
     },
     {
+      "path": "assets/icons/orbit.svg",
+      "bytes": 352,
+      "sha256": "89039afbfb84c6e63889a33507fad0dee50da9b52f0f42ac063e8793652a3b2d"
+    },
+    {
       "path": "assets/icons/privacy.svg",
       "bytes": 359,
       "sha256": "24052c5ce9a386882538568ef817c5ba9aefc236cd821d4e01550a079a34ba11"
+    },
+    {
+      "path": "assets/icons/rings.svg",
+      "bytes": 290,
+      "sha256": "56973876858f1a103c05d5d57d2fb50b825f90ded952e041d65d1376d509b883"
     },
     {
       "path": "assets/icons/sessions.svg",
@@ -172,13 +297,18 @@
     },
     {
       "path": "assets/icons/sign-in.svg",
-      "bytes": 259,
-      "sha256": "281b0de21acfeb53346524a5b01b81e59a6aeda78231b836de5d396a6151049a"
+      "bytes": 245,
+      "sha256": "69d9ce4925118781a67070dca6963179b8d10944b51d16165dbc5946bc72bb28"
     },
     {
       "path": "assets/icons/traces.svg",
       "bytes": 310,
       "sha256": "ee3e72f3d77b1e67f4a2aa5a9337a3edd562003eff8d630f95afe447bd1f0b01"
+    },
+    {
+      "path": "assets/icons/twin-stars.svg",
+      "bytes": 302,
+      "sha256": "9b2fe00624f31b54345f3a612e62787ce3ee2afbfa26002ee9cb038107fdc3d7"
     },
     {
       "path": "assets/icons/usage.svg",
@@ -241,9 +371,14 @@
       "sha256": "ad29a20cee7808cf42bee83a41cbb9799f477c4d273f6699c221d9cbcb621acd"
     },
     {
+      "path": "concepts/07-cosmos-glyphs.png",
+      "bytes": 294458,
+      "sha256": "3b2e167e41b992914f4254b76379558885a7c68c371d9b1cc077494778333200"
+    },
+    {
       "path": "contrast.json",
-      "bytes": 1283,
-      "sha256": "3566818886e2b384c097f51d20c078a3ff0c3f9dabbe6a58326f91d876733a65"
+      "bytes": 1835,
+      "sha256": "dadfbead8023ffa79b84532e4fce14c3361e0f8c51962a84c72e464fec7dfdb9"
     },
     {
       "path": "fonts/HubotSans-OFL.txt",
@@ -267,33 +402,33 @@
     },
     {
       "path": "index.html",
-      "bytes": 15022,
-      "sha256": "69751fbbfb51586c4622d835a836c7565f347af246ab082f4fcfc28593726928"
+      "bytes": 13318,
+      "sha256": "ce841196cb20b6c87083da2951957df4e3d710bbd2b689db119ef11d3998e5e4"
     },
     {
       "path": "manual.css",
-      "bytes": 14993,
-      "sha256": "3b4a5c4c65065ac8e97d6f6bf3b4721a8711edf23264abacfe1c1682ea35d55d"
+      "bytes": 15303,
+      "sha256": "9b599e0f50ec2538e37f056eea5f4ddec1006ba4bc4aa9f56d768751ade9a804"
     },
     {
       "path": "manual.js",
-      "bytes": 8388,
-      "sha256": "58f55c08677d3c725736588c130fbb1333230e557f2d6c023dff75603c97e402"
+      "bytes": 7552,
+      "sha256": "56d1a99677483824037cba81f4ee883fedc7ceb4e97ca0404eca4dcf8cfc8e7f"
     },
     {
       "path": "previews/dark-motion.png",
-      "bytes": 103053,
-      "sha256": "61620181e7adfa0a72a7e61baac153cb2be8d4e4e669199446d81a7b8dc665fe"
+      "bytes": 301234,
+      "sha256": "20316b07b979aa400a45bbe925419e4999c973babf8fe9d6cc57ecc04f756d5e"
     },
     {
       "path": "previews/desktop.png",
-      "bytes": 107948,
-      "sha256": "5b0a17a5beb957ff6cd9318d7798d5ae1f50cd4604e35726bb00a8a70b448dcc"
+      "bytes": 598887,
+      "sha256": "17719ef9b32de57aa2d57f57d08a950cafeff9970a73d11878c44382c074f1e5"
     },
     {
       "path": "previews/mobile.png",
-      "bytes": 33002,
-      "sha256": "4e988eed9c09c32fd48a56454f43de4f6bc31ec92a9e70ceb7a89d6ad5e57273"
+      "bytes": 158551,
+      "sha256": "937af75def17cb4b7ab8192c97b3b293ff9d903d3b96b1e03ea434a28ca84a2f"
     },
     {
       "path": "prompts/01-direction.txt",
@@ -331,6 +466,11 @@
       "sha256": "6ceae3a49bfe77c019a8b58174dbdcf3d28d2430dd2fe42ebbb2a8ab47583548"
     },
     {
+      "path": "prompts/cluster.txt",
+      "bytes": 1268,
+      "sha256": "6b960a193a95f9fd4ab140cb08c859420cb68f75e11671807c3259429aff4aeb"
+    },
+    {
       "path": "prompts/explorations/06-titanium-night.txt",
       "bytes": 1958,
       "sha256": "44c4259f2c9c321f794f568500b7346940f05e0db71aa840a88c136be5b75eff"
@@ -351,22 +491,55 @@
       "sha256": "e578fc53cb9c1dff0bda3256f5fafb3fd56ba38751e60adc46a6e2bab06c99f9"
     },
     {
+      "path": "prompts/glyphs.txt",
+      "bytes": 1131,
+      "sha256": "c0e9dfe90e8a96ce84773c8529a03aed15a391aabb7b505b519c3db7d4a1e508"
+    },
+    {
+      "path": "prompts/lunar-dawn.txt",
+      "bytes": 1319,
+      "sha256": "35f7385e73d2b9f9665c4197743fcc63f450f24e7b533d3d5897288c7a174804"
+    },
+    {
+      "path": "prompts/rings.txt",
+      "bytes": 1414,
+      "sha256": "0fecb3f46dc6ce8216b2341b7707a8fa22d956614f6f8c37ae55f366586a9e18"
+    },
+    {
+      "path": "prompts/totality.txt",
+      "bytes": 1390,
+      "sha256": "e028cc0e8a8d15639b8d2422d9337f4ef6a2362a3fadcc91bbbf99ae0101901c"
+    },
+    {
       "path": "tokens.css",
-      "bytes": 3467,
-      "sha256": "4781d46162dc8d60f7e0549370b02e5317f338f37ccab46294be9503f53f9f49"
+      "bytes": 3419,
+      "sha256": "3390f6ad72308bbac3398cccfd04ea40258d01115e1e4feaa25854e132b0a1d3"
     },
     {
       "path": "tokens.json",
-      "bytes": 2694,
-      "sha256": "f8c8533cfe0673773008b443fb5648e4e150c2125a7c6ae4cf0c596e29a3dffb"
+      "bytes": 2653,
+      "sha256": "c3f7cb55b615e28a756f9682a8978a0cd61975c2ead567e664a56580c468eadb"
     }
   ],
-  "updatedAt": "2026-10-02",
+  "updatedAt": "2026-12-12",
   "webComponents": {
     "source": [
       "docs/icon-actions.js",
-      "docs/horizon-system.css"
+      "docs/horizon-system.css",
+      "docs/theme.css",
+      "docs/explore-nav.js",
+      "docs/index.html"
     ],
     "sync": "python3 scripts/package-design-system.py"
+  },
+  "editorial": {
+    "source": "docs/assets/blog",
+    "files": [
+      "benchmark-results.webp",
+      "context-injection.webp",
+      "pricing-evidence.webp",
+      "tracking-tokens.webp",
+      "why-token-horizon.webp"
+    ]
   }
 }

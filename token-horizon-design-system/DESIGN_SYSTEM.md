@@ -1,10 +1,8 @@
-# Token Horizon — Quiet precision
+# Token Horizon design system
 
-Version 1.0 · 27 September 2026 · Web icon-action guidance reviewed 2 October 2026
+Version 1.2 · 12 December 2026
 
-Token Horizon makes a complex AI workspace legible. Its identity should feel like a precise instrument: confident numbers, clear boundaries, a controlled light signal, and space to think. The event horizon gives this system its own visual signature.
-
-This kit establishes the art direction and reusable foundations. The generated boards explore appearances; this specification, the SVGs and the semantic tokens govern implementation. Product mockups contain illustrative data and exploratory layouts.
+A reader should be able to tell what they used, when they used it and what it cost. The eclipse shape carries the identity. Type, contrast and spacing carry the data. Open the [manual](index.html) for the four astronomical illustrations, five article covers, editable icons and live specimens.
 
 ## Design principles
 
@@ -57,38 +55,19 @@ Hubot Sans source: [github/hubot-sans](https://github.com/github/hubot-sans), pi
 
 ## Color and material
 
-| Primitive | Value | Purpose |
+Use semantic tokens for text, controls and backgrounds. The [manual](index.html#foundations) displays their computed values in both themes. The kit opens in midnight. The site respects a saved choice or the system preference. The public navigation and device previews retain dark surfaces in either theme.
+
+| Role | Midnight | Light |
 | --- | --- | --- |
-| Void | `#070A08` | Immersive artwork, deepest native chrome |
-| Graphite | `#121714` | Main ink, dark panels |
-| Forest | `#235E43` | Light-theme actions and emphasis |
-| Signal | `#B6F2CF` | Dark-theme actions and selected emphasis |
-| Titanium | `#CDD3CC` | Decorative rules on light backgrounds |
-| Mineral | `#F3F4EF` | Main light canvas |
+| Canvas | Black | Near white |
+| Panels | One step lighter than the canvas | White |
+| Primary action | Light fill and dark label | Dark fill and light label |
+| Input boundary | Control border | Control border |
+| Passive divider | Rule | Rule |
 
-Components consume semantic tokens such as `--th-ink`, `--th-action`, `--th-selected` and `--th-control-border`. Do not hardcode primitives inside interactive components. Light and dark themes have independent semantic values.
+Use a solid base under pricing tables, grants and form fields. Color identifies data series, providers and meaningful status. Give each one another cue through shape, position or text. Keep usable contrast when transparency is unavailable.
 
-Use mineral or opaque white for information surfaces. Use graphite for the notch and quiet dark panels. A surface does not need a shadow to establish hierarchy. Reserve the floating shadow and 20px radius for menus, widgets and transient panels.
-
-Use platform materials on native floating chrome when they retain contrast; honor Reduce Transparency with opaque surfaces. Tables, permission forms and model pricing remain opaque. Use a solid fallback before a web blur loads or when blur is unavailable.
-
-Titanium rules divide already identifiable regions. They are too subtle to identify an input by themselves: use the stronger control-border token for interactive boundaries. Mint on white is decorative only; use Forest for readable text and active controls.
-
-### Measured contrast
-
-Ratios are calculated from exact solid-color sRGB token pairs; see `contrast.json`.
-
-| Pair | Ratio |
-| --- | ---: |
-| Graphite on Mineral | 16.40:1 |
-| Light secondary text on Mineral | 5.71:1 |
-| White on Forest button | 7.63:1 |
-| Dark secondary text on Graphite | 8.58:1 |
-| Graphite on Signal button | 14.32:1 |
-| Light control boundary on white | 3.81:1 |
-| Dark control boundary on Graphite | 4.78:1 |
-
-These checks cover the listed pairs, not arbitrary artwork backgrounds or a full accessibility audit. Test composed screens as they are implemented.
+The package script checks [16 foreground and background pairs](contrast.json) in the exported CSS. It rejects ratios below 4.5 for text and below 3 for focus and control boundaries. Check the actual composition separately for artwork, overlays and translucent materials.
 
 ## Geometry and layout
 
@@ -102,7 +81,7 @@ Controls have a 44px minimum interaction area in this system, including icon-onl
 
 ## Iconography
 
-The kit includes seventeen original SVGs: Usage, Models, Leaderboard, Limits, Traces, Sessions, Widgets, Notch, Connect, Privacy, Settings, Engine, Crew, Invite, About, Share and Close.
+The [icon library](index.html#icons) contains nine astronomical symbols and eighteen interface icons. Use Rings for model exploration, Constellation for provider relationships and Horizon chart for team analysis. Keep the labels. A crescent can suggest night and an orbit can suggest a cycle. Neither substitutes for a familiar action like closing or sharing.
 
 - 24 × 24 viewBox; 1.5-unit stroke; square caps and softened joins.
 - Work within the 2–22 coordinate region, with small optical allowances.
@@ -167,8 +146,8 @@ Verify focus, Escape, hover into content, viewport placement, first-tap activati
 
 | Surface | Apply the system | Preserve product behavior |
 | --- | --- | --- |
-| Landing | One hero artwork, extended display headline, useful live-looking demonstrations | Demos clearly identified; real CTA destinations |
-| Models | Bright flat comparison canvas, precise pricing, Forest selection | Canonical `/models` stays flat; Explorer / Cheapest / Providers / Plans; search, filters, virtual row-height constants, model drawers and deep links remain |
+| Landing | Animated ASCII black hole, short headline and four interactive previews | Demos clearly identified; real CTA destinations |
+| Models | Provider marks, aligned prices and a selected row with visible contrast | Canonical `/models` stays flat; Explorer / Cheapest / Providers / Plans; search, filters, virtual row-height constants, model drawers and deep links remain |
 | Model pricing | Right-aligned amounts with consistent units | App-exported catalog only; plan-covered models never show per-token prices |
 | Leaderboard | Rank + person + value + trend; selected self row | Actual periods, privacy preferences, profile links and existing analytics |
 | Widgets | One dominant metric, useful chart, clear period controls | Shared WidgetSnapshot contract and existing deep-link interaction |
@@ -202,11 +181,16 @@ The browser manual respects system reduced-motion preferences and offers an expl
 
 ## Art direction
 
-Signature artwork is a silver-mint event horizon in a nearly black field. Thin lensing detail gives it physical character. The empty left side in `assets/event-horizon.png` is reserved for live HTML text. Let the artwork carry atmosphere; text, permission state and product data remain real elements.
+The four monochrome plates are decorative. Prefer a single image at each point of attention. Keep the notch, menus and charts in live HTML. The [article covers](index.html#artwork) can use a single hue to distinguish topics.
 
-Use one focal image per major introduction. Crop intentionally with a preserved silhouette; on mobile, darken behind copy or move artwork below it. Avoid loud neon, busy galaxies, scattered glass tiles and provider logos floating in space.
+| Plate | Use | Cropping |
+| --- | --- | --- |
+| Lunar dawn | Mac notch and motion sample | Preserve the bottom edge of the lunar surface. |
+| Rings | Model menu and widget | Keep the crescent and diagonal rings visible around the widget. |
+| Cluster | Community menu and teams | Leave stars visible beside the rankings. |
+| Totality | Manual and share preview | Preserve the right-hand eclipse and leave the left side for text. On phones the image can sit below the text. |
 
-The four concept boards and standalone artwork were generated with the **built-in imagegen tool**. Exact prompts and the targeted navigation refinement are retained in `prompts/`. The clean SVG marks and icon assets were authored separately for reliable reuse.
+The [generation prompts](README.md) and [icon study](concepts/07-cosmos-glyphs.png) document the artwork. Use the SVGs for controls. September concept boards show an earlier palette.
 
 ## Adoption
 

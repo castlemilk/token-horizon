@@ -248,22 +248,6 @@
     if (picker.value === 'notch') $('.usage-trend').outerHTML = trends();
   };
 
-  // The sky stays fixed while successive ridgelines move at different speeds.
-  const ridges = Array.from({ length: 7 }, (_, layer) => {
-    const points = [];
-    for (let x = 0; x <= 1000; x += 2) {
-      let y = 460 + 61 * layer;
-      for (let n = 1; n < 256; n *= 2) {
-        y += 98 * Math.sin(x * n * .0055 + layer * 3.84 + n * 5) / n ** .77;
-      }
-      points.push(x + ',' + Math.round(y));
-    }
-    return `<path style="--depth:${(layer + 1) / 7}" opacity="${.15 + layer * .1}" d="M0,1100 L${points.join(' ')} V1100 Z"/>`;
-  }).join('');
-  for (const stage of $$('.landscape')) {
-    stage.insertAdjacentHTML('afterbegin', `<svg class="ridge" aria-hidden="true" viewBox="0 0 1000 1000" preserveAspectRatio="none">${ridges}</svg>`);
-  }
-
   function switchViews(selector, key, update) {
     const buttons = $$(selector + ' .demo-switch button');
     const select = active => {
@@ -341,8 +325,7 @@
       chapter.toggleAttribute('data-entered', art.top < height * .84 && art.bottom > 0);
       if (reduced.matches || box.top >= height || box.bottom <= 0) continue;
       const progress = (height - box.top) / (height + box.height);
-      chapter.style.setProperty('--drift', (progress - .5) * 110 + 'px');
-      chapter.style.setProperty('--orbit', (progress - .5) * 45 + 'deg');
+      chapter.style.setProperty('--drift', (progress - .5) * 46 + 'px');
       links[i].style.setProperty('--progress', progress);
       const travel = box.height - pin.height;
       if (travel < 1 || !scrub[chapter.id]) continue;

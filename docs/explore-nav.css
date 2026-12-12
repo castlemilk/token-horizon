@@ -82,10 +82,9 @@ html[data-theme] :is(.site-header, #discovery-header) .th-theme-toggle {
 }
 .explore-section { display: grid; grid-template-columns: 1.28fr 1fr; gap: 10px; }
 .explore-section::after {
-  content: ""; border-radius: 13px; background: #050505 url("./assets/landing/event-horizon.webp") 76% center / cover no-repeat;
-  filter: grayscale(1);
+  content: ""; border-radius: 13px; background: #050505 url("./assets/cosmos/rings.webp") center / cover no-repeat;
 }
-[data-explore-group="community"]::after { background: #050505 url("./assets/landing/community-orbits.webp") center / contain no-repeat; }
+[data-explore-group="community"]::after { background-image: url("./assets/cosmos/cluster.webp"); }
 .explore-link {
   display: flex; gap: 12px; align-items: center; padding: 10px; min-height: 64px;
   border-radius: 12px; color: #fafafa; text-decoration: none;

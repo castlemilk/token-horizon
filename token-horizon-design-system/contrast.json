@@ -1,68 +1,98 @@
 [
   {
-    "role": "Light text",
-    "foreground": "#121714",
-    "background": "#f3f4ef",
-    "ratio": 16.4
+    "role": "light ink",
+    "foreground": "#0a0a0a",
+    "background": "#fafafa",
+    "ratio": 18.97
   },
   {
-    "role": "Light secondary",
-    "foreground": "#56635a",
-    "background": "#f3f4ef",
-    "ratio": 5.71
+    "role": "light muted",
+    "foreground": "#525252",
+    "background": "#fafafa",
+    "ratio": 7.49
   },
   {
-    "role": "Light primary label",
+    "role": "light on-action",
     "foreground": "#ffffff",
-    "background": "#235e43",
-    "ratio": 7.63
+    "background": "#171717",
+    "ratio": 17.93
   },
   {
-    "role": "Light focus",
-    "foreground": "#235e43",
-    "background": "#f3f4ef",
-    "ratio": 6.9
+    "role": "light focus",
+    "foreground": "#171717",
+    "background": "#fafafa",
+    "ratio": 17.18
   },
   {
-    "role": "Light control boundary",
-    "foreground": "#79867c",
-    "background": "#ffffff",
-    "ratio": 3.81
+    "role": "light control-border",
+    "foreground": "#737373",
+    "background": "#fafafa",
+    "ratio": 4.54
   },
   {
-    "role": "Dark text",
-    "foreground": "#f3f4ef",
-    "background": "#121714",
-    "ratio": 16.4
+    "role": "light positive",
+    "foreground": "#166534",
+    "background": "#fafafa",
+    "ratio": 6.83
   },
   {
-    "role": "Dark secondary",
-    "foreground": "#abb5ac",
-    "background": "#121714",
-    "ratio": 8.58
+    "role": "light caution",
+    "foreground": "#844300",
+    "background": "#fafafa",
+    "ratio": 7.23
   },
   {
-    "role": "Dark primary label",
-    "foreground": "#121714",
-    "background": "#b6f2cf",
-    "ratio": 14.32
+    "role": "light negative",
+    "foreground": "#a33535",
+    "background": "#fafafa",
+    "ratio": 6.45
   },
   {
-    "role": "Dark control boundary",
-    "foreground": "#77877b",
-    "background": "#121714",
-    "ratio": 4.78
+    "role": "dark ink",
+    "foreground": "#f5f5f5",
+    "background": "#000000",
+    "ratio": 19.26
   },
   {
-    "role": "Caution on light",
-    "foreground": "#89520e",
-    "background": "#ffffff",
-    "ratio": 6.41
+    "role": "dark muted",
+    "foreground": "#b4b4b4",
+    "background": "#000000",
+    "ratio": 10.13
   },
   {
-    "role": "Error on light",
-    "foreground": "#aa3939",
-    "background": "#ffffff",
-    "ratio": 6.26
+    "role": "dark on-action",
+    "foreground": "#0a0a0a",
+    "background": "#f5f5f5",
+    "ratio": 18.16
+  },
+  {
+    "role": "dark focus",
+    "foreground": "#f5f5f5",
+    "background": "#000000",
+    "ratio": 19.26
+  },
+  {
+    "role": "dark control-border",
+    "foreground": "#858585",
+    "background": "#000000",
+    "ratio": 5.69
+  },
+  {
+    "role": "dark positive",
+    "foreground": "#6bdd9b",
+    "background": "#000000",
+    "ratio": 12.44
+  },
+  {
+    "role": "dark caution",
+    "foreground": "#ffc46b",
+    "background": "#000000",
+    "ratio": 13.36
+  },
+  {
+    "role": "dark negative",
+    "foreground": "#ff9999",
+    "background": "#000000",
+    "ratio": 10.27
   }
 ]

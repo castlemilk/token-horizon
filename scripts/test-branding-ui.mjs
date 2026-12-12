@@ -264,6 +264,19 @@ try {
     try {
       await page.goto(origin + '/');
       await page.locator('#tour-screen[data-scene="notch"]').waitFor();
+      const wallpaper = await page.locator('.feature-art .wallpaper').evaluateAll(async images => {
+        for (const image of images) {
+          image.loading = 'eager';
+          await image.decode();
+        }
+        return images.map(image => image.alt === '' && image.naturalWidth > 0);
+      });
+      assert.deepEqual(wallpaper, [true, true, true], 'Notch, widget and team artwork loads without adding spoken content');
+      await page.locator('#report-preview').evaluate(async report => {
+        const image = new Image();
+        image.src = getComputedStyle(report).backgroundImage.match(/url\("([^"]+)"\)/)[1];
+        await image.decode();
+      });
       for (const [width, height] of [[1440, 900], [1024, 768], [844, 390], [390, 844], [320, 640]]) {
         await page.setViewportSize({ width, height });
         for (const id of ['notch', 'widgets', 'teams', 'sharing']) {
