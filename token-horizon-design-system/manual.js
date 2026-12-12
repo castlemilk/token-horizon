@@ -1,20 +1,52 @@
 "use strict";
 // Local, deterministic component specimens. No network, account or analytics calls.
-function showIcons(id, names) {
-  const grid = document.getElementById(id);
-  for (const name of names) {
-    const label = name[0].toUpperCase() + name.slice(1).replaceAll("-", " ");
-    const link = document.createElement("a");
-    link.className = "icon-cell";
-    link.href = "assets/icons/" + name + ".svg";
-    link.download = name + ".svg";
-    link.setAttribute("aria-label", "Download " + label + " SVG");
-    link.innerHTML = `<img src="${link.href}" width="32" height="32" alt=""><span>${label}</span>`;
-    grid.append(link);
+function showIcons() {
+  const library = document.getElementById("icons");
+  const query = document.getElementById("icon-query");
+  const families = library.querySelectorAll("[data-icons]");
+  const aliases = {
+    mcp: "model context protocol", llm: "large language model llms", agents: "assistant bot",
+    "knowledge-graph": "kg", retrieval: "rag", crew: "team", shell: "terminal",
+    api: "application programming interface", prompt: "prompts", "context-injection": "inject context"
+  };
+  for (const grid of families) {
+    for (const name of grid.dataset.icons.split(" ")) {
+      const label = ["mcp", "llm", "api"].includes(name) ? name.toUpperCase()
+        : name[0].toUpperCase() + name.slice(1).replaceAll("-", " ");
+      const link = document.createElement("a");
+      link.className = "icon-cell";
+      link.href = "assets/icons/" + name + ".svg";
+      link.download = name + ".svg";
+      link.dataset.keywords = name.replaceAll("-", " ") + " " + (aliases[name] || "");
+      link.setAttribute("aria-label", "Download " + label + " SVG");
+      link.innerHTML = `<img src="${link.href}" width="24" height="24" alt=""><span>${label}</span>`;
+      grid.append(link);
+    }
   }
+  function filterIcons() {
+    const term = query.value.toLowerCase().trim().replaceAll("-", " ");
+    let count = 0;
+    for (const grid of families) {
+      const prior = count;
+      for (const cell of grid.children) {
+        cell.hidden = !cell.dataset.keywords.includes(term);
+        if (!cell.hidden) count++;
+      }
+      grid.parentElement.hidden = count === prior;
+    }
+    document.getElementById("icon-count").textContent =
+      count === 0 ? "No icons found" : count === 1 ? "1 icon" : count + " icons";
+  }
+  query.addEventListener("input", filterIcons);
+  filterIcons();
+  const sizes = library.querySelector(".icon-sizes");
+  function resizeIcons() {
+    library.style.setProperty("--icon-size", sizes.querySelector(":checked").value + "px");
+  }
+  sizes.addEventListener("change", resizeIcons);
+  resizeIcons();
 }
-showIcons("sky-icons", ["rings", "eclipse", "constellation", "crescent", "twin-stars", "galaxy", "horizon-chart", "meteor", "orbit"]);
-showIcons("icon-grid", ["notch", "widgets", "crew", "share", "usage", "leaderboard", "models", "limits", "traces", "sessions", "engine", "settings", "privacy", "sign-in", "connect", "invite", "about", "close"]);
+showIcons();
 
 function showPalette() {
   const colors = getComputedStyle(document.body);

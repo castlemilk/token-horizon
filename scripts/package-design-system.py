@@ -5,6 +5,9 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
 import zipfile
 
 repo = Path(__file__).resolve().parent.parent
@@ -46,6 +49,37 @@ if not entry:
 export_icon('sign-in', entry[1])
 for name in ['crew', 'notch', 'share', 'widgets']:
     shutil.copyfile(icons / (name + '.svg'), repo / 'docs/assets/cosmos' / (name + '.svg'))
+
+
+# One editable SVG per symbol. The site and the icon download use the same sprite.
+svg_files = sorted(icons.glob('*.svg'))
+names = {p.stem for p in svg_files}
+groups = re.findall(r'data-icons="([^"]+)"', (kit / 'index.html').read_text())
+listed = [name for group in groups for name in group.split()]
+if sorted(names) != sorted(listed):
+    raise ValueError('Each icon must appear exactly once in the manual')
+for page in [repo / 'docs/docs/index.html', *(repo / 'docs/blog').glob('*.html')]:
+    missing = set(re.findall(r'icons[.]svg[^#"]*#([\w-]+)', page.read_text())) - names
+    if missing:
+        raise ValueError(f'{page} uses missing icons: {missing}')
+
+ns = 'http://www.w3.org/2000/svg'
+ET.register_namespace('', ns)
+sprite = ET.Element(f'{{{ns}}}svg')
+sprite.append(ET.Comment(' MCP paths from modelcontextprotocol/modelcontextprotocol docs/favicon.svg, '
+                         'scaled and recolored. See https://github.com/modelcontextprotocol/modelcontextprotocol/blob/'
+                         'f440e1ea5997b8d47a736435652f99ccb7b5eeed/LICENSE '))
+for path in svg_files:
+    svg = ET.parse(path).getroot()
+    attrs = {k: v for k, v in svg.attrib.items() if k not in ('width', 'height')}
+    symbol = ET.SubElement(sprite, f'{{{ns}}}symbol', id=path.stem, **attrs)
+    symbol.extend(child for child in svg if child.tag != f'{{{ns}}}title')
+sprite_file = repo / 'docs/assets/icons.svg'
+ET.indent(sprite)
+ET.ElementTree(sprite).write(sprite_file, encoding='utf-8')
+with zipfile.ZipFile(kit / 'assets/icons.zip', 'w') as archive:
+    for path in [*svg_files, sprite_file, icons / 'README.md', icons / 'MCP-LICENSE.txt']:
+        archive.writestr(zipfile.ZipInfo(path.name), path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
 
 
 blog = kit / 'assets/blog'
@@ -101,21 +135,50 @@ for mode, selector in [('light', '[data-th-system] {'), ('dark', '[data-th-syste
         ratios.append(dict(role=mode + ' ' + role, foreground=fg, background=bg, ratio=round(ratio, 2)))
 themes['reducedMotion'] = variables(text.split('@media (prefers-reduced-motion: reduce)')[1])
 tokens.write_text(text)
-version = '1.2.0'
+version = '1.3.0'
 export = dict(name='Token Horizon', version=version, units='CSS values', source='tokens.css', themes=themes)
 (kit / 'tokens.json').write_text(json.dumps(export, indent=2) + '\n')
 (kit / 'contrast.json').write_text(json.dumps(ratios, indent=2) + '\n')
 
 files = sorted(p for p in kit.rglob('*') if p.is_file() and not any(part.startswith('.') for part in p.relative_to(kit).parts))
+publish = '--site' in sys.argv
+if publish:
+    tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', kit.name], cwd=repo).decode().split('\0')
+    extra = [p.relative_to(repo) for p in files if p.is_symlink() or str(p.relative_to(repo)) not in tracked]
+    if extra:
+        raise ValueError(f'Review untracked files and symlinks before publishing: {sorted(extra)}')
+
 manifest = json.loads((kit / 'manifest.json').read_text())
 manifest.update(name='Token Horizon', version=version, updatedAt='2026-12-12')
 manifest['editorial'] = {'source': 'docs/assets/blog', 'files': sorted(p.name for p in blog.glob('*.webp'))}
-manifest['vectors']['icons'] = len(list((kit / 'assets/icons').glob('*.svg')))
+manifest['vectors']['icons'] = len(svg_files)
+manifest['vectors']['authorship'] = 'Original SVGs except the MCP mark. See assets/icons/README.md.'
 manifest['webComponents'] = {'source': ['docs/icon-actions.js', 'docs/horizon-system.css', 'docs/theme.css', 'docs/explore-nav.js', 'docs/index.html'], 'sync': 'python3 scripts/package-design-system.py'}
 manifest['files'] = [{'path': str(p.relative_to(kit)), 'bytes': p.stat().st_size, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()} for p in files if p.name != 'manifest.json']
 (kit / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 output = repo / 'token-horizon-design-system.zip'
 with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
     for p in files:
-        archive.write(p, p.relative_to(repo))
+        entry = zipfile.ZipInfo(str(p.relative_to(repo)))
+        archive.writestr(entry, p.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
 print(f'Synced shared actions and packaged {len(files)} design-system files into {output.name}.')
+
+
+if publish:
+    # Keep the originals for download, and use the site's small previews while browsing.
+    site = repo / 'docs/design'
+    for source in files:
+        dest = site / source.relative_to(kit)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, dest)
+    shutil.copyfile(output, site / output.name)
+    page = site / 'index.html'
+    html = page.read_text().replace('href="DESIGN_SYSTEM.md">Read the specification',
+                                    'href="token-horizon-design-system.zip" download>Download the design kit')
+    for art in (kit / 'assets/cosmos').glob('*.png'):
+        preview = repo / 'docs/assets/cosmos' / (art.stem + '.webp')
+        if preview.exists():
+            html = html.replace(f'src="assets/cosmos/{art.name}"', f'src="../assets/cosmos/{preview.name}"')
+    page.write_text(html)
+    style = site / 'manual.css'
+    style.write_text(style.read_text().replace('assets/cosmos/totality.png', '../assets/cosmos/totality.webp'))

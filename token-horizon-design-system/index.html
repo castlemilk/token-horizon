@@ -26,7 +26,7 @@
   <main id="main">
     <section class="hero">
       <div class="hero-copy">
-        <p class="th-label">Token Horizon &nbsp; / &nbsp; 1.2</p>
+        <p class="th-label">Token Horizon &nbsp; / &nbsp; 1.3</p>
         <h1 class="th-display">Design<br>system</h1>
         <p class="hero-description">Artwork, icons and components for<br>Token Horizon.</p>
         <a class="hero-link" href="DESIGN_SYSTEM.md">Read the specification <span aria-hidden="true">↗</span></a>
@@ -61,13 +61,34 @@
         <a href="assets/blog/why-token-horizon.webp" download><img src="assets/blog/why-token-horizon.webp" width="1200" height="630" alt="" loading="lazy">Product ↓</a>
       </div>
     </section>
-    <section id="icons" class="section">
-      <div class="section-heading"><p class="th-label">02 / Icons</p><h2 class="th-display">Symbols and controls</h2></div>
-      <div class="icon-meta th-label"><span>24 × 24</span><span>1.5 stroke</span><span>Individual SVG files</span></div>
-      <div class="icon-grid" id="sky-icons"></div>
-      <div class="section-note"><p>Use the astronomical symbols beside a label. Keep familiar actions like Share and Close recognizable at 16 pixels.</p><a href="concepts/07-cosmos-glyphs.png">View the sketch sheet ↗</a></div>
-      <h3 class="icon-title">Interface</h3>
-      <div id="icon-grid" class="icon-grid"></div>
+    <section id="icons" class="section" aria-labelledby="library-title">
+      <div class="section-heading"><p class="th-label">02 / Icons</p><h2 class="th-display" id="library-title">Icon library</h2></div>
+      <div class="icon-controls">
+        <label class="icon-search">
+          <img src="assets/icons/search.svg" width="18" height="18" alt="">
+          <input type="search" id="icon-query" aria-label="Search icons" placeholder="Search icons" autocomplete="off">
+        </label>
+        <div class="icon-sizes" role="radiogroup" aria-label="Icon size in pixels">
+          <label><input type="radio" name="size" value="16"><span>16</span></label>
+          <label><input type="radio" name="size" value="24" checked><span>24</span></label>
+          <label><input type="radio" name="size" value="32"><span>32</span></label>
+        </div>
+        <a class="button primary" href="assets/icons.zip" download><img src="assets/icons/download.svg" width="16" height="16" alt="">Download all</a>
+      </div>
+      <div class="icon-meta"><span id="icon-count" role="status"></span><span>SVG · 24 × 24 · 1.5 stroke</span></div>
+      <div class="icon-family">
+        <h3>AI and context</h3>
+        <div class="icon-grid" id="ai-icons" data-icons="context mcp llm agents tools prompt tokens cache memory knowledge-graph retrieval context-injection inference gateway api benchmarks pricing embeddings"></div>
+      </div>
+      <div class="icon-family">
+        <h3>Interface</h3>
+        <div class="icon-grid" id="icon-grid" data-icons="notch widgets crew share usage leaderboard models limits traces sessions engine settings privacy sign-in connect invite about close desktop shell docs search copy download"></div>
+      </div>
+      <div class="icon-family">
+        <h3>Cosmology</h3>
+        <div class="icon-grid" id="sky-icons" data-icons="rings eclipse constellation crescent twin-stars galaxy horizon-chart meteor orbit"></div>
+        <div class="section-note"><p>Pair astronomical symbols with a label. Keep familiar actions like Share and Close recognizable at 16 pixels.</p><a href="concepts/07-cosmos-glyphs.png">View the sketch sheet ↗</a></div>
+      </div>
       <h3 class="icon-title">Eclipse mark</h3>
       <div class="mark-strip">
         <a class="mark-preview" href="assets/mark-16.svg" download><img src="assets/mark-16.svg" width="16" height="16" alt="Download eclipse symbol"><code>16 px</code></a>

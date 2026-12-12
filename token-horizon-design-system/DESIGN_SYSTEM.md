@@ -1,6 +1,6 @@
 # Token Horizon design system
 
-Version 1.2 · 12 December 2026
+Version 1.3 · 12 December 2026
 
 A reader should be able to tell what they used, when they used it and what it cost. The eclipse shape carries the identity. Type, contrast and spacing carry the data. Open the [manual](index.html) for the four astronomical illustrations, five article covers, editable icons and live specimens.
 
@@ -81,7 +81,11 @@ Controls have a 44px minimum interaction area in this system, including icon-onl
 
 ## Iconography
 
-The [icon library](index.html#icons) contains nine astronomical symbols and eighteen interface icons. Use Rings for model exploration, Constellation for provider relationships and Horizon chart for team analysis. Keep the labels. A crescent can suggest night and an orbit can suggest a cycle. Neither substitutes for a familiar action like closing or sharing.
+The [icon library](index.html#icons) has 18 AI icons, 24 interface icons and nine astronomical symbols. Search by name or concept, then compare sizes at 16, 24 and 32 pixels. The [icon ZIP](assets/icons.zip) includes the individual SVGs, the web sprite and [usage notes](assets/icons/README.md).
+
+Use Context for the information available to the model and Context injection for adding evidence to a prompt. Agents represents software that acts on a task. Crew represents people. Use LLM for one model and Models for the catalog. Reserve the MCP mark for the Model Context Protocol.
+
+Use Rings for model exploration, Constellation for provider relationships and Horizon chart for team analysis. Keep the labels. A crescent can suggest night and an orbit can suggest a cycle. Neither substitutes for a familiar action like closing or sharing.
 
 - 24 × 24 viewBox; 1.5-unit stroke; square caps and softened joins.
 - Work within the 2–22 coordinate region, with small optical allowances.

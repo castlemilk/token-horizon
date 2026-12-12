@@ -235,9 +235,22 @@ h1 em { font-style: normal; background: linear-gradient(92deg, var(--cyan), var(
 /* Read surfaces keep the article ahead of secondary navigation on a phone. */
 body.editorial.reading-page .reading-skip { position: fixed; top: 8px; left: 16px; z-index: 100; padding: 12px 16px; background: var(--th-accent); color: var(--th-accent-ink); transform: translateY(-160%); }
 body.editorial.reading-page .reading-skip:focus { transform: translateY(0); }
+body.editorial.reading-page .docs-body h3[id] { scroll-margin-top: 96px; }
+@media (prefers-reduced-motion: reduce) {
+  html:has(.docs-contents) { scroll-behavior: auto; }
+}
 body.editorial.reading-page .docs-contents { position: sticky; top: 102px; align-self: start; }
 body.editorial.reading-page .docs-contents > summary { display: none; }
 body.editorial.reading-page .docs-contents .docs-nav { position: static; }
+body.editorial .docs-contents .docs-nav a { display: flex; gap: 9px; align-items: center; line-height: 1.35; }
+.docs-contents .docs-nav :is(svg, .platform-logo) { width: 16px; height: 16px; flex: none; }
+@media (min-width: 861px) {
+  body.editorial.reading-page .docs-contents { max-height: calc(100dvh - 120px); overflow-y: auto; scrollbar-width: thin; }
+  body.editorial.reading-page .docs-contents .docs-nav { gap: 2px; }
+  body.editorial .docs-contents .docs-nav .group { margin: 18px 6px 4px; }
+  body.editorial .docs-contents .docs-nav .group:first-child { margin-top: 4px; }
+  body.editorial .docs-contents .docs-nav a { padding: 6px; }
+}
 body.editorial.reading-page .nav-toggle { position: relative; width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 0; }
 body.editorial.reading-page .nav-toggle::before, body.editorial.reading-page .nav-toggle::after { content: ""; position: absolute; left: 12px; width: 18px; height: 1.5px; background: currentColor; }
 body.editorial.reading-page .nav-toggle::before { top: 17px; }

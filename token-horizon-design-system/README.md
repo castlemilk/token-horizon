@@ -16,14 +16,15 @@ The four original illustrations and the icon sketch sheet were generated with th
 
 ## Files for implementation
 
-- [27 editable icons](assets/icons/) and the [16](assets/mark-16.svg), [24](assets/mark-24.svg) and [64](assets/mark-64.svg) pixel marks.
+- [Search 51 icons](index.html#icons), [download the icon pack](assets/icons.zip) or open the [SVG sources](assets/icons/).
+- Eclipse marks at [16](assets/mark-16.svg), [24](assets/mark-24.svg) and [64](assets/mark-64.svg) pixels.
 - [CSS tokens](tokens.css), [JSON tokens](tokens.json), [measured contrast](contrast.json) and [licensed fonts](fonts/).
 - [Team toolbar](index.html#icon-actions), [component sources](components/) and [usage and motion examples](index.html#components).
 - [File hashes and provenance](manifest.json) and [verification notes](VERIFICATION.md).
 
 ## Refresh the kit
 
-Run `python3 scripts/package-design-system.py` from the repository root. The script reads the web theme, copies the shared toolbar and article covers, exports the navigation icons, updates the tour glyphs and checks the contrast pairs. It also rebuilds the manifest and the standalone ZIP. The site uses WebP copies of the four PNGs. Regenerate each from the repository root when the master changes.
+Run `python3 scripts/package-design-system.py` from the repository root. The script reads the web theme, copies the shared toolbar and article covers, exports the navigation icons, builds the site sprite and icon ZIP, updates the tour glyphs and checks the contrast pairs. It also rebuilds the manifest and the standalone ZIP. Add `--site` to prepare the [online manual](https://token-horizon.dev/design/) and downloads in `docs/design/`. Only tracked files can be published. The site uses WebP copies of the four PNGs. Regenerate each from the repository root when the master changes.
 
 ```sh
 for image in lunar-dawn rings cluster totality; do

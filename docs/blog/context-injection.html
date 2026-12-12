@@ -39,7 +39,7 @@
 <link rel="stylesheet" href="../horizon-system.css?v=20261212-7">
 <link rel="stylesheet" href="../theme.css?v=20261212-6">
 <link rel="stylesheet" href="../explore-nav.css?v=20261212-11">
-<link rel="stylesheet" href="./journal.css?v=20261212-1">
+<link rel="stylesheet" href="./journal.css?v=20261212-2">
 <script src="../theme.js?v=20261001-4" defer></script>
 <script src="../explore-nav.js?v=20261212-11" defer></script>
 </head>
@@ -57,7 +57,7 @@
   <article>
     <header class="article-head">
       <a class="back" href="./">← All posts</a>
-      <div class="byline"><span>Context management</span><time datetime="2026-12-12">Dec 12, 2026</time><span>3 min read</span></div>
+      <div class="byline"><span><svg width="16" height="16" aria-hidden="true"><use href="../assets/icons.svg?v=20261212-1#context"></use></svg>Context management</span><time datetime="2026-12-12">Dec 12, 2026</time><span>3 min read</span></div>
       <h1>What belongs in the next prompt?</h1>
     </header>
     <img class="art" src="../assets/blog/context-injection.webp" srcset="../assets/blog/context-injection-sm.webp 560w, ../assets/blog/context-injection.webp 1200w" sizes="(max-width: 720px) 92vw, 960px" width="1200" height="630" alt="" fetchpriority="high">
@@ -75,11 +75,14 @@
       <p>Microsoft’s <a href="https://microsoft.github.io/graphrag/query/local_search/">GraphRAG local search</a> describes a version of this approach. It uses the graph to locate relevant entities, then brings back text from the underlying documents. The text matters because a relationship can be incomplete or out of date.</p>
       <h2>Choose what enters the prompt</h2>
       <p>Retrieval gives you candidates. Putting the selected evidence into the model’s next request is <strong>context injection</strong>. The two steps can fail independently. A search can find the right plan and still pass along a page of unrelated limits.</p>
-      <p>For this bug I’d send the issue, the source of the zero and the expected behaviour. Here’s the entire handoff I’d try first.</p>
-      <blockquote>
-        <p>The Kimi K3 listing came from a Kimi Code subscription feed. Both token prices were zero. The September pricing note says this listing is covered by a plan.</p>
-        <p>Trace the listing from import to sorting. Check what happens to a plan listing, an explicit free offer and a listing with no published price. Keep all three distinguishable.</p>
-      </blockquote>
+      <p>For this bug I’d send the issue, the source of the zero and the expected behaviour.</p>
+      <figure class="handoff">
+        <figcaption><svg width="16" height="16" aria-hidden="true"><use href="../assets/icons.svg?v=20261212-1#agents"></use></svg>Agent handoff</figcaption>
+        <blockquote>
+          <p>The Kimi K3 listing came from a Kimi Code subscription feed. Both token prices were zero. The September pricing note says this listing is covered by a plan.</p>
+          <p>Trace the listing from import to sorting. Check what happens to a plan listing, an explicit free offer and a listing with no published price. Keep all three distinguishable.</p>
+        </blockquote>
+      </figure>
       <p>In a real request, attach the source link and date beside the excerpt. Keep retrieved text separate from instructions. A document can contain outdated instructions, private details or examples that look like commands. Only include material the user can share with the selected model provider.</p>
       <h2>Find out whether the extra text helped</h2>
       <p>Run the same task twice from a clean checkout. Give one run the issue alone and add the handoff to the other. Keep the model, tools and time limit fixed. Check the resulting catalog rows before reading either explanation.</p>

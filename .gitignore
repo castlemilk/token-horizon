@@ -51,6 +51,7 @@ ui/out/
 
 # Generated design-system archives (source lives in token-horizon-design-system/)
 /token-horizon-design-system.zip
+/docs/design/
 /token-horizon-ui-kit.zip
 /token-horizon-wireframes-images.zip
 

@@ -45,6 +45,7 @@ fi
 # 4. Deploy Cloudflare Worker + Assets
 # Pass the config explicitly: newer wrangler versions can otherwise walk up to
 # the root package.json and deploy a stray worker named after it.
+python3 "${ROOT_DIR}/scripts/package-design-system.py" --site
 echo "Deploying Cloudflare Worker + Static Web Assets from docs/..."
 (
     cd "${CF_DIR}"

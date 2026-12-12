@@ -1,6 +1,6 @@
 {
   "name": "Token Horizon",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "date": "2026-09-27",
   "generationMode": "built-in imagegen",
   "images": [
@@ -102,8 +102,8 @@
     }
   ],
   "vectors": {
-    "authorship": "original code-authored SVGs, separate from raster concepts",
-    "icons": 27,
+    "authorship": "Original SVGs except the MCP mark. See assets/icons/README.md.",
+    "icons": 51,
     "opticalMarks": 3
   },
   "fonts": {
@@ -122,18 +122,18 @@
   "files": [
     {
       "path": "DESIGN_SYSTEM.md",
-      "bytes": 20775,
-      "sha256": "8983e3a62efe2917ec7acc38cc274bda7522d11996708073dcf185986e8777d2"
+      "bytes": 21256,
+      "sha256": "aeef33d871bfd23d64bec88e710d49ef4a0d08b7be446cbcdab8a148253f2901"
     },
     {
       "path": "README.md",
-      "bytes": 2757,
-      "sha256": "3541a3c22bc067b5554d86d4e58fc75dad7c1ce914cdc1d5094dcca996f017e4"
+      "bytes": 3036,
+      "sha256": "2ba92085380ea99b735c5e7670ae30c8bb700469a9e12168808b17f240932ce8"
     },
     {
       "path": "VERIFICATION.md",
-      "bytes": 1220,
-      "sha256": "5d15681f4dc40534279a8cf48863570b7c56fb9fc0adab482bf6caaa9cd75cf5"
+      "bytes": 1567,
+      "sha256": "837281950f1775551cd8436c451913c7e6aacbf9c7b4f2def5f1de3a126e16fa"
     },
     {
       "path": "assets/blog/benchmark-results.webp",
@@ -186,9 +186,39 @@
       "sha256": "7e08bc7dd52bd59e99ff7e65ad8aed769017393bd5f15bf76e1859c07268b1c8"
     },
     {
+      "path": "assets/icons/MCP-LICENSE.txt",
+      "bytes": 12227,
+      "sha256": "0382b0057770ca05e9c350a50aa3b1c1fea84da0bc81d723bf00b9aa841be58a"
+    },
+    {
+      "path": "assets/icons/README.md",
+      "bytes": 880,
+      "sha256": "c24633f03a9e129aae9072cb3d1f35586fc3a07bb4d8d99d12dee63726ffbb89"
+    },
+    {
       "path": "assets/icons/about.svg",
       "bytes": 269,
       "sha256": "e856ad9403092d3d7ee7080a84e784ab1fe5a0c684e4015e2ccd7a4abe895f23"
+    },
+    {
+      "path": "assets/icons/agents.svg",
+      "bytes": 316,
+      "sha256": "a5640a092db9a1dbb2f937e30647e25c96f9f1b78aab4085d3f3058b077612c6"
+    },
+    {
+      "path": "assets/icons/api.svg",
+      "bytes": 258,
+      "sha256": "31affe18a00434e22d7f047c557fda17dab9505ad6f8f39d50afd9b43cc836a7"
+    },
+    {
+      "path": "assets/icons/benchmarks.svg",
+      "bytes": 318,
+      "sha256": "744f1d325e74009aad3d8cd8538d42a02f6f04fdda3e80eaaf8e9a1a2f7004f6"
+    },
+    {
+      "path": "assets/icons/cache.svg",
+      "bytes": 269,
+      "sha256": "c4775870bed5bf847fae3f065a8fdfa9cf0358b98c3a0c5d8cb5f6b427c182f9"
     },
     {
       "path": "assets/icons/close.svg",
@@ -206,6 +236,21 @@
       "sha256": "510d84979849fca397f3c932421ec32bcc902f928d1b07af61a8bfcc3e5420aa"
     },
     {
+      "path": "assets/icons/context-injection.svg",
+      "bytes": 286,
+      "sha256": "fdeaf6b3e195286b78f605648d03548e0aec6f333e9129f36e417a59f3691e44"
+    },
+    {
+      "path": "assets/icons/context.svg",
+      "bytes": 271,
+      "sha256": "25837aced27b6b38031db6c54235a0f9945153589e93807352436e640ace00e7"
+    },
+    {
+      "path": "assets/icons/copy.svg",
+      "bytes": 289,
+      "sha256": "7c1f59f1925fe6e5f0a34c9eae1bb88d68f35004771d9eb395251f9215053402"
+    },
+    {
       "path": "assets/icons/crescent.svg",
       "bytes": 279,
       "sha256": "105f382babd508698262ec40042497394582ad823336bdc8fa6b77e3b1109084"
@@ -216,9 +261,29 @@
       "sha256": "7196a73c8ac7b6944fbb1d42f8f566d5f4046ecf509b6646d3f6fc301308f3c2"
     },
     {
+      "path": "assets/icons/desktop.svg",
+      "bytes": 289,
+      "sha256": "35ffc041252d58cda4a55f4701facb717aa56c5a52f4569398a3095a56ecbe2f"
+    },
+    {
+      "path": "assets/icons/docs.svg",
+      "bytes": 276,
+      "sha256": "98e55c090d448c569b52c40d5178e8111483d69db08f3b2a6e32babe56553c41"
+    },
+    {
+      "path": "assets/icons/download.svg",
+      "bytes": 260,
+      "sha256": "961d17357ced7659e96644669330eef855b4243fc03c97d77b9638a049e043ee"
+    },
+    {
       "path": "assets/icons/eclipse.svg",
       "bytes": 275,
       "sha256": "0e65fbab94107a171cdf6dca0ab98520d5f0c6187813d4f3cd983c1e6d6fbae7"
+    },
+    {
+      "path": "assets/icons/embeddings.svg",
+      "bytes": 543,
+      "sha256": "3e93e74012297ec6a39cea0d396b9070028418c59fca7f24dee846433fcaa0b1"
     },
     {
       "path": "assets/icons/engine.svg",
@@ -231,14 +296,29 @@
       "sha256": "8f54fc7d98fb5e05bc4ff91cbc000806fef0468b0ff9ea91e7b6d677682245b0"
     },
     {
+      "path": "assets/icons/gateway.svg",
+      "bytes": 289,
+      "sha256": "942310ed2079e5466cf64dd4c13309255d1d721e13062ef143a993ec07c5735f"
+    },
+    {
       "path": "assets/icons/horizon-chart.svg",
       "bytes": 270,
       "sha256": "dff807e0b7485a3c3ded0875d40dbc30652881409cd37be3812e8d4ca9cae8b4"
     },
     {
+      "path": "assets/icons/inference.svg",
+      "bytes": 263,
+      "sha256": "cffd260e43695a73c4ecab1cdfdb46f13812676336832a8602e916033d141d3f"
+    },
+    {
       "path": "assets/icons/invite.svg",
       "bytes": 292,
       "sha256": "13169f8cd6eda26af6b508128a4e8416042102b417a79f32b4a27f05ed976fe3"
+    },
+    {
+      "path": "assets/icons/knowledge-graph.svg",
+      "bytes": 456,
+      "sha256": "f4ea172e77d0c685e337319dc49014b41ae26233da51687fa92cd9196f6b7e98"
     },
     {
       "path": "assets/icons/leaderboard.svg",
@@ -249,6 +329,21 @@
       "path": "assets/icons/limits.svg",
       "bytes": 319,
       "sha256": "3e8a0285437a276c9a498c50a35ff9ec23eae9992fce94706d31b7d704b51585"
+    },
+    {
+      "path": "assets/icons/llm.svg",
+      "bytes": 281,
+      "sha256": "cacca7a3cdf37ee4c5fca8850c20ace9a85bf9b723a9ec5920bb1211926b0fb3"
+    },
+    {
+      "path": "assets/icons/mcp.svg",
+      "bytes": 830,
+      "sha256": "1a18237dead6bdec0f6abe7e217300ec826396e4337549bd9f56eea24f70cb44"
+    },
+    {
+      "path": "assets/icons/memory.svg",
+      "bytes": 335,
+      "sha256": "569ac3e4679749a3c3b47fcd7b99c4be439768978367bba3e3e62f53e9d26f81"
     },
     {
       "path": "assets/icons/meteor.svg",
@@ -271,14 +366,34 @@
       "sha256": "89039afbfb84c6e63889a33507fad0dee50da9b52f0f42ac063e8793652a3b2d"
     },
     {
+      "path": "assets/icons/pricing.svg",
+      "bytes": 275,
+      "sha256": "5ac1f30511a58a7c388c3b2ee336b4a92769908439fc795e627956aa715e482a"
+    },
+    {
       "path": "assets/icons/privacy.svg",
       "bytes": 359,
       "sha256": "24052c5ce9a386882538568ef817c5ba9aefc236cd821d4e01550a079a34ba11"
     },
     {
+      "path": "assets/icons/prompt.svg",
+      "bytes": 336,
+      "sha256": "a81931b8ee1c5ca482dd9073ca289a16205a845f8fd0804cc8791a8f9b31650c"
+    },
+    {
+      "path": "assets/icons/retrieval.svg",
+      "bytes": 291,
+      "sha256": "97dbe82fa503c6ac3945fd35179e30949ab90da237a700e9871b53585aa4c679"
+    },
+    {
       "path": "assets/icons/rings.svg",
       "bytes": 290,
       "sha256": "56973876858f1a103c05d5d57d2fb50b825f90ded952e041d65d1376d509b883"
+    },
+    {
+      "path": "assets/icons/search.svg",
+      "bytes": 271,
+      "sha256": "1e86ebd6dafc9c5d03cfae29a5e5871ad5c88d41e8cfcd2a8567829a78585eff"
     },
     {
       "path": "assets/icons/sessions.svg",
@@ -296,9 +411,24 @@
       "sha256": "46b8f739fcc91e29d720d0127e2e094eba85f5b0e62a33bc6ed7d88b5acb5b49"
     },
     {
+      "path": "assets/icons/shell.svg",
+      "bytes": 290,
+      "sha256": "c29a77209bd109dce8cf780cca2fc3f156b1cadf7baa8299c7eaa6b3622a9ca8"
+    },
+    {
       "path": "assets/icons/sign-in.svg",
       "bytes": 245,
       "sha256": "69d9ce4925118781a67070dca6963179b8d10944b51d16165dbc5946bc72bb28"
+    },
+    {
+      "path": "assets/icons/tokens.svg",
+      "bytes": 329,
+      "sha256": "33ecf4bb13187b4f21b569e1f6409998a4d1aedd9f84c2956ee51b2403363940"
+    },
+    {
+      "path": "assets/icons/tools.svg",
+      "bytes": 316,
+      "sha256": "3d35b5c205e628c5dda68dff166eee55d1c5a37b3e6d3911cc98775a471f565d"
     },
     {
       "path": "assets/icons/traces.svg",
@@ -319,6 +449,11 @@
       "path": "assets/icons/widgets.svg",
       "bytes": 311,
       "sha256": "7275ee809b06beae16b35b7bea1cb5d147188a9956775a3db84e22003c9bfa52"
+    },
+    {
+      "path": "assets/icons.zip",
+      "bytes": 23821,
+      "sha256": "79c54adf3a4f2b94965e446933f28534183677f9bc0b724e4e43c2b6e38f8d09"
     },
     {
       "path": "assets/mark-16.svg",
@@ -402,18 +537,18 @@
     },
     {
       "path": "index.html",
-      "bytes": 13318,
-      "sha256": "ce841196cb20b6c87083da2951957df4e3d710bbd2b689db119ef11d3998e5e4"
+      "bytes": 14841,
+      "sha256": "9421800571909b195909f4f9c48115892b85254613c4742b046745061e55ec5f"
     },
     {
       "path": "manual.css",
-      "bytes": 15303,
-      "sha256": "9b599e0f50ec2538e37f056eea5f4ddec1006ba4bc4aa9f56d768751ade9a804"
+      "bytes": 17007,
+      "sha256": "39b7eebb39370a2d3a28d8b8a0332971b344c5430b6debcb9d12e1aefccba05b"
     },
     {
       "path": "manual.js",
-      "bytes": 7552,
-      "sha256": "56d1a99677483824037cba81f4ee883fedc7ceb4e97ca0404eca4dcf8cfc8e7f"
+      "bytes": 8704,
+      "sha256": "3c104ef04f83506defec6576ad521f3be737d11c181d150ec5267deda28187a5"
     },
     {
       "path": "previews/dark-motion.png",
@@ -513,12 +648,12 @@
     {
       "path": "tokens.css",
       "bytes": 3419,
-      "sha256": "3390f6ad72308bbac3398cccfd04ea40258d01115e1e4feaa25854e132b0a1d3"
+      "sha256": "97eba4e3ec759f2f99ee2cc4e3e36adacec1dfc11eba1178d1d80941a5b7af32"
     },
     {
       "path": "tokens.json",
       "bytes": 2653,
-      "sha256": "c3f7cb55b615e28a756f9682a8978a0cd61975c2ead567e664a56580c468eadb"
+      "sha256": "e5d932d4cbe44043ced8f393cb90944d4874a0fa49d15aaadbd3a1b2f873cade"
     }
   ],
   "updatedAt": "2026-12-12",

@@ -18,8 +18,8 @@ main > h1 { font-size: clamp(46px, 5vw, 72px); letter-spacing: -.055em; margin-b
 .post-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 56px 36px; }
 .post-card { display: block; }
 .post-card .art { margin-bottom: 22px; }
-.byline { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; color: var(--th-muted); font: 12px/1.6 var(--th-mono); }
-.byline > :first-child { color: var(--th-text); }
+.byline { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; color: var(--th-muted); font: 12px/1.6 var(--th-mono); }
+.byline > :first-child, .handoff figcaption { display: inline-flex; align-items: center; gap: 7px; color: var(--th-text); }
 .byline > :not(:first-child)::before { content: "·"; margin-right: 12px; }
 .post-card h2 { font-size: clamp(25px, 2.1vw, 32px); margin: 11px 0 14px; }
 .post-card p { color: var(--th-muted); line-height: 1.55; text-wrap: pretty; }
@@ -50,7 +50,9 @@ article { max-width: 960px; margin-inline: auto; }
 .prose a:hover { text-decoration-color: currentColor; }
 .prose ul { padding-left: 1.3em; }
 .prose li + li { margin-top: 12px; }
-.prose blockquote { margin-block: 28px; border-left: 2px solid var(--th-control); padding-left: 22px; color: var(--th-muted); }
+.handoff { border-left: 2px solid var(--th-control); padding-left: 20px; }
+.handoff figcaption { font: 13px/1.5 var(--th-mono); margin-bottom: 12px; }
+.prose blockquote { color: var(--th-muted); }
 .prose blockquote p + p { margin-top: 12px; }
 code { font: .84em/1.65 var(--th-mono); }
 pre { max-width: 100%; margin: 16px 0; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--th-surface-2); border-radius: 8px; font-size: 15px; }
@@ -102,4 +104,8 @@ tbody th { font-weight: 400; }
   .next { gap: 16px; }
   .journal-footer { gap: 4px; }
   .journal-footer nav { font-size: 13px; gap: 13px; }
+}
+@media (max-width: 379px) {
+  .article-head .byline > :first-child { flex-basis: 100%; }
+  .article-head .byline > time::before { content: none; }
 }

@@ -57,6 +57,8 @@ The analytics surface uses a defined edge and tonal layering. The horizon is geo
 
 Preserve the original optical eclipse marks at their intended sizes. Functional icons are authored SVG with a consistent 24-unit view box, 1.5-unit strokes, square caps and round joins. Provider logos retain their official constructions. Team identity uses an uploaded logo or the same two-character monogram rule across public pages, invitations and share cards.
 
+Choose a symbol in the [icon library](token-horizon-design-system/index.html#icons). Use the [AI icon guidance](token-horizon-design-system/DESIGN_SYSTEM.md#iconography) to distinguish models, agents, context and tools. The docs and blog use `docs/assets/icons.svg`. Rebuild that file and the downloadable icon pack with `python3 scripts/package-design-system.py` after editing the sources.
+
 ## Components
 
 - **Public exploration navigation:** Models and Community share one centered panel. The ringed planet identifies Models and a star cluster identifies Community. Native links support copying and modified clicks; a direct Teams destination stays visible. Compact menus reveal the same groups inline. Escape returns focus to the trigger; reduced motion removes movement.
