@@ -35,7 +35,7 @@
 <meta data-th-seo name="twitter:image" content="https://token-horizon.dev/assets/og.png?v=20261001-2" />
 <meta data-th-seo name="twitter:image:alt" content="Token Horizon — every token, every model, one clear view. Native Mac observability with a crisp horizon mark and mineral green accents." />
 <script id="th-seo-schema" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://token-horizon.dev/#organization","name":"Token Horizon","url":"https://token-horizon.dev/","logo":{"@type":"ImageObject","url":"https://token-horizon.dev/icon-512.png?v=20261001-2","width":512,"height":512},"sameAs":["https://github.com/castlemilk/token-horizon"]},{"@type":"WebSite","@id":"https://token-horizon.dev/#website","url":"https://token-horizon.dev/","name":"Token Horizon","inLanguage":"en","publisher":{"@id":"https://token-horizon.dev/#organization"}},{"@type":"SoftwareApplication","@id":"https://token-horizon.dev/#app","name":"Token Horizon","url":"https://token-horizon.dev/","description":"Track AI token usage, costs and plan limits on macOS, Windows and Linux. Explore model pricing, local telemetry and optional community profiles.","applicationCategory":"DeveloperApplication","operatingSystem":["macOS","Windows","Linux"],"downloadUrl":"https://token-horizon.dev/#install","softwareHelp":{"@id":"https://token-horizon.dev/docs/#webpage"},"publisher":{"@id":"https://token-horizon.dev/#organization"},"featureList":["AI token usage and cost tracking","Provider plan limits and reset windows","Native Mac notch dashboard and desktop widgets","Local model telemetry and LLM request traces","AI model catalog and subscription plans","Optional community profiles and usage sharing","HTTP API, command-line tools and MCP connector"]},{"@type":"WebPage","@id":"https://token-horizon.dev/#webpage","url":"https://token-horizon.dev/","name":"Token Horizon — AI usage, costs & model observability","description":"Track AI token usage, costs and plan limits on macOS, Windows and Linux. Explore model pricing, local telemetry and optional community profiles.","inLanguage":"en","isPartOf":{"@id":"https://token-horizon.dev/#website"},"mainEntity":{"@id":"https://token-horizon.dev/#app"}}]}</script>
-<link rel="stylesheet" href="./landing.css?v=20261212-2"><link rel="stylesheet" href="./horizon-system.css?v=20261212-1"><script src="./horizon.js?v=20261212-1" defer></script><script src="./landing.js?v=20261212-1" defer></script>
+<link rel="stylesheet" href="./landing.css?v=20261212-3"><link rel="stylesheet" href="./horizon-system.css?v=20261212-1"><script src="./horizon.js?v=20261212-1" defer></script><script src="./landing.js?v=20261212-3" defer></script>
 <link rel="stylesheet" href="./surfaces.css?v=20261212-1" /><link rel="stylesheet" href="./theme.css?v=20261212-1" /><script src="./theme.js?v=20261001-4" defer></script>
 <link rel="stylesheet" href="./explore-nav.css?v=20261212-1" /><script src="./explore-nav.js?v=20261002-purpose-1" defer></script>
 <link rel="stylesheet" href="./downloads.css?v=20261212-1"><script src="./desktop-releases.js?v=20261003-1" defer></script><script src="./downloads.js?v=20261003-1" defer></script>
@@ -69,6 +69,112 @@
 <div class="provider-strip" aria-label="Supported AI tools"><b><span class="tool-mark" data-provider="openai"><img src="./assets/brands/openai.svg?v=20261001" width="20" height="20" alt="" loading="lazy" /></span>Codex</b><b><span class="tool-mark"><img src="./assets/brands/claude.png?v=20261001" width="20" height="20" alt="" loading="lazy" /></span>Claude Code</b><b><span class="tool-mark"><img src="./assets/brands/gemini.svg?v=20261001" width="20" height="20" alt="" loading="lazy" /></span>Gemini</b><b><span class="tool-mark" data-provider="kimi"><img src="./assets/brands/kimi.ico?v=20261001" width="20" height="20" alt="" loading="lazy" /></span>Kimi</b><b><span class="tool-mark"><img src="./assets/brands/ollama.svg?v=20261001" width="20" height="20" alt="" loading="lazy" /></span>Ollama</b><a href="./docs/#usage">All tools <svg><use href="#arrow"/></svg></a></div>
 </div>
 </section>
+<div id="tour" hidden>
+<nav class="chapters wrap" aria-label="Feature tour">
+  <a href="#notch">Notch</a><a href="#widgets">Widget</a><a href="#teams">Teams</a><a href="#sharing">Sharing</a>
+</nav>
+<section class="chapter" id="notch" aria-labelledby="notch-heading">
+  <div class="feature-pin">
+    <div class="feature-copy">
+      <span>01 &nbsp; / &nbsp; macOS</span>
+      <h2 id="notch-heading">Check usage in the notch.</h2>
+      <p>Hover over the notch for today’s tokens, estimated cost and plan limits. On an external display, click the menu bar rings.</p>
+      <a class="text-link" href="./docs/#panel">Explore the panel <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <div class="feature-art landscape">
+      <div class="mac-bar" aria-hidden="true"><span class="platform-logo platform-logo--apple"></span> Finder <span>File &nbsp; Edit &nbsp; View</span><time>9:41 AM</time></div>
+      <button type="button" id="notch-toggle" aria-expanded="true" aria-controls="showcase" aria-label="Toggle notch preview">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="38 100"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="64 100"/></svg>
+      </button>
+      <div class="demo-slot">
+        <div class="product-tour" id="showcase">
+          <div class="tour-controls" hidden>
+            <label for="tour-feature"><span class="sr-only">Preview</span><select id="tour-feature"><option value="notch">Today</option><option value="widgets">Widgets</option><option value="dashboard">Dashboard</option><option value="limits">Plan limits</option><option value="local">Local AI</option><option value="traces">Traces</option><option value="models">Models</option></select></label>
+            <span>macOS demo</span>
+            <button type="button" id="expand-demo" aria-label="Expand demo" title="Expand demo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
+            </button>
+          </div>
+          <div id="tour-screen" aria-live="polite">
+            <strong>Token Horizon · macOS demo</strong>
+            <p>1.84M tokens today · $4.82 estimated cost</p>
+            <p>Codex 42% used · Claude 64% used</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="chapter" id="widgets" aria-labelledby="widget-heading">
+  <div class="feature-pin">
+    <div class="feature-copy">
+      <span>02 &nbsp; / &nbsp; Desktop widget</span>
+      <h2 id="widget-heading">Your week on the desktop.</h2>
+      <p>See which days used the most tokens. Switch to limits or check when each plan resets, right on your Mac desktop.</p>
+      <a class="text-link" href="./docs/#widget">Set up the widget <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <div class="feature-art landscape">
+      <div class="desktop-widget">
+        <div class="mock-title"><img src="./assets/horizon-mark.svg" alt="" width="18" height="18"> Token Horizon <small>Preview</small></div>
+        <div id="widget-preview" aria-live="polite"></div>
+        <div class="demo-switch" role="group" aria-label="Widget preview">
+          <button data-view="week" aria-pressed="true">Week</button>
+          <button data-view="limits" aria-pressed="false">Limits</button>
+          <button data-view="resets" aria-pressed="false">Resets</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="chapter" id="teams" aria-labelledby="teams-heading">
+  <div class="feature-pin">
+    <div class="feature-copy">
+      <span>03 &nbsp; / &nbsp; Teams</span>
+      <h2 id="teams-heading">Compare teams.</h2>
+      <p>Invite your team with a link. Compare published token totals for today, the last seven days or all time.</p>
+      <a class="text-link" href="./teams/#tm-rankings-title">See team standings <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <div class="feature-art">
+      <div class="team-demo">
+        <div class="mock-title">Team tokens <small>Sample data</small></div>
+        <div class="demo-switch" role="group" aria-label="Team totals">
+          <button data-window="today" aria-pressed="true">Today</button>
+          <button data-window="week" aria-pressed="false">7 days</button>
+          <button data-window="all" aria-pressed="false">All time</button>
+        </div>
+        <ol id="standings" aria-live="polite" aria-label="Published tokens"></ol>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="chapter" id="sharing" aria-labelledby="sharing-heading">
+  <div class="feature-pin">
+    <div class="feature-copy">
+      <span>04 &nbsp; / &nbsp; Sharing</span>
+      <h2 id="sharing-heading">Choose what they see.</h2>
+      <p>Share a usage report with specific people, your teams or anyone with the link. Hide your name or costs and set an expiry date.</p>
+      <a class="text-link" href="./leaderboard.html?view=settings">Manage report sharing <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <div class="feature-art">
+      <div class="share-demo">
+        <div id="report-preview" aria-live="polite">
+          <div class="mock-title"><img src="./assets/horizon-mark.svg" alt="" width="18" height="18"> Usage report <small>Preview</small></div>
+          <div class="report-handle">@mira</div>
+          <strong>1.84M</strong> tokens today
+          <div class="report-price">$4.82 estimated cost</div>
+          <div class="report-audience">My teams <span>Expires in <output>30 days</output></span></div>
+        </div>
+        <div class="report-options">
+          <label><input type="checkbox" id="hide-name">Hide name</label>
+          <label><input type="checkbox" id="hide-cost">Hide cost</label>
+          <label>Expires<select aria-label="Preview expiry"><option>7 days</option><option selected>30 days</option><option>90 days</option><option>365 days</option></select></label>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
 <section class="install-section wrap" id="install" aria-labelledby="install-title">
 <div class="install-intro">
   <h2 id="install-title">Download<br>Token Horizon</h2>
@@ -102,22 +208,6 @@
 </div>
 <noscript><p class="download-no-script">JavaScript is off. Browse <a href="https://github.com/castlemilk/token-horizon/releases">published releases on GitHub</a> and choose a macOS .dmg, Windows .exe, or Linux .deb / AppImage for your architecture.</p></noscript>
 <p id="copy-status" role="status"></p>
-</div>
-<div class="demo-slot">
-<div class="product-tour" id="showcase">
-  <div class="tour-controls" hidden>
-    <label for="tour-feature"><span class="sr-only">Preview</span><select id="tour-feature"><option value="notch">Today</option><option value="widgets">Widgets</option><option value="dashboard">Dashboard</option><option value="limits">Plan limits</option><option value="local">Local AI</option><option value="traces">Traces</option><option value="models">Models</option></select></label>
-    <span>macOS demo</span>
-    <button type="button" id="expand-demo" aria-label="Expand demo" title="Expand demo">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
-    </button>
-  </div>
-  <div id="tour-screen" aria-live="polite">
-    <strong>Token Horizon · macOS demo</strong>
-    <p>1.84M tokens today · $4.82 estimated cost</p>
-    <p>Codex 42% used · Claude 64% used</p>
-  </div>
-</div>
 </div>
 </section>
 </main>

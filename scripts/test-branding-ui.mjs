@@ -257,6 +257,63 @@ try {
     } finally { await f.close(); }
   }
 
+  console.log('Feature tour: try the notch, widget, team rankings and private report preview...');
+  {
+    const f = await fixture();
+    const { page } = f;
+    try {
+      await page.goto(origin + '/');
+      await page.locator('#tour-screen[data-scene="notch"]').waitFor();
+      for (const [width, height] of [[1440, 900], [1024, 768], [844, 390], [390, 844], [320, 640]]) {
+        await page.setViewportSize({ width, height });
+        for (const id of ['notch', 'widgets', 'teams', 'sharing']) {
+          const scene = page.locator('#' + id + ' .feature-art');
+          await scene.scrollIntoViewIfNeeded();
+          await settled(page);
+          assert(await scene.evaluate(el => [...el.querySelectorAll('button,select')].every(control => {
+            const r = control.getBoundingClientRect(), area = el.getBoundingClientRect();
+            return r.left >= area.left && r.right <= area.right + 1 && r.top >= area.top && r.bottom <= area.bottom + 1;
+          })), id + ' controls fit at ' + width);
+        }
+        assert(await page.locator('#showcase').evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Notch controls fit the panel at ' + width);
+        await noOverflow(page, width, 'Feature tour');
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const scrollNotch = async fraction => {
+        await page.locator('#notch').evaluate((section, offset) => {
+          const top = section.getBoundingClientRect().top + scrollY;
+          const travel = section.clientHeight - section.querySelector('.feature-pin').clientHeight;
+          scrollTo({ top: top + offset * travel, behavior: 'instant' });
+        }, fraction);
+        await settled(page);
+      };
+      await scrollNotch(.5);
+      await page.locator('#tour-screen[data-scene="limits"]').waitFor();
+      await page.locator('#tour-feature').selectOption('local');
+      await scrollNotch(.9);
+      assert.equal(await page.locator('#tour-feature').inputValue(), 'local', 'Scrolling preserves a manual selection');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const notch = page.locator('#notch-toggle');
+      await notch.click();
+      assert.equal(await notch.getAttribute('aria-expanded'), 'false');
+      await notch.click();
+      await page.locator('#tour-feature').selectOption('limits');
+      assert.match(await page.locator('#tour-screen').innerText(), /resets in/);
+      await page.getByRole('button', { name: 'Expand demo' }).click();
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#tour-feature').inputValue(), 'limits');
+      await page.locator('#widgets [data-view="limits"]').click();
+      assert.match(await page.locator('#widget-preview').innerText(), /resets in/);
+      await page.locator('#teams [data-window="week"]').click();
+      assert.equal(await page.locator('#standings li').first().getAttribute('data-team'), 'Night Shift');
+      await page.getByLabel('Hide cost').check();
+      await page.getByLabel('Hide name').check();
+      assert.doesNotMatch(await page.locator('#report-preview').innerText(), /\$|@mira/);
+      assert.match(await page.locator('#report-preview').innerText(), /Anonymous/);
+    } finally { await f.close(); }
+  }
+
   console.log('Landing identity: the tool strip and tour retain real product marks without horizontal overflow...');
   {
     const f = await fixture();
