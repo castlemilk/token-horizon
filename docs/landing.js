@@ -3,7 +3,6 @@
  * All values below are deliberately fixed demo data, not plan entitlements. */
 (() => {
   'use strict';
-  document.documentElement.classList.add('js');
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
   const brand = (name, provider) => {
@@ -369,7 +368,12 @@
     nav.classList.remove('open'); menu.setAttribute('aria-expanded', 'false');
     window.TokenHorizonExploreNav?.close({ immediate: true });
   }
-  menu.addEventListener('click', () => { const open = nav.classList.toggle('open'); menu.setAttribute('aria-expanded', String(open)); });
+  menu.addEventListener('click', () => {
+    if (nav.classList.contains('open')) return closeMenu();
+    nav.classList.add('open');
+    menu.setAttribute('aria-expanded', 'true');
+    nav.querySelector('button, a')?.focus({ preventScroll: true });
+  });
   nav.addEventListener('click', event => { if (event.target.closest('a')) closeMenu(); });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.defaultPrevented && nav.classList.contains('open')) { closeMenu(); menu.focus(); }
@@ -380,7 +384,7 @@
       closeMenu(); if (restore) menu.focus();
     }
   });
-  matchMedia('(max-width: 1200px)').addEventListener('change', () => closeMenu());
+  matchMedia('(max-width: 960px)').addEventListener('change', () => closeMenu());
 
   $$('[data-copy]').forEach(button => button.addEventListener('click', async () => {
     const code = document.getElementById(button.dataset.copy);

@@ -19,21 +19,12 @@ button[hidden],[hidden]{display:none!important}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip-link{position:fixed;top:8px;left:16px;background:var(--mint);color:#000000;padding:12px;z-index:100;transform:translateY(-150%)}
 .skip-link:focus{transform:translateY(0)}
-.site-header{color:#fafafa;position:relative;z-index:10}
-.nav-wrap{max-width:1536px;margin:auto;min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:12px clamp(24px,5vw,76px)}
 .brand{font-size:27px;font-weight:750;letter-spacing:-.035em;text-decoration:none;white-space:nowrap}
-.nav-wrap>.brand{flex:none}
-#main-nav{display:flex;align-items:center;gap:30px;font-size:14px}
-#main-nav>a{flex-shrink:0;white-space:nowrap}
-#main-nav>a:not(.button){text-decoration:none}
-#main-nav>a:hover{color:var(--mint)}
-#main-nav>.button:hover{color:var(--ink)}
 .button{display:inline-flex;justify-content:center;align-items:center;gap:14px;min-height:52px;padding:14px 24px;border-radius:6px;font-weight:650;font-size:16px;text-decoration:none;border:1px solid transparent;transition:background .18s,transform .18s}
 .button:hover{transform:translateY(-2px)}
 .mint{background:var(--mint);color:var(--ink)}
 .text-link{display:inline-flex;align-items:center;gap:10px;color:var(--green);text-decoration:none;font-weight:600;font-size:15px}
 .text-link:hover{text-decoration:underline}
-.menu-toggle{display:none;background:transparent;color:var(--bg);border:1px solid #666;border-radius:5px;padding:10px 14px}
 .terminal{background:var(--dark);color:var(--bg);border-radius:10px;overflow:hidden}
 .terminal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;color:#aaa;font-size:11px}
 .traffic-lights{display:flex;gap:7px}
@@ -61,13 +52,15 @@ summary{cursor:pointer;width:fit-content;padding-block:10px}
 .site-footer nav a:hover{text-decoration:underline}
 
 .hero {
+  margin-top: calc(-1 * var(--bar-bottom));
+  padding-top: var(--bar-bottom);
   background: #000000;
   color: var(--th-mineral);
 }
 .hero-intro {
   display: grid;
   grid-template-rows: minmax(250px, 1fr) auto;
-  min-height: min(100svh - 81px, 1180px);
+  min-height: min(100svh - var(--bar-bottom), 1180px);
 }
 .horizon { position: relative; }
 .horizon canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -279,7 +272,7 @@ summary { min-height: 44px; list-style-position: inside; }
 }
 @media (max-width:650px) {
   .wrap { padding-inline: 18px; }
-  .hero-intro { grid-template-rows: minmax(208px, 1fr) auto; min-height: min(100svh - 81px, 100vw + 380px); }
+  .hero-intro { grid-template-rows: minmax(208px, 1fr) auto; min-height: min(100svh - var(--bar-bottom), 100vw + 380px); }
   .horizon button { bottom: 0; right: 8px; }
   .hero h1 { font-size: clamp(39px,11.6vw,60px); }
   .hero-description { font-size: 16px; margin-top: 14px; }
@@ -294,14 +287,19 @@ summary { min-height: 44px; list-style-position: inside; }
   .site-footer, .site-footer nav { gap: 4px 16px; }
   .installer-line, .terminal-command { flex-wrap: wrap; }
   .terminal-command code { flex-basis: 100%; }
-  body.landing .site-header .menu-toggle { width: 44px; height: 44px; border-color: #444; }
 }
 
 /* The chapter markers stay in reach while scrolling the four demos. */
-#tour { border-bottom: 1px solid var(--th-rule); }
+#install { scroll-margin-top: var(--bar-bottom); }
+#tour {
+  --tabs-height: 52px;
+  --pin-top: calc(var(--bar-bottom) + var(--tabs-height));
+  border-bottom: 1px solid var(--th-rule);
+}
 .chapters {
   position: sticky;
   top: 0;
+  padding-top: var(--bar-bottom);
   z-index: 4;
   display: grid;
   grid-template-columns: repeat(4,1fr);
@@ -309,7 +307,9 @@ summary { min-height: 44px; list-style-position: inside; }
   background: var(--bg);
 }
 .chapters a {
-  padding-block: 20px;
+  display: flex;
+  align-items: center;
+  height: var(--tabs-height);
   line-height: 22px;
   font-size: 15px;
   font-weight: 600;
@@ -318,14 +318,14 @@ summary { min-height: 44px; list-style-position: inside; }
   border-bottom: 2px solid var(--th-rule);
 }
 .chapters a[aria-current], .chapters a:hover { color: var(--green); border-color: currentColor; }
-.chapter { --pad: max(5vw, (100vw - 1384px) / 2); scroll-margin-top: 64px; }
+.chapter { --pad: max(5vw, (100vw - 1384px) / 2); scroll-margin-top: var(--pin-top); }
 .feature-pin {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   align-items: center;
   gap: 5vw;
-  padding: clamp(40px,7vh,96px) 0 clamp(40px,7vh,96px) var(--pad);
-  min-height: min(100svh - 64px, 960px);
+  padding: clamp(24px,5svh,72px) 0 clamp(24px,5svh,72px) var(--pad);
+  min-height: min(100svh - var(--pin-top), 960px);
   max-width: 2000px;
   margin: auto;
 }
@@ -352,7 +352,7 @@ summary { min-height: 44px; list-style-position: inside; }
   display: grid;
   align-content: center;
   justify-items: center;
-  height: clamp(526px,72svh,780px);
+  height: clamp(480px, min(72svh, 90svh - var(--pin-top)), 780px);
   border-radius: 28px 0 0 28px;
   font-variant-numeric: tabular-nums;
   background: #10131a;
@@ -588,8 +588,8 @@ summary { min-height: 44px; list-style-position: inside; }
   .feature-copy h2 { font-size: clamp(36px,7.5vw,54px); margin-block: 14px; }
   .feature-copy p { font-size: 16px; }
   .feature-copy a { margin-top: 6px; }
-  .chapters a { font-size: 13px; text-align: center; padding-block: 14px; }
-  .chapter { scroll-margin-top: 52px; }
+  #tour { --tabs-height: 44px; }
+  .chapters a { font-size: 13px; justify-content: center; }
   .feature-art, .chapter:nth-of-type(even) .feature-art { order: 0; height: clamp(440px,90vw,570px); margin-inline: clamp(8px,2.5vw,24px); border-radius: 16px; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -606,7 +606,7 @@ summary { min-height: 44px; list-style-position: inside; }
   @keyframes rise { from { opacity: 0; transform: translateY(28px) scale(.96); } }
 }
 @media (min-width: 901px) and (min-height: 680px) and (prefers-reduced-motion: no-preference) {
-  .feature-pin { position: sticky; top: 64px; }
+  .feature-pin { position: sticky; top: var(--pin-top); }
   .chapters a[aria-current] { border-color: var(--th-rule); position: relative; }
   .chapters a[aria-current]::after {
     content: ""; position: absolute; inset: auto 0 -2px; height: 2px; background: var(--green);

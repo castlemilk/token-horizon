@@ -301,20 +301,7 @@ body:not(.mobile-shell) .workspace-nav-link { display: none !important; }
   body.mobile-shell .app { display: block; }
   body.mobile-shell :is(.sidebar, .topbar) { display: none; }
   body.mobile-shell .main { min-width: 0; }
-  body.mobile-shell .discovery-header {
-    position: relative; z-index: 100; display: flex; align-items: center; justify-content: space-between;
-    min-height: 76px; gap: 12px; padding: 12px 16px; background: var(--th-graphite); color: var(--th-mineral);
-  }
-  body.mobile-shell .discovery-brand { font: 650 20px var(--th-display); letter-spacing: -.035em; }
-  body.mobile-shell .discovery-brand::before {
-    content: ""; display: inline-block; width: 20px; height: 20px; margin-right: 7px; vertical-align: -3px;
-    background: currentColor; mask: var(--th-mark) center / contain no-repeat;
-  }
-  html[data-theme] body.mobile-shell .discovery-header #auth-slot :is(.pill, .user-chip) {
-    color: var(--th-mineral); background: transparent; border-color: #444;
-  }
-  body.mobile-shell .discovery-header .user-chip { padding: 5px 7px; }
-  body.mobile-shell .discovery-header .user-chip > span { display: none; }
+  body.mobile-shell .discovery-header { display: flex; }
   body.mobile-shell .content:has(> .page-head) { padding-top: 24px; }
 
   /* A visible control is also the hit area; typography stays legible on iOS. */
@@ -326,8 +313,6 @@ body:not(.mobile-shell) .workspace-nav-link { display: none !important; }
     min-height: 44px; max-width: 100%; font-size: 16px;
   }
   html[data-theme] body[data-surface] :is(input[type=range], input[type=checkbox], input[type=radio]) { accent-color: var(--th-accent); }
-  html[data-theme] body[data-surface] :is(.discovery-menu-toggle, .discovery-actions #auth-slot .pill, .discovery-header .user-chip) { min-height: 44px; }
-  html[data-theme] body[data-surface] .discovery-menu-toggle { width: 44px; height: 44px; }
   .community-periods { max-width: 100%; gap: 2px; }
   .community-periods button { flex: 1; padding-inline: 10px; }
   .mx-compare-target { width: 44px; height: 44px; margin-inline: -4px; }
@@ -375,10 +360,6 @@ body:not(.mobile-shell) .workspace-nav-link { display: none !important; }
   .day-model-row > .num:last-child { grid-column: 3; grid-row: 2; }
 }
 @media (max-width: 380px) {
-  body.mobile-shell .discovery-header { gap: 8px; }
-  body.mobile-shell .discovery-brand { font-size: 14px; }
-  body.mobile-shell .discovery-brand::before { width: 18px; height: 18px; margin-right: 4px; }
-  body.mobile-shell .discovery-actions { gap: 4px; }
   .community-periods button { padding-inline: 7px; font-size: 12px !important; }
 }
 body[data-surface] .beta { font-size: 11px; }

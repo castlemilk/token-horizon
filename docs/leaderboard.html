@@ -622,22 +622,22 @@ body.th-flat .mx-flat-score{display:none}
 .tier:hover,.tier.you{transform:none}
 }
 </style>
-<link rel="stylesheet" href="./discovery.css?v=20261212-6" data-ui-style />
-<link rel="stylesheet" href="./horizon-system.css?v=20261212-6" data-ui-style />
+<link rel="stylesheet" href="./discovery.css?v=20261212-7" data-ui-style />
+<link rel="stylesheet" href="./horizon-system.css?v=20261212-7" data-ui-style />
 <link rel="stylesheet" href="./profile.css?v=20261002-mobile-1" data-ui-style />
 <link rel="stylesheet" href="./auth.css?v=20261002-mobile-1" data-ui-style />
 <link rel="stylesheet" href="./workspace.css?v=20261002-purpose-1" data-ui-style />
 <script src="./ui-updates.js?v=20261001" defer></script>
-<link rel="stylesheet" href="./teams.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261212-6" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261212-6" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261001-5" data-ui-style />
+<link rel="stylesheet" href="./teams.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261212-7" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261212-6" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261001-5" data-ui-style />
 <script src="./icon-actions.js?v=20261002-icons-1"></script>
-<link rel="stylesheet" href="./explore-nav.css?v=20261212-6" data-ui-style /><script src="./explore-nav.js?v=20261002-purpose-1" defer></script>
+<link rel="stylesheet" href="./explore-nav.css?v=20261212-7" data-ui-style /><script src="./explore-nav.js?v=20261212-7" defer></script>
 </head>
 <body>
 <a class="discovery-skip" href="#view">Skip to content</a>
-<header class="discovery-header" id="discovery-header">
+<header class="discovery-header explore-header" id="discovery-header">
   <a class="discovery-brand" href="./">Token Horizon</a>
   <nav id="discovery-navigation" aria-label="Main navigation"><a href="./models/" data-public-view="models">Models</a><a href="./leaderboard.html" data-public-view="leaderboard">Leaderboard</a><a href="./teams#tm-rankings-title" data-public-view="teams">Teams</a><a href="?view=leagues" data-public-view="leagues">Leagues</a><a href="./docs/">Docs</a><a href="?view=dashboard" data-public-view="dashboard">Workspace</a><a href="https://github.com/castlemilk/token-horizon">GitHub ↗</a><a class="discovery-install" href="./#install" title="Install Token Horizon">Install app ↗</a></nav>
-  <div class="discovery-actions" id="discovery-actions"><span data-theme-control></span><button class="discovery-menu-toggle" id="discovery-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="discovery-navigation" hidden><span aria-hidden="true"></span><span aria-hidden="true"></span></button></div>
+  <div class="discovery-actions" id="discovery-actions"><span data-theme-control></span><button class="discovery-menu-toggle" id="discovery-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="discovery-navigation" hidden>Menu</button></div>
 </header>
 <div class="app">
   <aside class="sidebar">
@@ -2485,7 +2485,7 @@ function setDiscoveryNavigation(open, { focusFirst = false, restoreFocus = false
 }
 function initDiscoveryNavigation() {
   if (discoveryNavigationMedia) return;
-  discoveryNavigationMedia = matchMedia("(max-width: 1200px)");
+  discoveryNavigationMedia = matchMedia("(max-width: 960px)");
   const header = $("#discovery-header"), nav = $("#discovery-navigation"), toggle = $("#discovery-menu-toggle");
   setDiscoveryNavigation(false);
   toggle.addEventListener("click", () => setDiscoveryNavigation(toggle.getAttribute("aria-expanded") !== "true", { focusFirst: true }));

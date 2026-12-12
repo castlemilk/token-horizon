@@ -7,7 +7,7 @@ import { resolveChromium } from './playwright.mjs';
 // Exercise the real public chrome with local API/asset fixtures. No browser
 // accounts, production data, external navigation, or provider login is used.
 const origin = 'https://token-horizon.dev', docsRoot = path.resolve('docs');
-const widths = [320, 390, 430, 768, 1024, 1100, 1200, 1201, 1280, 1440, 1920];
+const widths = [320, 390, 430, 768, 960, 961, 1024, 1100, 1200, 1201, 1280, 1440, 1920];
 const longUser = {
   provider: 'github', sub: '42', login: 'aurora', picture: '',
   name: 'Aurora Alexandria Montgomery of the Interstellar Observability and Model Optimisation Collective',
@@ -199,8 +199,8 @@ async function assertLayout(page, authenticated, expanded = false) {
   assert.deepEqual(geometry.wrapped, [], 'Header control text wrapped at ' + geometry.viewport + 'px');
   for (const box of [geometry.header, geometry.auth, ...geometry.bounds]) assert(box.x >= -1 && box.right <= geometry.viewport + 1, 'Header control escaped the viewport: ' + JSON.stringify(box));
   assert.equal(geometry.toggleControls, 'discovery-navigation');
-  assert.equal(geometry.toggleVisible, geometry.viewport <= 1200, 'Navigation disclosure visibility at ' + geometry.viewport + 'px');
-  assert.equal(geometry.navVisible, geometry.viewport > 1200 || expanded, 'Navigation link visibility at ' + geometry.viewport + 'px');
+  assert.equal(geometry.toggleVisible, geometry.viewport <= 960, 'Navigation disclosure visibility at ' + geometry.viewport + 'px');
+  assert.equal(geometry.navVisible, geometry.viewport > 960 || expanded, 'Navigation link visibility at ' + geometry.viewport + 'px');
   assert.equal(geometry.toggleExpanded, String(expanded), 'Navigation expanded state at ' + geometry.viewport + 'px');
   assert(geometry.header.height <= 90, 'The header must retain one compact row');
   if (authenticated && geometry.viewport <= 650) {
@@ -326,11 +326,37 @@ try {
   }
   console.log('Sign in focus rings: ' + JSON.stringify({ minimumContrast: Math.min(...focusRingSamples.map(sample => sample.contrast)).toFixed(2), connect320: focusRingSamples.filter(sample => sample.path === '/connect' && sample.width === 320).map(({ theme, color, background, contrast }) => ({ theme, color, background, contrast: contrast.toFixed(2) })) }));
 
+  for (const width of [320, 390, 1024, 1440]) {
+    const f = await fixture({ width, reducedMotion: 'reduce', colorScheme: 'dark' });
+    try {
+      const { page } = f;
+      await page.goto(origin); await settle(page);
+      const bar = page.locator('.site-header');
+      const rect = await bar.boundingBox();
+      assert(rect.x >= 10 && rect.y >= 8 && rect.height <= 62, 'Navigation floats inside the viewport at ' + width);
+      if (width <= 960) {
+        const hero = page.locator('.hero');
+        const start = await hero.boundingBox();
+        await page.locator('.menu-toggle').click();
+        assert.deepEqual(await hero.boundingBox(), start, 'Opening the menu leaves the hero in place');
+        await page.keyboard.press('Escape');
+      }
+      await page.locator('#notch').evaluate(node => node.scrollIntoView());
+      await settle(page);
+      const tabs = await page.locator('.chapters a').first().boundingBox();
+      assert.deepEqual(await bar.boundingBox(), rect, 'Scrolling keeps the header in reach');
+      assert(tabs.y >= rect.y + rect.height, 'The floating header clears the feature tabs');
+      await page.locator('.chapters a[href="#sharing"]').click();
+      await settle(page);
+      assert((await page.locator('#sharing').boundingBox()).y >= tabs.y + tabs.height - 1, 'Chapter anchors clear both rows');
+    } finally { await f.close(); }
+  }
+
   console.log('Public Sign in: reading and landing breakpoint changes retain account and home actions…');
   for (const colorScheme of ['light', 'dark']) {
     const f = await fixture({ colorScheme, reducedMotion: 'reduce' });
     try {
-      for (const [route, sizes, selector, breakpoint] of [['/', [1200, 1201, 1280], '.menu-toggle', 1200], ['/docs/', [1080, 1081], '#nav-toggle', 1080]]) {
+      for (const [route, sizes, selector, breakpoint] of [['/', [960, 961, 1024, 1200, 1201, 1280], '.menu-toggle', 960], ['/docs/', [1080, 1081], '#nav-toggle', 1080]]) {
         await f.page.goto(origin + route, { waitUntil: 'domcontentloaded' }); await settle(f.page);
         for (const width of sizes) {
           await f.page.setViewportSize({ width, height: 1000 }); await settle(f.page);
@@ -664,7 +690,7 @@ try {
       for (const width of widths) {
         await f.page.setViewportSize({ width, height: 1000 }); await settle(f.page);
         await assertLayout(f.page, Boolean(user));
-        if (width <= 1200) {
+        if (width <= 960) {
           await f.page.locator('#discovery-menu-toggle').click();
           await assertLayout(f.page, Boolean(user), true);
           assert.equal(await f.page.locator('#discovery-menu-toggle').getAttribute('aria-label'), 'Close navigation');
@@ -708,7 +734,7 @@ try {
         assert.match(await f.page.locator('#account-menu').innerText(), /Manage connections|Sign out/);
         const accountBounds = await f.page.locator('#account-menu').boundingBox();
         assert(accountBounds.x >= -1 && accountBounds.x + accountBounds.width <= width + 1, 'Account actions remain inside the viewport');
-        if (width <= 1200) {
+        if (width <= 960) {
           await f.page.locator('#discovery-menu-toggle').click();
           assert.equal(await f.page.locator('#account-menu').isVisible(), false, 'Navigation closes the account popover');
           assert.equal(await f.page.locator('#user-chip').getAttribute('aria-expanded'), 'false');

@@ -7,50 +7,7 @@
 .discovery button{cursor:pointer}
 .discovery button:disabled{opacity:.5;cursor:not-allowed}
 .discovery-header{display:none}
-.discovery .discovery-header{position:relative;z-index:100;display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:76px;padding:14px max(32px,calc((100vw - 1400px)/2));background:var(--th-graphite);color:var(--th-mineral)}
-.discovery-brand{flex:none;font-size:23px;font-weight:750;letter-spacing:-1px;white-space:nowrap}
-.discovery-header nav{display:flex;align-items:center;gap:20px;margin-left:auto;font-size:13px}
-.discovery-header nav>a{flex:none;white-space:nowrap}
-.discovery-header nav[hidden],.discovery-menu-toggle[hidden]{display:none!important}
-.discovery-header nav>a:not(.discovery-install){padding:12px 0;border-bottom:1px solid transparent}
-.discovery-header a[aria-current=page]{color:var(--th-signal);border-color:var(--th-signal)!important}
-.discovery-header a:hover{color:var(--th-signal)}
-.discovery-install{display:inline-flex;justify-content:center;align-items:center;background:var(--th-signal);color:var(--th-graphite)!important;min-height:42px;padding:11px 18px;border:1px solid var(--th-signal);border-radius:5px;font-size:13px;font-weight:650;text-decoration:none;gap:12px}
-.discovery-header #auth-slot .pill{background:transparent;border-color:#444;color:var(--th-mineral)}
-.discovery-header #auth-slot .user-chip{background:#191919;color:white}
-.discovery-actions{display:flex;align-items:center;gap:10px;flex:none;min-width:0}
-.discovery-actions #auth-slot{display:flex;flex:none}
-.discovery-actions #auth-slot .pill{white-space:nowrap;min-height:40px;padding:8px 13px;font-size:12px}
-.discovery-header .user-chip{max-width:220px;min-height:42px;white-space:nowrap}
-.discovery-header .user-chip>span{min-width:0}
-.discovery-header .auth-account .user-chip>.avatar{display:inline-grid;flex:none}
-.discovery-menu-toggle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;flex:none;width:42px;height:42px;padding:10px;border:1px solid #444;border-radius:6px;background:transparent;color:var(--th-mineral)}
-.discovery-menu-toggle:hover{background:#191919;border-color:var(--th-signal)}
-.discovery-menu-toggle span{width:18px;height:1px;background:currentColor;transition:transform .16s ease}
-.nav-open .discovery-menu-toggle span:first-child{transform:translateY(3.5px) rotate(45deg)}
-.nav-open .discovery-menu-toggle span:last-child{transform:translateY(-3.5px) rotate(-45deg)}
-@media(max-width:1200px){
-  .discovery .discovery-header{gap:16px;padding:14px 24px}
-  .discovery-header nav{position:absolute;right:24px;top:calc(100% + 8px);width:min(360px,calc(100vw - 48px));max-height:calc(100svh - 100px);overflow:auto;display:none;flex-direction:column;align-items:stretch;gap:4px;margin:0;padding:10px;background:#0a0a0a;border:1px solid #333;border-radius:8px;box-shadow:0 16px 40px #00000070;font-size:14px}
-  .discovery-header.nav-open nav{display:flex}
-  .discovery-header nav>a:not(.discovery-install){display:flex;align-items:center;min-height:46px;padding:12px 14px;border:0;border-radius:4px}
-  .discovery-header nav>a:not(.discovery-install):hover,.discovery-header nav>a[aria-current=page]{background:#222}
-  .discovery-header nav .discovery-install{min-height:46px;margin-top:6px}
-}
-@media(max-width:650px){
-  .discovery .discovery-header{min-height:70px;gap:12px;padding:12px 16px}
-  .discovery-brand{font-size:20px}
-  body.discovery .discovery-brand::before{width:20px;height:20px;margin-right:8px;vertical-align:-4px}
-  .discovery-header nav{right:16px;width:min(360px,calc(100vw - 32px));max-height:calc(100svh - 92px)}
-  .discovery-actions{gap:6px}
-  .discovery-menu-toggle{width:40px;height:40px}
-  .discovery-header .user-chip{padding:5px 7px;min-height:40px}
-  .discovery-actions #auth-slot .pill{padding:8px 10px}
-}
-@media(max-width:350px){
-  .discovery-brand{font-size:18px}
-  body.discovery .discovery-brand::before{width:18px;height:18px;margin-right:7px}
-}
+.discovery .discovery-header{display:flex}
 @media(prefers-reduced-motion:reduce){.discovery-header *{animation:none!important;transition:none!important}}
 .discovery .app{display:block;min-height:calc(100vh - 76px)}
 .discovery .sidebar,.discovery .main>.topbar{display:none!important}

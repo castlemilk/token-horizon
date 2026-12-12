@@ -16,8 +16,7 @@
   };
   const groups = {
     models: {
-      label: "Models", title: "Find the model that fits.",
-      description: "Compare capabilities, provider listings and pricing in one catalog.",
+      label: "Models",
       links: [
         ["explorer", "Explorer", "Search models and capabilities.", "models/", "models", "explorer"],
         ["cheapest", "Cheapest", "Compare the lowest published prices.", "models/?tab=cheapest", "models", "cheapest"],
@@ -26,8 +25,7 @@
       ]
     },
     community: {
-      label: "Community", title: "Build in good company.",
-      description: "Explore the activity builders and teams choose to publish.",
+      label: "Community",
       links: [
         ["rankings", "Individual rankings", "Follow published individual usage.", "leaderboard.html", "leaderboard"],
         ["team-standings", "Team standings", "Compare teams and their shared usage.", "teams#tm-rankings-title", "teams"],
@@ -96,7 +94,7 @@
     const landing = nav.id === "main-nav";
     const header = nav.closest("header");
     if (!header) return;
-    const media = matchMedia("(max-width: 1200px)");
+    const media = matchMedia("(max-width: 960px)");
     const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const id = nav.id + "-explore";
@@ -133,7 +131,6 @@
       section.className = "explore-section";
       section.dataset.exploreGroup = key;
       section.hidden = true;
-      section.innerHTML = `<div class="explore-intro"><h2 id="${id}-${key}-title">${group.title}</h2><p>${group.description}</p><svg class="explore-horizon" viewBox="0 0 260 340" fill="none" aria-hidden="true" focusable="false"><path d="M-30 268H300M130-100C295 80 282 257 109 407M-32 383C15 227 160 174 315 160" stroke="currentColor" stroke-width="1"/><circle cx="195" cy="268" r="3" fill="currentColor"/></svg></div>`;
       const directory = document.createElement("div");
       directory.className = "explore-directory";
       group.links.forEach(entry => directory.append(createLink(entry)));
@@ -161,28 +158,21 @@
     }
     if (landing && retained("connect")) fragment.append(retained("connect"));
     const github = originals.find(link => /^https:\/\/github\.com\//.test(link.href));
-    if (github) fragment.append(github);
+    if (github) {
+      github.className = "nav-github";
+      github.setAttribute("aria-label", "GitHub");
+      github.title = "GitHub";
+      fragment.append(github);
+    }
     const install = originals.find(link => link.classList.contains("nav-install") || link.classList.contains("discovery-install"));
     if (install) fragment.append(install);
     nav.replaceChildren(fragment);
     nav.dataset.exploreEnhanced = "true";
-    header.classList.add("explore-header");
     header.append(panel);
-    let active = null, closeTimer = 0, hideTimer = 0, layoutFrame = 0, suppressFocus = false;
+    let active = null, closeTimer = 0, hideTimer = 0, suppressFocus = false;
     let input = "keyboard", openedBy = "";
     const links = () => active ? [...(media.matches ? mobile[active] : sections[active]).querySelectorAll("a")] : [];
     function cancelClose() { clearTimeout(closeTimer); closeTimer = 0; }
-    function layout() {
-      if (!active || media.matches || panel.hidden) return;
-      const headerRect = header.getBoundingClientRect(), triggerRect = triggers[active].getBoundingClientRect();
-      const width = Math.min(active === "models" ? 720 : 760, innerWidth - 32);
-      const left = Math.max(16 - headerRect.left, Math.min(triggerRect.left - headerRect.left - width * .36, innerWidth - 16 - width - headerRect.left));
-      panel.style.width = width + "px";
-      panel.style.left = left + "px";
-      panel.style.top = headerRect.height + 8 + "px";
-      panel.style.setProperty("--explore-arrow-x", triggerRect.left + triggerRect.width / 2 - headerRect.left - left + "px");
-      panel.style.height = sections[active].offsetHeight + 2 + "px";
-    }
     function close({ restoreFocus = false, immediate = false } = {}) {
       cancelClose();
       clearTimeout(hideTimer);
@@ -208,7 +198,6 @@
       sync();
       cancelClose();
       clearTimeout(hideTimer);
-      const wasHidden = panel.hidden;
       active = key;
       openedBy = source;
       Object.keys(groups).forEach(name => {
@@ -220,11 +209,7 @@
       else {
         panel.hidden = false;
         panel.inert = false;
-        panel.dataset.activeGroup = key;
-        panel.setAttribute("aria-labelledby", id + "-" + key + "-title");
-        if (wasHidden) panel.classList.add("is-positioning");
-        layout();
-        if (wasHidden) { void panel.offsetWidth; panel.classList.remove("is-positioning"); }
+        panel.setAttribute("aria-labelledby", triggers[key].id);
         panel.classList.add("is-open");
       }
       if (focus) links()[focus === "last" ? links().length - 1 : 0]?.focus();
@@ -289,13 +274,7 @@
     panel.addEventListener("pointerleave", () => { if (finePointer.matches) scheduleClose(); });
     [nav, panel].forEach(surface => surface.addEventListener("click", event => {
       routeLink(event);
-      if (event.target.closest("a")) {
-        close({ immediate: true });
-        if (landing && media.matches) {
-          nav.classList.remove("open");
-          header.querySelector(".menu-toggle")?.setAttribute("aria-expanded", "false");
-        }
-      }
+      if (event.target.closest("a")) close({ immediate: true });
     }));
     document.addEventListener("pointerdown", event => {
       input = "pointer";
@@ -311,9 +290,6 @@
     }, true);
     document.addEventListener("focusin", event => {
       if (active && !panel.contains(event.target) && !Object.values(triggers).includes(event.target) && !Object.values(mobile).some(group => group.contains(event.target))) close();
-    });
-    window.addEventListener("resize", () => {
-      cancelAnimationFrame(layoutFrame); layoutFrame = requestAnimationFrame(layout);
     });
     window.addEventListener("blur", () => close({ immediate: true }));
     function mode() {
