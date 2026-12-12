@@ -628,7 +628,7 @@ body.th-flat .mx-flat-score{display:none}
 <link rel="stylesheet" href="./auth.css?v=20261212-14" data-ui-style />
 <link rel="stylesheet" href="./workspace.css?v=20261002-purpose-1" data-ui-style />
 <script src="./ui-updates.js?v=20261001" defer></script>
-<link rel="stylesheet" href="./teams.css?v=20261212-14" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261212-7" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261212-14" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261212-14" data-ui-style />
+<link rel="stylesheet" href="./teams.css?v=20261212-14" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261212-7" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261212-14" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261212-15" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261212-15" data-ui-style />
 <script src="./icon-actions.js?v=20261002-icons-1"></script>
 <link rel="stylesheet" href="./explore-nav.css?v=20261212-14" data-ui-style /><script src="./explore-nav.js?v=20261212-11" defer></script>
 </head>
@@ -3151,7 +3151,7 @@ function loadTeamModule() {
     script.async = true;
     const style = document.createElement("link");
     style.rel = "stylesheet";
-    style.href = "./team-invites.css?v=20261202-team-invitation";
+    style.href = "./team-invites.css?v=20261212-15";
     const timer = setTimeout(() => finish(new Error("Invites took too long to load. Please retry.")), 5000);
     function finish(error) {
       clearTimeout(timer);
@@ -5193,7 +5193,7 @@ function loadTeamMotion() {
   if (teamMotionFlight) return teamMotionFlight;
   teamMotionFlight = new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "./team-blackhole.js?v=20261212-14"; script.async = true;
+    script.src = "./team-blackhole.js?v=20261212-15"; script.async = true;
     const timer = setTimeout(() => done(new Error("Motion unavailable")), 6000);
     function done(error) {
       clearTimeout(timer); script.onload = script.onerror = null;

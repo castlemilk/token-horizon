@@ -55,7 +55,7 @@
     void main() {
       vec2 p = (vUv - .5) * 2.; p.x *= uResolution.x/uResolution.y;
       float r = length(p);
-      vec3 bg = vec3(.035, .066, .054);
+      vec3 bg = vec3(0.);
       float veil = exp(-r*r*.8) * .016;
       vec3 color = bg + vec3(.20,.34,.25)*veil;
       // A pitched, sheared accretion plane with orbiting filaments.
@@ -243,7 +243,7 @@
         const context=canvas.getContext("webgl2",{alpha:false,antialias:false,powerPreference:"low-power"});
         if (!context) { host.dataset.motionState="fallback"; return; }
         renderer=new T.WebGLRenderer({canvas,context,antialias:false,alpha:false,powerPreference:"low-power"});
-        renderer.setClearColor(0x09110f,1);
+        renderer.setClearColor(0x000000,1);
         scene=new T.Scene(); camera=new T.OrthographicCamera(-1,1,1,-1,0,2); camera.position.z=1;
         const diskGeometry=new T.PlaneGeometry(2,2);
         const diskMaterial=new T.ShaderMaterial({vertexShader:holeVertex,fragmentShader:holeFragment,uniforms:{uTime:{value:0},uResolution:{value:[width,height]}},depthTest:false,depthWrite:false,toneMapped:false});

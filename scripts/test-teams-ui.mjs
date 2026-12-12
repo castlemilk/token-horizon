@@ -288,6 +288,13 @@ try {
     await ui.page.waitForFunction(() => teamMotionHandles.size === 1);
     await ui.page.evaluate(() => { window.__fixtureIntroMotion = [...teamMotionHandles][0]; });
     assert.equal(await introduction.locator('.th-team-hole-provider').count(), 6, 'Opening About teams preserves the existing provider horizon');
+    for (const mode of ['light', 'dark', 'light']) {
+      await ui.page.evaluate(mode => TokenHorizonTheme.set(mode), mode);
+      await settled(ui.page);
+      const colors = await introduction.locator('[data-team-blackhole]').evaluate(scene =>
+        [scene, scene.closest('.tm-orbit-visual'), document.documentElement].map(el => getComputedStyle(el).backgroundColor));
+      assert.deepEqual(colors, [colors[2], colors[2], colors[2]], 'The still scene and its frame follow ' + mode + ' mode');
+    }
     assert.equal(ui.requests.filter(request => request.path.startsWith('/api/')).length, reads, 'Opening introduction is independent of team data and account requests');
     await ui.page.reload({ waitUntil: 'domcontentloaded' });
     await ui.page.locator('.tm-ranking').waitFor();

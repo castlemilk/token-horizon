@@ -366,7 +366,7 @@
 .th-team-invites .ti-invite-content .ti-arrival-hint { margin: 8px 0 0; color: var(--th-muted); font-size: 13px; line-height: 20px; }
 .ti-invite-content .ti-privacy-note { margin: 24px 0 0; padding-top: 16px; gap: 8px; color: var(--th-muted); font-size: 13px; line-height: 20px; border-color: var(--th-rule); }
 .ti-invite-content .ti-privacy-note svg { margin-block-start: 2px; }
-.ti-invite-art { position: relative; display: grid; align-items: center; min-width: 0; overflow: hidden; background: #09110f; }
+.ti-invite-art { position: relative; display: grid; align-items: center; min-width: 0; overflow: hidden; background: var(--th-bg); }
 .ti-invite-art [data-team-blackhole] { min-height: 240px; max-height: 420px; aspect-ratio: 1.2; border-radius: 0; }
 .th-team-invites .ti-invite-art .tm-hole-static { width: 100%; height: 100%; }
 .ti-invite-art .tm-motion-toggle[hidden],

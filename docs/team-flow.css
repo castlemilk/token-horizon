@@ -8,12 +8,12 @@
 .tm-hero-actions>a:hover,.tm-text-action:hover,.tm-team-membership>a:hover{text-decoration:underline}
 .tm-page .tm-text-action{border:0;background:transparent;padding:8px 0;cursor:pointer;color:var(--th-accent);text-align:left}
 .tm-page .tm-orbit-copy>.tm-hero-note{font-size:12px;margin:18px 0 0;line-height:1.6}
-.tm-orbit-visual{position:relative;min-width:0;background:#09110f;display:flex;align-items:center;padding:14px 4px 48px}
-.tm-orbit-visual [data-team-blackhole]{border-radius:0;min-height:360px;aspect-ratio:1.2;background:#09110f}
-.tm-orbit-caption{position:absolute;bottom:24px;left:20px;right:20px;text-align:center;color:#b9cebf;font-size:12px;line-height:1.5;pointer-events:none}
-.tm-page .tm-motion-toggle,.th-team-invites .tm-motion-toggle{position:absolute;z-index:2;top:14px;right:14px;display:flex;gap:6px;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border:1px solid #43564a;border-radius:8px;background:#14221acc;color:#d6e8db;cursor:pointer;font:500 11px/1.5 var(--th-body,var(--sans))}
-.tm-motion-toggle:hover{background:#243d2e}
-.tm-motion-toggle:focus-visible{outline:2px solid #b6f2cf;outline-offset:4px}
+.tm-orbit-visual{position:relative;min-width:0;background:var(--th-bg);display:flex;align-items:center;padding:14px 4px 48px}
+.tm-orbit-visual [data-team-blackhole]{border-radius:0;min-height:360px;aspect-ratio:1.2}
+.tm-orbit-caption{position:absolute;bottom:24px;left:20px;right:20px;text-align:center;color:var(--th-muted);font-size:12px;line-height:1.5;pointer-events:none}
+.tm-page .tm-motion-toggle,.th-team-invites .tm-motion-toggle{position:absolute;z-index:2;top:14px;right:14px;display:flex;gap:6px;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border:1px solid var(--th-rule-strong);border-radius:8px;background:var(--th-surface);color:var(--th-text);cursor:pointer;font:500 11px/1.5 var(--th-body,var(--sans))}
+.tm-orbit-visual .tm-motion-toggle:hover,.ti-invite-art .tm-motion-toggle:hover{background:var(--th-hover)}
+.tm-motion-toggle:focus-visible{outline:2px solid var(--th-accent);outline-offset:4px}
 .tm-motion-toggle>svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round}
 .tm-hero-actions>a>svg,.tm-text-action>svg,.tm-team-membership svg,.tm-back svg,.tm-share-panel svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .tm-team-icon{display:grid;place-items:center;flex:none;width:72px;height:72px;border-radius:16px;background:var(--th-surface-2);border:1px solid var(--th-rule);color:var(--th-accent);font:650 26px var(--th-display);overflow:hidden}
