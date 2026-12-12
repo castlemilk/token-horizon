@@ -227,6 +227,36 @@ try {
     } finally { await f.close(); }
   }
 
+  console.log('Landing black hole responds to motion preference and pause without moving the page...');
+  {
+    const f = await fixture({ width: 390 });
+    try {
+      const { page } = f;
+      await page.goto(origin + '/');
+      const canvas = page.locator('.hero canvas');
+      const frame = () => canvas.evaluate(el => el.toDataURL());
+      const play = page.getByRole('button', { name: 'Play animation' });
+      await play.waitFor();
+      await settled(page);
+      const still = await frame();
+      const lit = await canvas.evaluate(el => {
+        const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+        return pixels.some((channel, i) => i % 4 === 1 && channel > 100);
+      });
+      assert(lit, 'Reduced motion gets a visible still');
+      await settled(page);
+      assert.equal(await frame() === still, true, 'Reduced motion starts paused');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.waitForFunction(s => document.querySelector('.hero canvas').toDataURL() !== s, still);
+      await page.getByRole('button', { name: 'Pause animation' }).click();
+      const paused = await frame();
+      await settled(page);
+      assert.equal(await frame() === paused, true, 'Pause holds the current frame');
+      await play.click();
+      await page.waitForFunction(s => document.querySelector('.hero canvas').toDataURL() !== s, paused);
+    } finally { await f.close(); }
+  }
+
   console.log('Landing identity: the tool strip and tour retain real product marks without horizontal overflow...');
   {
     const f = await fixture();
