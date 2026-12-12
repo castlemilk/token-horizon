@@ -1,4 +1,4 @@
-/* Only the scene changes polarity. The provider marks retain their own colors. */
+/* The shader and the static scene share the page theme. */
 [data-team-blackhole] {
   position: relative;
   width: 100%;
@@ -20,7 +20,6 @@
   opacity: 0;
   transition: opacity 450ms cubic-bezier(.16, 1, .3, 1);
 }
-html[data-theme="light"] [data-team-blackhole] canvas { filter: invert(1) hue-rotate(180deg) brightness(.98); }
 [data-team-blackhole][data-motion-state="running"] canvas,
 [data-team-blackhole][data-motion-state="paused"] canvas { opacity: 1; }
 .th-team-hole-fallback { position: absolute; inset: 0; pointer-events: none; }
@@ -44,9 +43,21 @@ html[data-theme="light"] [data-team-blackhole] canvas { filter: invert(1) hue-ro
   top: 50%;
   transform: translateY(-50%);
   border-radius: 50%;
-  background: var(--th-text, #fff);
+  background: #000;
   border: 2px solid var(--th-rule-strong);
   box-shadow: 0 5px 32px var(--th-shadow);
+}
+[data-team-blackhole] .tm-hole-static circle { fill: #000; }
+html[data-theme="light"] .tm-hole-static :is(ellipse, path) { display: none; }
+html[data-theme="light"] .tm-hole-static circle { fill: white; }
+html[data-theme="light"] .th-team-hole-fallback::after { background: white; }
+html[data-theme="light"] .th-team-hole-fallback::before,
+html[data-theme="light"] .tm-hole-static {
+  inset: 0;
+  border-radius: 0;
+  transform: none;
+  background: radial-gradient(circle closest-side, transparent 38%, #fafafa 98%),
+    repeating-conic-gradient(#718096 0 .25deg, transparent .5deg 2.3deg);
 }
 [data-team-blackhole][data-motion-state="running"] .th-team-hole-fallback,
 [data-team-blackhole][data-motion-state="paused"] .th-team-hole-fallback { opacity: 0; }

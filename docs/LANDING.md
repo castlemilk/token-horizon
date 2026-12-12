@@ -1,6 +1,12 @@
 # Landing page and interactive product tour
 
-The ASCII animation draws matter into a black hole in light mode and ejects it from a white hole in dark mode. Switching themes preserves the animation clock and the play or pause state. The four sections below it let visitors try the notch, widget, team rankings and report controls with sample data.
+The ASCII animation draws matter into a black hole in dark mode and ejects it from a white hole in light mode. Switching themes preserves the animation clock and the play or pause state. The four sections below it let visitors try the notch, widget, team rankings and report controls with sample data.
+
+## Motion
+
+Dark mode shows a black shadow and a lensed accretion disk. Light mode skips the disk. The white hole is [a theoretical time reversal](https://www.damtp.cam.ac.uk/user/hsr1000/black_holes_lectures_2020.pdf#page=33). We chose a spherical outflow of freely moving particles with zero angular momentum and just enough energy to escape.
+
+In units of the horizon radius and its light-crossing time, the [outgoing radial equation](https://dash.harvard.edu/server/api/core/bitstreams/306c3366-0c01-4b95-8dfd-9edc9f4f626e/content#page=63) at unit specific energy is `dr/dτ = 1/√r`. Starting at `r = 1` gives `r = (1 + 3τ/2)^(2/3)`. The landing animation projects those paths onto the ASCII grid. The smaller sign-in and team illustrations use the same relation to time their pulses. The clock follows the particles’ proper time at an illustrative speed. The projection omits light travel delays, relativistic brightness and interactions between particles.
 
 ## Layout and artwork
 

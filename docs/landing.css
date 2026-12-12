@@ -66,7 +66,10 @@ summary{cursor:pointer;width:fit-content;padding-block:10px}
 .horizon { position: relative; }
 .horizon canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 @media (scripting: none) {
-  .horizon { filter: var(--th-cosmos-art); background: url("./assets/landing/event-horizon.webp") center / contain no-repeat; }
+  .horizon {
+    background: radial-gradient(circle closest-side, white 39%, #adb8cc 40%, #fafafa66 43%, var(--th-bg) 94%),
+      repeating-conic-gradient(#62728d 0 .2deg, transparent .4deg 2.2deg);
+  }
 }
 .horizon button {
   position: absolute;

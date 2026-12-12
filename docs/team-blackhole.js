@@ -46,6 +46,7 @@
     precision highp float;
     varying vec2 vUv;
     uniform vec2 uResolution;
+    uniform bool uWhite;
     uniform float uTime;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
@@ -55,6 +56,16 @@
     void main() {
       vec2 p = (vUv - .5) * 2.; p.x *= uResolution.x/uResolution.y;
       float r = length(p);
+      if (uWhite) {
+        if (r < .42) { gl_FragColor = vec4(1.); return; }
+        float travel = (pow(r / .42, 1.5) - 1.) * (2./3.);
+        float a = atan(p.y, p.x);
+        float rays = noise(vec2(a * 58., (travel - uTime * .48) * 4.));
+        float light = (.13 + pow(rays, 3.)) * exp(-travel * 1.9);
+        float edge = .4 * exp(-abs(r-.423) * 140.);
+        gl_FragColor = vec4(vec3(250./255.) - vec3(.88,.78,.65) * (light + edge), 1.);
+        return;
+      }
       vec3 bg = vec3(0.);
       float veil = exp(-r*r*.8) * .016;
       vec3 color = bg + vec3(.20,.34,.25)*veil;
@@ -77,9 +88,8 @@
       color += vec3(.78,.90,.74)*lensArc*lensThread*.76;
       float outerDust = exp(-pow((r-.64)/.18,2.)) * noise(p*11.+uTime*.018)*.018;
       color += vec3(.38,.60,.43)*outerDust;
-      // The light theme reverses the luminance of the canvas, leaving logos intact.
       float occlusion = 1.-smoothstep(.415,.424,r);
-      color = mix(color, vec3(.99,1.,1.), occlusion);
+      color = mix(color, bg, occlusion);
       float edge = exp(-pow((r-.425)/.007,2.));
       color += vec3(.91,.98,.85)*edge*.72;
       color += vec3(.38,.63,.44)*exp(-pow((r-.435)/.017,2.))*.12;
@@ -93,9 +103,21 @@
   const tokenVertex = `
     attribute float aPhase; attribute float aAngle; attribute float aSpeed;
     attribute vec3 aColor;
+    uniform bool uWhite;
     uniform float uTime; uniform float uAspect; uniform float uDpr;
     varying vec3 vColor; varying float vAlpha;
     void main() {
+      if (uWhite) {
+        float phase = fract(aPhase + uTime * .12);
+        float radius = .42 * pow(1. + 6. * phase, 2./3.);
+        float angle = aPhase * 337.;
+        vec2 p = radius * vec2(cos(angle), sin(angle));
+        gl_Position = vec4(p.x/uAspect, p.y, 0., 1.);
+        gl_PointSize = (3.6 - 1.6 * phase) * uDpr;
+        vColor = aColor * .35;
+        vAlpha = smoothstep(0., .025, phase) * (1. - phase);
+        return;
+      }
       float phase = fract(aPhase+uTime*aSpeed);
       float radius = .46+pow(1.-phase,1.3)*1.62;
       float angle = aAngle+phase*phase*5.4;
@@ -152,11 +174,33 @@
     const edge = document.createElement("div"); edge.className = "th-team-hole-edge";
     host.append(fallback, providerLayer, edge);
 
+    const white = { value: document.documentElement.dataset.theme === "light" };
+    function changeTheme() {
+      white.value = document.documentElement.dataset.theme === "light";
+      if (!renderer || reduced.matches) return;
+      renderLogos(elapsed);
+      renderer.render(scene,camera);
+    }
+
     const fract = value => value - Math.floor(value);
     function renderLogos(time) {
       if (!logosAnchored) {
         [...providerNodes, ...glyphs].forEach(node => { node.style.left = "50%"; node.style.top = "50%"; });
         logosAnchored = true;
+      }
+      if (white.value) {
+        // Keep the marks and text on straight rays, aligned with the outflow.
+        [...providerNodes, ...glyphs].forEach((node, i) => {
+          const logo = i < providerNodes.length;
+          const phase = fract((i + .5) / (logo ? providerNodes.length : glyphs.length) + time * (logo ? .065 : .12));
+          const angle = i * 2.39996323;
+          const radius = height * .21 * (1 + (logo ? 2.6 : 6) * phase) ** (2 / 3);
+          const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
+          const scale = logo ? .24 + .65 * Math.sqrt(phase) : 1;
+          node.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${scale})`;
+          node.style.opacity = String(Math.min(logo ? .94 : .62, phase * 8, (1 - phase) * 4));
+        });
+        return;
       }
       const aspect = width/height;
       providerNodes.forEach((node, i) => {
@@ -215,8 +259,7 @@
       // Bounded 30fps desktop / 24fps mobile, with no catch-up work after pause.
       const budget = width < 600 ? 1000/24 : 1000/30;
       if (!lastFrame || stamp-lastFrame >= budget-1) {
-        const direction = document.documentElement.dataset.theme === "dark" ? -1 : 1;
-        if (previous) elapsed += direction * Math.min(.08,(stamp-previous)/1000);
+        if (previous) elapsed += Math.min(.08,(stamp-previous)/1000);
         previous=stamp; lastFrame=stamp;
         hole.material.uniforms.uTime.value=elapsed;
         tokens.material.uniforms.uTime.value=elapsed;
@@ -246,7 +289,7 @@
         renderer.setClearColor(0x000000,1);
         scene=new T.Scene(); camera=new T.OrthographicCamera(-1,1,1,-1,0,2); camera.position.z=1;
         const diskGeometry=new T.PlaneGeometry(2,2);
-        const diskMaterial=new T.ShaderMaterial({vertexShader:holeVertex,fragmentShader:holeFragment,uniforms:{uTime:{value:0},uResolution:{value:[width,height]}},depthTest:false,depthWrite:false,toneMapped:false});
+        const diskMaterial=new T.ShaderMaterial({vertexShader:holeVertex,fragmentShader:holeFragment,uniforms:{uWhite:white,uTime:{value:0},uResolution:{value:[width,height]}},depthTest:false,depthWrite:false,toneMapped:false});
         geometries.push(diskGeometry); materials.push(diskMaterial);
         hole=new T.Mesh(diskGeometry,diskMaterial); scene.add(hole);
         const count=host.getBoundingClientRect().width<600 ? 210 : 420;
@@ -262,7 +305,7 @@
         geometry.setAttribute("aAngle",new T.BufferAttribute(angle,1));
         geometry.setAttribute("aSpeed",new T.BufferAttribute(speed,1));
         geometry.setAttribute("aColor",new T.BufferAttribute(colors,3));
-        const material=new T.ShaderMaterial({vertexShader:tokenVertex,fragmentShader:tokenFragment,uniforms:{uTime:{value:0},uAspect:{value:width/height},uDpr:{value:dpr}},transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false,toneMapped:false});
+        const material=new T.ShaderMaterial({vertexShader:tokenVertex,fragmentShader:tokenFragment,uniforms:{uWhite:white,uTime:{value:0},uAspect:{value:width/height},uDpr:{value:dpr}},transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
         geometries.push(geometry); materials.push(material);
         tokens=new T.Points(geometry,material); tokens.frustumCulled=false; tokens.renderOrder=1; scene.add(tokens);
         canvas.addEventListener("webglcontextlost",contextLost);
@@ -294,6 +337,7 @@
     const detachObserver=new MutationObserver(()=>{if(!host.isConnected) destroy();});
     detachObserver.observe(document.body,{childList:true,subtree:true});
     document.addEventListener("visibilitychange",reconcile);
+    window.addEventListener("th:themechange",changeTheme);
     reduced.addEventListener("change",reconcile);
     if(!resizeObserver) window.addEventListener("resize",resize);
     resize();
@@ -302,6 +346,7 @@
       if(destroyed) return;
       destroyed=true; stop(); observer?.disconnect(); resizeObserver?.disconnect(); detachObserver.disconnect();
       document.removeEventListener("visibilitychange",reconcile); reduced.removeEventListener("change",reconcile);
+      window.removeEventListener("th:themechange",changeTheme);
       window.removeEventListener("resize",resize);
       releaseRenderer(); fallback.remove(); providerLayer.remove(); edge.remove();
       instances.delete(host); host.dataset.motionState="destroyed";

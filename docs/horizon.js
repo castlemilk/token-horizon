@@ -1,5 +1,3 @@
-// A fixed grid of ASCII cells. Project the disk once at each size, then
-// move the bright filaments through the grid at different orbital speeds.
 (() => {
   const canvas = document.querySelector('.horizon canvas');
   const ctx = canvas.getContext('2d');
@@ -11,13 +9,14 @@
   const glow = document.createElement('canvas');
   const ramp = ' ..,:;-~=+/*xzuo%#@';
   const cells = [];
+  const particles = [];
   let white, radius, core;
   let w, h, frame, last, time = 0, visible = true, paused = motion.matches;
 
   // Rasterize each character once so animation never needs text layout.
   function typeset() {
     glyphs.width = w * ramp.length;
-    glyphs.height = h * 2;
+    glyphs.height = h;
     const pen = glyphs.getContext('2d');
     pen.font = `bold ${Math.floor(w * 1.66)}px monospace`;
     pen.textAlign = 'center';
@@ -26,10 +25,8 @@
       const t = i / (ramp.length - 1);
       const bright = `rgb(${48 + 207 * t},${58 + 197 * t},${78 + 177 * t})`;
       const dark = `rgb(${205 - 205 * t},${211 - 211 * t},${222 - 222 * t})`;
-      pen.fillStyle = white ? bright : dark;
-      pen.fillText(ramp[i], w * (i + .5), h / 2);
       pen.fillStyle = white ? dark : bright;
-      pen.fillText(ramp[i], w * (i + .5), h * 1.5);
+      pen.fillText(ramp[i], w * (i + .5), h / 2);
     }
   }
 
@@ -42,22 +39,37 @@
     canvas.height = Math.round(canvas.clientHeight * scale);
     const {width, height} = canvas;
     if (!width || !height) return;
-    white = document.documentElement.dataset.theme === 'dark';
+    white = document.documentElement.dataset.theme === 'light';
     radius = Math.min(height * .302, width * .238);
     w = Math.max(Math.round(5 * scale), Math.round(radius / 23), Math.ceil(width / 320));
     h = Math.round(w * 1.5);
     typeset();
+    cells.length = particles.length = 0;
     const cx = width / 2, cy = height * .53;
     core = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-    core.addColorStop(.65, white ? '#fff' : '#000');
-    core.addColorStop(.78, white ? '#eef4ff' : '#06080c');
-    core.addColorStop(.815, white ? '#c5d9ff' : '#161a24');
-    core.addColorStop(.825, 'transparent');
+    if (white) {
+      core.addColorStop(.635, '#fff');
+      core.addColorStop(.65, '#e3ebfb');
+      core.addColorStop(.666, '#50618470');
+      core.addColorStop(.74, '#6a7b9b25');
+      core.addColorStop(1, '#6a7b9b00');
+      emit();
+    } else {
+      core.addColorStop(.75, '#000');
+      core.addColorStop(.92, '#0b101b');
+      core.addColorStop(1, 'transparent');
+      projectDisk(width, height);
+    }
+    draw();
+  }
+
+  // Project the two lensed images once per size. Only their brightness
+  // and the infalling streams need updating on each frame.
+  function projectDisk(width, height) {
     glow.width = Math.ceil(width / w);
     glow.height = Math.ceil(height / h);
     const haze = glow.getContext('2d');
-    haze.fillStyle = white ? '#d4e2ff' : '#17223b';
-    cells.length = 0;
+    haze.fillStyle = '#6182bd';
     for (let j = 0; j < glow.height; j++) {
       const edge = Math.min(1, (height - j * h) / (.11 * height), j * h / (.11 * height));
       for (let i = 0; i < glow.width; i++) {
@@ -90,18 +102,57 @@
         haze.globalAlpha = Math.min(.25, (light * .14 + rim * .15) * edge);
         haze.fillRect(i, j, 1, 1);
         cells.push({
-          x: i * w, y: j * h, ink: r < .82 ? h : 0, seed, light: light * edge, rim: (rim + star) * edge,
+          x: i * w, y: j * h, seed, light: light * edge, rim: (rim + star) * edge,
           band: front ? z * 5.5 + orbit * 1.35 : arc * 40,
           phase: 6 * angle + distance * .54, speed: front ? 2.7 : 2.1
         });
       }
     }
-    draw();
   }
 
-  // Trace each streak from the rim. The leading glyph travels away from
-  // the white hole, or spirals in and disappears into the black hole.
-  function stream() {
+  // Successive packets share a narrow cone. Uniform azimuth and uniform
+  // cos(inclination) distribute their axes over a sphere, without a disk.
+  function emit() {
+    const count = Math.round(radius / w * 152);
+    for (let i = 0; i < count; i++) {
+      const packet = Math.floor(i / 5);
+      const noise = fraction(Math.sin(i * 31.27) * 43758.55);
+      const mu = 2 * fraction(packet * .754877666) - 1;
+      const angle = packet * 2.39996323 + (noise - .5) * .045;
+      const size = .65 * radius * Math.sqrt(1 - mu * mu);
+      particles.push({
+        dx: size * Math.cos(angle), dy: size * Math.sin(angle),
+        birth: fraction(Math.sin(packet * 34.17) * 45136.21 + i % 5 * .024),
+        ink: .54 + .61 * noise
+      });
+    }
+  }
+
+  function outflow() {
+    const {width, height} = canvas;
+    for (const particle of particles) {
+      // Outgoing radial Schwarzschild geodesic, E=1, L=0. With radius
+      // in horizon units and proper time in Rs/c, dr/dτ = 1/√r.
+      const age = 9 * fraction(particle.birth + time * .26);
+      for (let k = 0; k < 4; k++) {
+        const tau = age - k * .1;
+        if (tau < 0) break;
+        const r = (1 + 1.5 * tau) ** (2 / 3);
+        const dx = particle.dx * r, dy = particle.dy * r;
+        const distance2 = (dx * dx + dy * dy) / (radius * radius);
+        if (distance2 < .65 ** 2) break;
+        const x = width / 2 + dx, y = height * .53 + dy;
+        const edge = Math.min(1, y / (.13 * height), (height - y) / (.13 * height),
+          x / (.08 * width), (width - x) / (.08 * width));
+        const value = particle.ink * (1 - age / 9) * (1 - .22 * k) * edge;
+        const intensity = Math.min(1, value * (.98 + .32 / distance2));
+        const index = Math.floor(intensity * (ramp.length - 1));
+        if (index > 0) ctx.drawImage(glyphs, index * w, 0, w, h, Math.floor(x / w) * w, Math.floor(y / h) * h, w, h);
+      }
+    }
+  }
+
+  function infall() {
     const reach = canvas.width / (2 * radius);
     const count = Math.min(520, Math.round(radius / w * 18));
     for (let i = 0; i < count; i++) {
@@ -109,18 +160,17 @@
       const age = fraction(i * .414214 + time * (.22 + .32 * seed));
       const side = i % 2 ? -1 : 1;
       const spread = 2 * fraction(i * .754878) - 1;
-      const jet = white && i % 5 < 3;
-      const angle = .149 + spread * spread * spread * (white ? .65 : .25);
-      const distance = jet ? 2.3 : Math.min(reach, 1.2 + 4.8 * fraction(i * .819173));
-      for (let k = 0; k < (jet ? 5 : 3); k++) {
-        const p = white ? age - k * .023 : 1 - age + k * .023;
-        if (p < 0 || p > 1) continue;
+      const angle = .149 + spread * spread * spread * .25;
+      const distance = Math.min(reach, 1.2 + 4.8 * fraction(i * .819173));
+      for (let k = 0; k < 3; k++) {
+        const p = 1 - age + k * .023;
+        if (p > 1) continue;
         const r = .88 + distance * p;
-        const a = jet ? -1.07 + .75 * p + spread * (.08 + p * .32) : angle + spread * (.32 / r);
+        const a = angle + spread * (.32 / r);
         const x = canvas.width / 2 + side * radius * r * Math.cos(a);
         const y = canvas.height * .53 + side * radius * r * Math.sin(a);
         const edge = Math.min(1, y / (.12 * canvas.height), (canvas.height - y) / (.12 * canvas.height));
-        const intensity = (1 - p) * (1 - k * .19) * (.55 + seed * .45) * edge * (jet ? 1.45 : 1);
+        const intensity = (1 - p) * (1 - k * .19) * (.55 + seed * .45) * edge;
         const index = Math.floor(Math.min(1, intensity) * (ramp.length - 1));
         if (index > 0) ctx.drawImage(glyphs, index * w, 0, w, h, Math.floor(x / w) * w, Math.floor(y / h) * h, w, h);
       }
@@ -132,18 +182,24 @@
     const cx = canvas.width / 2, cy = canvas.height * .53;
     ctx.fillStyle = core;
     ctx.fillRect(cx - radius, cy - radius, 2 * radius, 2 * radius);
+    if (white) {
+      outflow();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * .642, 0, 2 * Math.PI);
+      ctx.fill();
+      return;
+    }
     ctx.drawImage(glow, 0, 0, w * glow.width, h * glow.height);
-    const phase = white ? time : -time;
     for (const c of cells) {
-      const p = c.phase - phase * c.speed;
-      const waves = .8 + .28 * Math.sin(c.band + p) + .21 * Math.sin(2.3 * c.band + 2 * p + .8 * phase)
+      const p = c.phase + time * c.speed;
+      const waves = .8 + .28 * Math.sin(c.band + p) + .21 * Math.sin(2.3 * c.band + 2 * p - .8 * time)
         + .17 * Math.cos(3 * p - c.band);
       const value = Math.max(c.rim, c.light * (waves + .38 * (c.seed - .5)));
       const brightness = Math.min(value, 1 - .15 * c.seed);
       const index = Math.min(ramp.length - 1, Math.floor(brightness * ramp.length + c.seed));
-      if (index > 0) ctx.drawImage(glyphs, index * w, c.ink, w, h, c.x, c.y, w, h);
+      if (index > 0) ctx.drawImage(glyphs, index * w, 0, w, h, c.x, c.y, w, h);
     }
-    stream();
+    infall();
   }
 
   function tick(now) {

@@ -13,7 +13,9 @@ body[data-surface=login] .filters,body[data-surface=login] .toolbar{display:none
 .auth-form-brand{display:flex;gap:10px;align-items:center;font-weight:650;font-size:18px;letter-spacing:-.6px;margin:0 0 45px}
 .auth-form-brand .auth-horizon-mark:after{background:#F3F5EF}
 .auth-orbit-stage{display:grid;place-items:center;position:relative;min-width:0;min-height:280px;flex:1;margin:20px -32px}
-.auth-orbit-stage:before{content:"";position:absolute;width:80%;aspect-ratio:1;border:1px solid #405C4538;border-radius:50%;transform:rotate(-18deg) scaleY(.6);pointer-events:none}
+html[data-theme="light"] .auth-orbit-stage .bh-art{background:radial-gradient(circle closest-side,white 29%,transparent 34%)}
+html[data-theme="dark"] .auth-orbit-stage .bh-art{background:radial-gradient(circle closest-side,black 69%,transparent 78%)}
+html[data-theme="dark"] .auth-orbit-stage:before{content:"";position:absolute;width:80%;aspect-ratio:1;border:1px solid #405C4538;border-radius:50%;transform:rotate(-18deg) scaleY(.6);pointer-events:none}
 .auth-shell .bh-art,.signin-modal .bh-art{font-size:8.1px;line-height:1.08;color:var(--th-muted);text-shadow:none;position:relative;z-index:1;max-width:100%;font-family:var(--mono);letter-spacing:0}
 .auth-shell .bh-art .bh-tok,.signin-modal .bh-art .bh-tok{color:var(--th-text);text-shadow:none}
 .auth-shell .bh-art{font-size:11px}

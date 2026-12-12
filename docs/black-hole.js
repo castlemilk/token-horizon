@@ -17,7 +17,7 @@ export function createBlackHole(opts = {}) {
   const TOK_VAR = opts.tokSigma2 ?? 0.018;         // token stream width
 
   const light = new Array(W * H);
-  let built = false, el = null, raf = 0, pending = 0, lastNow = 0, time = 4.2, running = false;
+  let builtTheme = null, el = null, raf = 0, pending = 0, lastNow = 0, time = 4.2, running = false;
 
   const fract = v => v - Math.floor(v);
   const smoothstep = (a, b, x) => {
@@ -32,6 +32,8 @@ export function createBlackHole(opts = {}) {
   /// Trace every screen cell once. Stores, per cell, the disk-plane
   /// crossings (radius + angle of each lensed image) and a background star.
   function buildLightMap() {
+    const white = document.documentElement.dataset.theme === "light";
+    if (builtTheme === white) return;
     const started = performance.now();
     const dl = Math.hypot(CAM_Y, CAM_Z);
     const vy0 = -CAM_Y / dl, vz0 = -CAM_Z / dl;
@@ -39,6 +41,20 @@ export function createBlackHole(opts = {}) {
       for (let i = 0; i < W; i++) {
         let px = (i + 0.5 - W / 2) * DX;
         let py = (H / 2 - 0.5 - j) * DY + CAM_Y;
+        if (white) {
+          // Invert r(τ) for the character grid. Each stream brightens when
+          // the packet emitted at time − travel reaches this cell.
+          const y = py - CAM_Y;
+          const r = Math.hypot(px, y) / 1.8;
+          const angle = Math.atan2(y, px);
+          const travel = (r ** 1.5 - 1) * (2 / 3);
+          const seed = fract(Math.sin(Math.floor(angle * 24) * 71.93) * 43758.55);
+          light[j * W + i] = {
+            phase: seed + travel * .72,
+            strength: r < 1 ? 0 : (.55 + .85 * seed) / r * (1 - smoothstep(2, 4.3, r))
+          };
+          continue;
+        }
         let pz = CAM_Z;
         let vx = 0, vy = vy0, vz = vz0;
         let cx = py * vz - pz * vy, cy = -px * vz, cz = px * vy;
@@ -48,10 +64,7 @@ export function createBlackHole(opts = {}) {
         for (let s = 0; s < MAXSTEP; s++) {
           const r2 = px * px + py * py + pz * pz;
           const r = Math.sqrt(r2);
-          if (r < RS) {
-            if (W >= 40 && !crossings.length) bg = 1;
-            break;
-          }
+          if (r < RS) break;
           if (s > 0 && r > 16 && (px * vx + py * vy + pz * vz) > 0) {
             if (STARS) {
               const sn = fract(Math.sin(Math.round(vx * 57) * 12.9898 + Math.round(vy * 57) * 78.233) * 43758.5453);
@@ -83,7 +96,7 @@ export function createBlackHole(opts = {}) {
         light[j * W + i] = { c: crossings, bg };
       }
     }
-    built = true;
+    builtTheme = white;
     if (W >= 40) window.__bhBuildMs = Math.round(performance.now() - started);
   }
 
@@ -107,10 +120,16 @@ export function createBlackHole(opts = {}) {
     for (let j = 0; j < H; j++) {
       for (let i = 0; i < W; i++) {
         const cell = light[j * W + i];
-        let b = cell.bg, tok = b === 1;
-        for (let k = 0; k < cell.c.length; k += 2) {
-          const [d, tk] = disk(cell.c[k], cell.c[k + 1], time);
-          if (d > b) { b = d; tok = tk > 0.5; }
+        let b = cell.bg, tok = false;
+        if (cell.c) {
+          for (let k = 0; k < cell.c.length; k += 2) {
+            const [d, tk] = disk(cell.c[k], cell.c[k + 1], -time);
+            if (d > b) { b = d; tok = tk > 0.5; }
+          }
+        } else {
+          const pulse = Math.cos(TAU * (cell.phase - time));
+          b = cell.strength * (.16 + .92 * Math.max(0, pulse));
+          tok = b > .52;
         }
         const idx = Math.max(0, Math.min(RAMP.length - 1, Math.floor(b * (RAMP.length - 1) + [0, 0.5, 0.75, 0.25][(i % 2) + (j % 2) * 2])));
         const ch = RAMP[idx];
@@ -123,12 +142,20 @@ export function createBlackHole(opts = {}) {
 
   function frame(now) {
     if (!running) return;
-    if (!el || !el.isConnected) { running = false; el = null; return; }
+    if (!el || !el.isConnected) {
+      window.removeEventListener("th:themechange", changeTheme);
+      running = false; el = null; return;
+    }
     raf = requestAnimationFrame(frame);
     if (now - lastNow < FRAME_MS) return;
-    const outward = document.documentElement.dataset.theme === "dark";
-    if (lastNow) time += (outward ? 1 : -1) * Math.min(0.12, (now - lastNow) / 1000);
+    if (lastNow) time += Math.min(0.12, (now - lastNow) / 1000);
     lastNow = now;
+    draw();
+  }
+
+  function changeTheme() {
+    if (!el) return;
+    buildLightMap();
     draw();
   }
 
@@ -147,15 +174,16 @@ export function createBlackHole(opts = {}) {
       el = target;
       const go = () => {
         if (!el) return;
-        if (!built) buildLightMap();
+        buildLightMap();
+        window.addEventListener("th:themechange", changeTheme);
         run(startOpts.animate !== false);
       };
-      if (built) return go();
+      if (builtTheme !== null) return go();
       if (startOpts.defer === 0) return go();
       pending = setTimeout(() => { pending = 0; go(); }, startOpts.defer ?? 24);
     },
     resume() {
-      if (!el || !built || running || reduceMotion()) return;
+      if (!el || builtTheme === null || running || reduceMotion()) return;
       running = true;
       lastNow = 0;
       raf = requestAnimationFrame(frame);
@@ -167,9 +195,10 @@ export function createBlackHole(opts = {}) {
     },
     stop() {
       this.pause();
+      window.removeEventListener("th:themechange", changeTheme);
       if (pending) { clearTimeout(pending); pending = 0; }
       el = null;
     },
-    get ready() { return built; }
+    get ready() { return builtTheme !== null; }
   };
 }

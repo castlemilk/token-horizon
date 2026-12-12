@@ -246,17 +246,37 @@ try {
       const bounds = await canvas.boundingBox();
       const toggle = page.locator('.th-theme-toggle:visible');
       if (await toggle.getAttribute('data-theme') !== 'light') await toggle.click();
-      const black = await core();
-      assert(black !== null && black < 50, 'Light mode has a black center');
+      // A disk concentrates ink on the horizontal axis. Sample a full
+      // annulus outside the rim so a palette-only inversion fails here.
+      const wings = () => canvas.evaluate(el => {
+        const { width, height } = el;
+        const data = el.getContext('2d').getImageData(0, 0, width, height).data;
+        let horizontal = 0, vertical = 0;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            const dx = x - width / 2, dy = y - height * .53;
+            const r = Math.hypot(dx, dy) / width;
+            if (r < .31 || r > .42 || data[(y * width + x) * 4 + 3] < 60) continue;
+            if (Math.abs(dx) > Math.abs(dy)) horizontal++;
+            else vertical++;
+          }
+        }
+        return { horizontal, vertical };
+      });
+      assert.equal(await core(), 255, 'Light mode has a white center');
+      const light = await wings();
+      assert(light.vertical > 0 && light.horizontal < 2 * light.vertical, 'White hole ejects matter above and below without a disk');
       assert.equal(await page.locator('.hero').evaluate(el => getComputedStyle(el).backgroundColor === getComputedStyle(document.body).backgroundColor), true);
       await toggle.click();
-      assert(await core() > 225, 'Dark mode has a luminous center');
-      const white = await frame();
+      assert.equal(await core(), 0, 'Dark mode has a black center');
+      const dark = await wings();
+      assert(dark.horizontal > 2 * dark.vertical, 'Black hole retains its accretion disk');
+      const black = await frame();
       await settled(page);
-      assert.equal(await frame() === white, true, 'Theme changes respect reduced motion');
+      assert.equal(await frame() === black, true, 'Theme changes respect reduced motion');
       assert.deepEqual(await canvas.boundingBox(), bounds);
       await toggle.click();
-      assert.equal(await core(), black);
+      assert.equal(await core(), 255);
       const still = await frame();
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.waitForFunction(s => document.querySelector('.hero canvas').toDataURL() !== s, still);
@@ -265,11 +285,11 @@ try {
       await settled(page);
       assert.equal(await frame() === paused, true, 'Pause holds the current frame');
       await toggle.click();
-      const pausedWhite = await frame();
+      const pausedBlack = await frame();
       await settled(page);
-      assert.equal(await frame() === pausedWhite, true, 'Manual pause survives a theme change');
+      assert.equal(await frame() === pausedBlack, true, 'Manual pause survives a theme change');
       await play.click();
-      await page.waitForFunction(s => document.querySelector('.hero canvas').toDataURL() !== s, pausedWhite);
+      await page.waitForFunction(s => document.querySelector('.hero canvas').toDataURL() !== s, pausedBlack);
     } finally { await f.close(); }
   }
 

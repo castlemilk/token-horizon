@@ -1,4 +1,4 @@
-import { createBlackHole } from './black-hole.js?v=1';
+import { createBlackHole } from './black-hole.js?v=2';
 const body = document.body, status = document.querySelector('#status');
 const desktopForm = document.querySelector('#desktop-form');
 const desktop = Boolean(desktopForm), desktopId = body.dataset.desktopId || '';
