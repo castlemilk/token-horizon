@@ -4339,6 +4339,27 @@ function mxPassesCaps(m) {
   }
   return true;
 }
+// Match versions as whole tokens. "Astra 6.3" and "6.3 Astra" name the same release.
+function mxWords(text) {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+(?:\.\d+)*/gu) || [];
+}
+function mxSearch(list, q, sorted) {
+  const terms = mxWords(q);
+  if (terms.length) {
+    const exact = list.filter(m => {
+      const words = mxWords(m.name + " " + m.id + " " + m.providerName);
+      return terms.every(term => words.includes(term));
+    });
+    if (exact.length || terms.some(term => term.includes("."))) {
+      return sorted ? exact : exact.sort(mxSorter("newest"));
+    }
+  }
+  const fuse = q.length >= 2 ? mxFuse() : null;
+  if (!fuse) return list.filter(m => m._hay.includes(q));
+  const hits = fuse.search(q).map(hit => hit.item);
+  const allowed = new Set(sorted ? hits : list);
+  return (sorted ? list : hits).filter(m => allowed.has(m));
+}
 function mxFuse() {
   const mx = mxState();
   if (mx.fuseReady) return mx.fuse;
@@ -4371,16 +4392,15 @@ function mxValueIndex(m) {
   if (cost == null || !(m.perfScore > 0)) return 0;
   return m.perfScore / Math.pow(Math.max(0.02, cost) + 0.15, 0.65);
 }
-function mxSorter() {
+function mxSorter(key = mxState().sort) {
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
-  const key = mxState().sort;
   if (MX_TESTS[key]) return (a,b) => ((mxScore(b,key) ?? -1) - (mxScore(a,key) ?? -1)) || byName(a,b);
   if (MX_DETAILS[key]) return (a,b) => (b[MX_DETAILS[key]] || 0) - (a[MX_DETAILS[key]] || 0) || byName(a,b);
   if (MX_PRICES[key]) return (a,b) => (mxModelRate(a,MX_PRICES[key]) ?? Infinity) - (mxModelRate(b,MX_PRICES[key]) ?? Infinity) || byName(a,b);
   switch (key) {
     case "newest":
     case "oldest": {
-      const direction = mxState().sort === "newest" ? -1 : 1;
+      const direction = key === "newest" ? -1 : 1;
       return (a, b) => (a._released == null) - (b._released == null)
         || direction * (a._released - b._released)
         || (b.hostCount || 0) - (a.hostCount || 0) || byName(a, b);
@@ -4404,26 +4424,9 @@ function mxCompute(keepScroll) {
   const baseSet = mx.primarySet;
   let list = mxSortedRows().filter(m =>
     (!mx.primary || !baseSet || baseSet.has(m.id))
-    && (mx.mode !== "scores" || mxHasBench(m))
     && (!mx.planFilter || mxInPlan(m, mx.planFilter))
     && mxPassesScope(m) && mxPassesProvider(m) && mxPassesCaps(m));
-  if (q) {
-    const fuse = q.length >= 2 ? mxFuse() : null;
-    if (fuse) {
-      const allowed = new Set(list.map(m => m.id));
-      const hits = fuse.search(q).filter(h => allowed.has(h.item.id)).map(h => h.item);
-      if (hasColumnSort) {
-        // Explicit column sort wins; the query only narrows the set.
-        const hitIds = new Set(hits.map(m => m.id));
-        list = list.filter(m => hitIds.has(m.id));
-      } else {
-        // Relevance order is the sort order while searching.
-        list = hits;
-      }
-    } else {
-      list = list.filter(m => m._hay.includes(q));
-    }
-  }
+  if (q) list = mxSearch(list, q, hasColumnSort);
   if (!q && mx.sort === "relevance") mx.sort = "newest";
   if (!hasColumnSort && mx.sort !== "relevance") {
     list.sort(mxSorter());
@@ -4431,8 +4434,12 @@ function mxCompute(keepScroll) {
   const test = mx.tableSort[0]?.id || mx.sort;
   if (MX_TESTS[test]) {
     // Sort within each group. Neither missing nor estimated results can lead.
-    const group = m => mxScore(m,test) == null ? 2 : mxEstimated(m,test) ? 1 : 0;
-    list.sort((a,b) => group(a) - group(b));
+    const group = m => {
+      if (mxScore(m,test) == null) return mxHasBench(m) ? 2 : 3;
+      return mxEstimated(m,test) ? 1 : 0;
+    };
+    const newest = mxSorter("newest");
+    list.sort((a,b) => group(a) - group(b) || (mxScore(a,test) == null ? newest(a,b) : 0));
   }
   mx.leaders = mxLeaders(list);
   mx.filtered = list;
@@ -4450,7 +4457,6 @@ function mxCounts() {
   if (mx.counts) return mx.counts;
   const counts = { all: 0, active: 0, cloud: 0, local: 0, free: 0 };
   for (const m of mxBase()) {
-    if (mx.mode === "scores" && !mxHasBench(m)) continue;
     counts.all++;
     if (mxUsageFor(m)) counts.active++;
     if (m.isLocal) counts.local++; else counts.cloud++;
@@ -4541,6 +4547,9 @@ function mxUpdateBar() {
   mxSyncChips();
   const run = $("#mx-run-status");
   if (run) {
+    const unavailable = mx.filtered.length > 0 && !mx.filtered.some(mxHasBench) && mx.runs !== "pending";
+    $("#mx-score-key").hidden = unavailable;
+    $("#mx-no-scores").hidden = !unavailable;
     run.hidden = !mxColumns().includes("horizon");
     run.innerHTML = mx.runs === "ready" ? '<a href="./benchmarks/">Horizon report ↗</a>' :
       mx.runs === "pending" ? "Loading Horizon…" : "Horizon unavailable";
@@ -4606,7 +4615,7 @@ function mxShellHtml() {
       ${mx.planFilter ? `<button class="mx-chip active" type="button" data-plan-clear="1" aria-label="Remove ${esc(mxPlanName(mx.planFilter))} filter">${esc(mxPlanName(mx.planFilter))} ×</button>` : ""}
       </aside>
       <section class="mx-results" aria-label="Model catalog">
-        <div class="catalog-summary"><span id="mx-shown" role="status"></span><span id="mx-legend" hidden><span class="mx-lead">★</span> Top reported <span>≈ Estimate</span> <span id="mx-run-status"></span></span><span id="mx-units">USD per 1M tokens</span></div>
+        <div class="catalog-summary"><span id="mx-shown" role="status"></span><span id="mx-legend" hidden><span id="mx-score-key"><span class="mx-lead">★</span> Top reported <span>≈ Estimate</span></span><span id="mx-no-scores" hidden>— No scores for these models</span><span id="mx-run-status"></span></span><span id="mx-units">USD per 1M tokens</span></div>
         <div class="mx-panel" style="--mx-row-h:${MX_ROW_HEIGHT}px"><div class="mx-scroll" id="mx-scroll" tabindex="0" role="region" aria-label="Model catalog columns"><div class="mx-sheet"><div class="mx-head-row" id="mx-head"></div><div class="mx-spacer" id="mx-spacer" role="listbox" aria-label="Models"><div class="mx-rows" id="mx-rows"></div></div></div></div></div>${state.flatModels ? "" : `<details class="community-extra"><summary>Benchmarked picks</summary><div class="mx-picks" id="mx-picks"></div></details>`}</section></div></div>`;
 }
 

@@ -128,7 +128,7 @@ const MX_MODELS = [
     const lcb = isLocal ? null : Math.round((80 - i * 0.6) * 10) / 10;
     return {
       id: `${provider}/model-${i}`,
-      name: `${providerName} Test ${i}`,
+      name: i === 5 ? "Local Nova 6.3" : `${providerName} Test ${i}`,
       stem: i < 2 ? '4' : undefined,
       provider, providerName,
       releaseDate: ['2025-02-12', '2026-01-15', '2099-01-01', '2026-02-31'][i],
@@ -1028,7 +1028,7 @@ async function run() {
   } finally {
     await page.evaluate(() => { window.__releaseModelSearch(); delete window.__releaseModelSearch; });
   }
-  // Fuzzy search narrows via the vendored Fuse index after the commit.
+  // Search applies only after the debounced input commits.
   await waitForModelSearch(page, 'deepseek test 3');
   const search = await page.evaluate(() => ({ n: state.mx.filtered.length, shown: `${state.mx.filtered.length} of ${state.mx.models.length}` }));
   if (search.n === 0 || search.n >= 72) throw new Error(`Search did not narrow: ${JSON.stringify(search)}`);
@@ -1198,9 +1198,10 @@ async function run() {
   await checkScore(scores.first().locator('[data-score=swe] .mx-lead'), '★ 86.0%');
   const benchmarkOrder = () => page.evaluate(() => mxState().filtered.map(m => m.benchmarks));
   const ranked = await benchmarkOrder();
-  assert.equal(ranked.length, MX_MODELS.filter(m => m.benchmarks).length - 1,
+  assert.equal(ranked.length, flat.total, 'Showing benchmarks must keep unscored models');
+  assert.equal(ranked.filter(Boolean).length, MX_MODELS.filter(m => m.benchmarks).length - 1,
     'Collapse the two Opus offers but keep unrelated publishers with the same version number');
-  assert.equal(ranked.at(-1).swe, undefined, 'A single LiveCodeBench score must not count as SWE-bench');
+  assert.equal(ranked.filter(Boolean).at(-1).swe, undefined, 'A single LiveCodeBench score must not count as SWE-bench');
   await page.click('#mx-head [data-col=aime]');
   assert.equal(await page.inputValue('#mx-sort'), 'aime');
   const math = await benchmarkOrder();
@@ -1209,7 +1210,19 @@ async function run() {
   await checkScore(scores.nth(3).locator('[data-score=aime] .mx-estimate'), '≈99.0%');
   await page.locator('#mx-head [data-col=aime]').press('Enter');
   assert.equal((await benchmarkOrder())[0].aime, 0);
-  assert.equal((await benchmarkOrder()).at(-1).aime, undefined);
+  assert.equal((await benchmarkOrder()).filter(Boolean).at(-1).aime, undefined);
+  for (const query of ['Nova 6.3', '6.3 Nova']) {
+    await page.fill('#mx-q', query);
+    await waitForModelSearch(page, query);
+    assert.equal(await scores.count(), 1);
+    assert.equal(await scores.first().getAttribute('data-mx-id'), 'local/model-5');
+    assert.deepEqual(await scores.locator('[data-score]').allTextContents(), Array(5).fill('—'));
+  }
+  await page.fill('#mx-q', 'Nova 6.4');
+  await waitForModelSearch(page, 'Nova 6.4');
+  assert.equal(await scores.count(), 0, 'Do not substitute another release');
+  await page.fill('#mx-q', '');
+  await waitForModelSearch(page, '');
   await page.click('#mx-evals');
   await page.click('#mx-columns');
   await page.locator('[data-field=gpqa]').check();
