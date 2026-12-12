@@ -275,14 +275,10 @@ html[data-theme] body .tw-meter { background: var(--th-surface-3); }
 /* Landing page keeps physical product screens dark while its surrounding live
    content, install options, previews and dialog follow the selected mode. */
 html[data-theme] body.landing { --green: var(--th-accent); --dark: #121714; --mint: #b6f2cf; }
-html[data-theme] body.landing :is(.site-header, .desktop-section, .terminal) { color: #f3f4ef; }
+html[data-theme] body.landing :is(.site-header, .terminal) { color: #f3f4ef; }
 html[data-theme] body.landing .menu-toggle { color: #f3f4ef; }
 html[data-theme] body.landing :is(.mint, .nav-install) { color: #121714; }
-html[data-theme] body.landing .hero-actions .dark { background: var(--th-accent); color: var(--th-accent-ink); }
-html[data-theme] body.landing :is(.preview-table, .installer-line, #demo-dialog) { background: var(--th-surface); color: var(--th-text); border-color: var(--th-rule); }
-html[data-theme] body.landing .scene-select button:hover { background: var(--th-hover); color: var(--th-text); }
-html[data-theme] body.landing .scene-select button[aria-pressed="true"] { background: var(--th-accent); color: var(--th-accent-ink); }
-html[data-theme] body.landing .detail-dialog-bottom button { background: var(--th-accent); color: var(--th-accent-ink); }
+html[data-theme] body.landing .installer-line { background: var(--th-surface); color: var(--th-text); border-color: var(--th-rule); }
 
 /* Worker-generated connector: the left universe stays dark; the permission,
    identity and grant panels follow the user's site preference. */

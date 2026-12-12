@@ -129,6 +129,8 @@ const MX_MODELS = [
       id: `${provider}/model-${i}`,
       name: `${providerName} Test ${i}`,
       provider, providerName,
+      // Independent metered offer. The flagship is covered by a subscription.
+      ...(i === 1 ? { priceFrom: 0.12, priceFromProvider: 'openrouter', listingCount: 2 } : {}),
       category: isLocal ? 'local' : (i < 12 ? 'frontier' : 'balanced'),
       contextK: 128 * (1 + (i % 8)),
       isLocal,
@@ -364,7 +366,7 @@ async function verifyProviderFailure(browser) {
     assert.equal(await page.locator('#catalog-intro h1').textContent(), 'AI model providers');
     allowed = true;
     await page.click('#mx-retry');
-    await page.getByRole('heading', { name: 'Provider Usage Breakdown' }).waitFor();
+    await page.getByRole('heading', { name: 'Provider usage', exact: true }).waitFor();
     assert.equal(await page.locator('#mx-load-error, #catalog-intro').count(), 0);
   } finally { await context.close(); }
 }
@@ -1170,7 +1172,7 @@ async function run() {
     activeNav: [...document.querySelectorAll('#nav .nav-item.active')].map(e => e.textContent.trim()),
     navItems: [...document.querySelectorAll('#nav .nav-item')].map(e => e.textContent.trim())
   }));
-  if (!flat.flat || !flat.title.includes('Find your next model') || flat.sidebarVisible || flat.topbarVisible) {
+  if (!flat.flat || flat.title !== 'Models' || flat.sidebarVisible || flat.topbarVisible) {
     throw new Error(`Flat shell wrong: ${JSON.stringify(flat)}`);
   }
   if (flat.tabs !== 4 || flat.picks || flat.scopes !== 1 || flat.caps !== 1) throw new Error(`Flat page still renders explorer chrome: ${JSON.stringify(flat)}`);
@@ -1235,7 +1237,7 @@ async function run() {
     name: document.querySelector('.mx-plan-name')?.textContent,
     tabs: [...document.querySelectorAll('[data-models-tab]')].map(t => t.textContent.trim())
   }));
-  if (!/Subscription Plans/.test(planView.title) || planView.cards < 1 || planView.tiers < 2) {
+  if (!/Subscription plans/.test(planView.title) || planView.cards < 1 || planView.tiers < 2) {
     throw new Error(`Plans view wrong: ${JSON.stringify(planView)}`);
   }
   if (!planView.tabs.includes('Plans')) throw new Error('Plans tab missing');
@@ -1251,10 +1253,17 @@ async function run() {
   if (planFilter.filter !== 'github-copilot' || !planFilter.total || !planFilter.all || !planFilter.chip.includes('GitHub Copilot')) {
     throw new Error(`Plan filter wrong: ${JSON.stringify(planFilter)}`);
   }
-  // Plan tag opens plans from a row; drawer shows the plan notice.
+  // The plan label opens the same model-specific drawer as the rest of the row.
   const planTag = await page.$('#mx-rows .mx-row .mx-tag.plan');
   if (!planTag) throw new Error('Plan tag missing on covered rows');
-  await page.locator('#mx-rows .mx-row').first().click();
+  if (await page.locator('#mx-rows .mx-row .mx-keep').count()) throw new Error('Plan rows include token prices');
+  const values = await page.evaluate(() => {
+    const rated = { perfScore: 80, blendedNetCost: 2 };
+    return [rated, { ...rated, plan: 'subscription' }, { ...rated, priceKnown: false },
+      { perfScore: 80 }, { ...rated, isLocal: true }].map(mxValueIndex);
+  });
+  if (!(values[0] > 0) || values.slice(1).some(v => v !== 0)) throw new Error('Value sort assumed a missing API rate');
+  await planTag.click();
   await page.waitForSelector('#mx-drawer.open');
   const drawerPlan = await page.evaluate(() => (document.querySelector('#mx-drawer')?.textContent || '').includes('Included in'));
   if (!drawerPlan) throw new Error('Drawer plan notice missing');
@@ -1268,10 +1277,10 @@ async function run() {
   await page.waitForSelector('.mx-plan-card', { timeout: 15000 });
   const flatPlans = await page.evaluate(() => ({
     cards: document.querySelectorAll('.mx-plan-card').length,
-    back: Boolean(document.getElementById('mx-back-models'))
+    back: Boolean(document.querySelector('[data-models-tab=explorer]'))
   }));
   if (!flatPlans.cards || !flatPlans.back) throw new Error(`Flat plans view wrong: ${JSON.stringify(flatPlans)}`);
-  await page.click('#mx-back-models');
+  await page.click('[data-models-tab=explorer]');
   await page.waitForSelector('#mx-rows .mx-row', { timeout: 15000 });
   console.log(`   plans=${planView.cards} tiers=${planView.tiers} filter=${planFilter.total} models · flat toggle ok`);
 
@@ -1286,12 +1295,14 @@ async function run() {
     listers: document.querySelectorAll('.mx-user-row').length,
     headers: [...document.querySelectorAll('#mx-cheap-head th')].map(e => e.dataset.cheapSort)
   }));
-  if (!/Cheapest Inference/.test(cheap.title) || !cheap.rows || cheap.listers < 1) {
+  if (!/Lowest input prices/.test(cheap.title) || !cheap.rows || cheap.listers < 1) {
     throw new Error(`Cheapest view wrong: ${JSON.stringify(cheap)}`);
   }
   if (!cheap.headers.includes('bestIn') || !cheap.headers.includes('savings')) {
     throw new Error(`Cheapest headers missing: ${JSON.stringify(cheap.headers)}`);
   }
+  const alternate = await page.locator('.mx-cheap-table tr[data-cheap-id$="/model-1"] td').allTextContents();
+  if (alternate[1] !== '$0.12' || alternate[2] !== '—') throw new Error('Cheapest must never mix two providers’ rates');
   // Header click re-sorts without losing the view.
   await page.click('#mx-cheap-head th[data-cheap-sort="bestIn"]');
   await page.waitForTimeout(250);
@@ -1332,6 +1343,11 @@ async function run() {
   for (let i=0;i<4;i++) await page.locator('.mx-compare-check').nth(i).check();
   await page.locator('.mx-compare-check').nth(4).click();
   if (await page.locator('.mx-compare-check:checked').count() !== 4) throw new Error('Comparison exceeded four models');
+  await page.click('[data-models-tab="plans"]');
+  await page.waitForSelector('[data-models-tab="plans"][aria-selected="true"]');
+  if (await page.locator('#mx-compare-tray').count()) throw new Error('Comparison tray obscures plans');
+  await page.click('[data-models-tab="explorer"]');
+  await page.waitForSelector('#mx-compare-tray');
   await page.fill('#mx-q','no-such-model-xxzz');
   await waitForModelSearch(page, 'no-such-model-xxzz');
   if (await page.locator('[data-uncompare]').count() !== 4) throw new Error('Search cleared model selections');

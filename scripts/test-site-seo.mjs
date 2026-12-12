@@ -385,7 +385,7 @@ test('AI discovery leads to crawlable public MCP instructions and keeps private 
 test('direct or reseller price comparisons retain the output of the selected offer', async () => {
   const { runInNewContext } = await import('node:vm');
   const html = files.get('leaderboard.html');
-  const functions = ['mxRate', 'mxCostText', 'mxPriceKnown', 'mxCheapest', 'mxCheapestRows'];
+  const functions = ['mxRate', 'mxCostText', 'mxPlan', 'mxPriceKnown', 'mxCheapest', 'mxCheapestRows'];
   const source = functions.map(name => html.match(new RegExp('^function ' + name + '\\([^]*?^}', 'm'))[0]).join('\n');
   const model = { id: 'lab/example', provider: 'lab', priceKnown: true, inputPerM: 3, outputPerM: 15,
     priceFrom: 1, priceFromProvider: 'reseller' };

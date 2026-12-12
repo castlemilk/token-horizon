@@ -3,7 +3,7 @@
    this file supplies the shared type, semantic palette, geometry, and focus language. */
 @font-face {
   font-family: "Hubot Sans";
-  src: url("./fonts/HubotSansVF-Regular.ttf") format("truetype");
+  src: url("./fonts/HubotSansVF-Regular.woff2") format("woff2");
   font-weight: 200 900;
   font-stretch: 80% 120%;
   font-display: swap;
@@ -14,6 +14,14 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
+}
+/* Common measurements load only the Latin glyphs. Keep the full face for other scripts. */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/JetBrainsMono-Regular-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-21FF, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 :root {
   --th-mineral: #f3f4ef;
@@ -144,21 +152,21 @@ body[data-mode] header { gap: 24px; }
   body[data-mode] header > nav a { white-space: nowrap; }
 }
 @media (max-width: 480px) {
-  :is(body.landing .site-header .brand, body.editorial .nav .brand, body[data-mode] header .brand) {
+  :is(body.editorial .nav .brand, body[data-mode] header .brand) {
     display: inline-flex; align-items: center; justify-content: center;
     width: 44px; min-width: 44px; height: 44px; flex: none; gap: 0;
   }
-  :is(body.landing .site-header, body.editorial .nav, body[data-mode] header) .th-nav-brand-name {
+  :is(body.editorial .nav, body[data-mode] header) .th-nav-brand-name {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
     overflow: hidden; clip: rect(0,0,0,0); clip-path: inset(50%); white-space: nowrap;
   }
-  body.landing .site-header .nav-wrap .brand::before,
   body.editorial .nav .brand::before { width: 24px; height: 24px; margin: 0; vertical-align: 0; }
   body.landing .nav-wrap { gap: 8px; padding-inline: 16px; }
-  body.landing .nav-wrap .brand { font-size: 20px; }
+  body.landing .nav-wrap .brand { font-size: clamp(14px, 4.1vw, 20px); min-height: 44px; display: inline-flex; align-items: center; }
   body.landing .nav-wrap .brand::before { width: 19px; height: 19px; margin-right: 7px; vertical-align: -4px; }
   body.landing .menu-toggle { width: 40px; height: 40px; padding: 0; justify-content: center; font-size: 0; }
-  body.landing .menu-toggle span { font-size: 22px; line-height: 1; }
+  body.landing .menu-toggle span { width: 18px; height: 9px; border-block: 1px solid; }
+  body.landing .menu-toggle[aria-expanded="true"] span { height: 1px; border-bottom: 0; }
 }
 @media (max-width: 380px) {
   body.discovery .discovery-header { gap: 8px; padding-inline: 16px; }
@@ -196,6 +204,10 @@ body>.th-action-tooltip>strong { display:block; font-size:14px; font-weight:650;
 body>.th-action-tooltip>span { display:block; color:inherit; }
 @media(prefers-reduced-motion:reduce) { .th-icon-action { transition:none; } }
 
+@media (max-width: 370px) {
+  body.landing .site-header .nav-wrap .brand { width: 44px; justify-content: center; }
+  body.landing .site-header .th-nav-brand-name { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+}
 /* Landing page */
 body.landing {
   --bg: var(--th-mineral);
@@ -243,47 +255,15 @@ body.discovery .discovery-brand::before {
   vertical-align: -5px;
 }
 body.landing .hero h1 {
-  font-weight: 650;
-  letter-spacing: -.055em;
-}
-body.landing .hero-actions .button,
-body.landing .nav-install {
-  border-radius: 6px;
-}
-body.landing .hero-actions .dark {
-  background: var(--th-graphite);
-  color: var(--th-mineral);
-}
-body.landing .hero-actions .dark:hover {
-  background: var(--th-forest);
-}
-body.landing .text-link,
-body.landing .section a {
-  text-decoration-thickness: 1px;
-}
-body.landing .device-screen,
-body.landing .expanded-display {
-  background-image: url("./assets/landing/event-horizon.webp");
-  background-position: center;
-}
-body.landing .demo-surface,
-body.landing .desktop-widget,
-body.landing .small-widget,
-body.landing .feature-card,
-body.landing .install-card {
-  border-radius: 10px;
-}
-body.landing .section-top .eyebrow,
-body.landing .eyebrow,
-body.landing .kicker {
-  font-family: var(--th-mono);
-  letter-spacing: .15em;
+  font-weight: 600;
+  letter-spacing: -.025em;
+  word-spacing: .08em;
 }
 body.landing button:focus-visible,
 body.landing a:focus-visible,
 body.landing summary:focus-visible,
 body.landing input:focus-visible {
-  outline: 2px solid var(--th-forest);
+  outline: 2px solid var(--th-accent);
   outline-offset: 4px;
 }
 
@@ -356,8 +336,7 @@ body.discovery .discovery-title h1 {
 }
 body.discovery .discovery-eyebrow,
 body.discovery .catalog-stamp,
-body.discovery .community-table th,
-body.discovery .mx-head-cell {
+body.discovery .community-table th {
   font-family: var(--th-mono);
   letter-spacing: .11em;
 }

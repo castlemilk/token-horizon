@@ -21,7 +21,10 @@ const entry = { id: 'fixture:aurora', handle: 'aurora', displayName: longName, c
 const team = { id: TEAM_ID, name: longName, role: 'owner', memberCount: 18 };
 const teams = Array.from({ length: 6 }, (_, i) => ({ team: i ? longName + i : 'Aurora', teamId: i ? String(i).repeat(32) : TEAM_ID, tokens: 780000 - i * 20000, tokensToday: 30000, tokens7d: 210000, cost: 136.5, members: 12, memberCount: 18, users: [{ handle: 'aurora', tokensAll: 780000 }], providers: { openai: 390000, anthropic: 390000 }, daily: daily.map(d => ({ ...d, tokens: d.tokens * (i + 1) })) }));
 const catalogModels = Array.from({ length: 160 }, (_, i) => ({ id: `openai/mobile-model-${String(i).padStart(3, '0')}`, name: `Observatory model ${String(i).padStart(3, '0')} — long context reasoning`, model: `mobile-model-${String(i).padStart(3, '0')}`, provider: 'openai', providerName: 'OpenAI', contextK: 128 + i, inputPerM: 1 + i / 100, outputPerM: 3 + i / 100, category: 'balanced', featured: true, sourceProviders: ['openai'], capabilities: { toolCall: true, reasoning: true, vision: true }, benchmarks: { swe: 70, lcb: 65 }, description: 'A published catalog fixture with a realistic name, pricing and capability details.', ...(i === 0 ? { plans: ['fixture-plan'], plan: 'fixture-plan' } : {}) }));
+catalogModels[1].inputPerM = 20.374556;
 catalogModels.at(-1).name = 'Zirconarium reference model159';
+// A long provider description exercises the drawer even when its rates fit on one line.
+catalogModels.at(-1).description = 'This model accepts text and images, supports tool calls and returns structured output. '.repeat(10);
 const catalog = { schemaVersion: 1, count: catalogModels.length, catalogCount: catalogModels.length, models: catalogModels, providers: [{ id: 'openai', name: 'OpenAI', models: 160 }], plans: [{ id: 'fixture-plan', providers: ['openai'], name: 'Observatory coding subscription', summary: 'Published monthly plan coverage.', billing: 'monthly', modelCount: 1, tiers: [{ name: 'Pro', priceMonthly: 20, currency: 'USD', usage: 'Monthly AI credit allowance', models: 'Selected reasoning models', features: ['Long context'] }] }] };
 // The same model family can be published through multiple providers. Display
 // labels may match; the chart's internal stack identity must remain distinct.
@@ -230,8 +233,26 @@ const routes = [
 async function interactive(f, width, theme) {
   const p = f.page;
   await check(`${width}px ${theme} catalog interactions`, async () => {
+  await open(p, '/models?tab=cheapest', '.mx-cheap-table tbody tr');
+  const cells = p.locator('.mx-cheap-table tbody tr').first().locator('td');
+  assert(await cells.first().locator('.prov-logo').isVisible(), 'Cheapest keeps the model logo');
+  const model = await cells.first().boundingBox();
+  const input = await cells.nth(1).boundingBox();
+  const output = await cells.nth(2).boundingBox();
+  assert(model.width > 90 && model.x + model.width <= input.x + 1 && output.x + output.width <= width,
+    'Lowest prices keep model names beside both rates');
   await open(p, '/models', '#mx-rows .mx-row');
   await touch(p, '#mx-filter-toggle,#mx-q,#mx-sort,[data-models-tab]', 'Catalog controls');
+  const logo = await p.locator('#mx-rows .mx-logo .prov-logo').first().boundingBox();
+  assert(logo && logo.width >= 22 && logo.height >= 22, 'Explorer keeps a readable model logo');
+  const prices = p.locator('#mx-rows .mx-row').nth(1).locator('.mx-keep .v');
+  assert.deepEqual(await prices.allTextContents(), ['$20.374556', '$3.01']);
+  for (const price of await prices.all()) {
+    assert(await price.evaluate(el => el.scrollWidth <= el.clientWidth), 'Six decimal places fit the price column');
+    const box = await price.boundingBox();
+    assert(box && box.x >= 0 && box.x + box.width <= width && box.y + box.height <= 844,
+      'Both token prices are readable without opening the model or scrolling sideways');
+  }
   await p.locator('#mx-filter-toggle').focus(); await p.keyboard.press('Enter');
   assert.equal(await p.locator('#mx-filter-toggle').getAttribute('aria-expanded'), 'true');
   await touch(p, '#mx-scopes [data-scope],#mx-caps [data-cap],#mx-clear', 'Catalog filters'); await fit(p, 'Open catalog filters', theme);

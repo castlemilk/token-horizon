@@ -3,7 +3,7 @@
 .explore-header :is(#discovery-navigation, #main-nav)[data-explore-enhanced] { gap: 12px; font-family: var(--th-display); font-size: 13px; }
 .explore-trigger {
   display: inline-flex; flex: none; align-items: center; justify-content: space-between; gap: 8px;
-  min-height: 42px; padding: 10px 12px; border: 1px solid transparent; border-radius: 5px;
+  min-height: 44px; padding: 10px 12px; border: 1px solid transparent; border-radius: 5px;
   background: transparent; color: var(--th-mineral, #f3f4ef); font: inherit; cursor: pointer;
 }
 .explore-trigger > svg { width: 15px; height: 15px; transition: transform 180ms ease; }
@@ -52,7 +52,7 @@
 .explore-arrow { flex: none; display: flex; margin-left: auto; color: var(--th-muted); }
 .explore-arrow > svg { width: 18px; height: 18px; }
 .explore-mobile { display: none; }
-body.landing .explore-header .nav-wrap { gap: 18px; padding-inline: clamp(24px, 4vw, 70px); }
+body.landing .explore-header .nav-wrap { gap: 18px; padding-inline: clamp(24px, 5vw, 76px); }
 body.landing .explore-header .nav-install { font-size: 13px; padding-inline: 16px; }
 @media (max-width: 1200px) {
   .explore-panel { display: none !important; }

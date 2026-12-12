@@ -455,7 +455,7 @@ tbody tr.selected{background:rgba(79,140,255,.08)}
 .mx-scroll{height:min(70vh,880px);overflow-y:auto;position:relative;overscroll-behavior:contain}
 .mx-spacer{position:relative;width:100%}
 .mx-rows{position:absolute;top:0;left:0;right:0;will-change:transform}
-.mx-row{display:flex;align-items:center;gap:13px;height:var(--mx-row-h,64px);padding:0 14px;border-bottom:1px solid rgba(30,38,53,.5);cursor:pointer;contain:layout style paint;content-visibility:auto;contain-intrinsic-size:64px}
+.mx-row{display:flex;align-items:center;gap:13px;height:var(--mx-row-h);padding:0 14px;border-bottom:1px solid rgba(30,38,53,.5);cursor:pointer;contain:layout style paint;content-visibility:auto;contain-intrinsic-size:var(--mx-row-h)}
 .mx-row:hover{background:rgba(255,255,255,.022)}
 .mx-row.active{background:rgba(79,140,255,.07)}
 .mx-main{flex:1 1 auto;min-width:0}
@@ -494,7 +494,7 @@ body.th-flat .mx-head-row .mx-flat-score{width:34px}
 .mx-cheap-table{width:100%;border-collapse:collapse;table-layout:fixed}
 .mx-cheap-table th:nth-child(1),.mx-cheap-table td:nth-child(1){width:auto}
 .mx-cheap-table th:nth-child(2),.mx-cheap-table td:nth-child(2),
-.mx-cheap-table th:nth-child(3),.mx-cheap-table td:nth-child(3){width:76px}
+.mx-cheap-table th:nth-child(3),.mx-cheap-table td:nth-child(3){width:94px}
 .mx-cheap-table th:nth-child(4),.mx-cheap-table td:nth-child(4){width:124px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mx-cheap-table th:nth-child(5),.mx-cheap-table td:nth-child(5){width:72px}
 .mx-cheap-table th:nth-child(6),.mx-cheap-table td:nth-child(6){width:64px}
@@ -551,7 +551,7 @@ a.model-chip:hover{border-color:rgba(79,140,255,.45);color:#CFE0FF}
 .mx-split-bar{display:flex;height:7px;border-radius:4px;overflow:hidden;background:var(--panel3);margin-top:8px}
 .mx-split-bar i{display:block;height:100%}
 /* Flat model list (/models): dashboard shell, calmer table */
-body.th-flat .mx-row{height:72px;padding:0 18px;gap:16px}
+body.th-flat .mx-row{padding:0 18px;gap:16px}
 body.th-flat .mx-stats{gap:26px}
 .mx-flat-score{flex:none;width:34px;text-align:right;font-family:var(--mono);font-size:13px;font-weight:700;color:#CFE0FF}
 .mx-flat-score.zero{color:var(--faint);font-weight:400}
@@ -574,7 +574,6 @@ body.th-flat .mx-stats{gap:26px}
 @media(max-width:1180px){.mx-hide-lg{display:none}}
 @media(max-width:860px){.mx-kpis{grid-template-columns:repeat(2,1fr)}.mx-hide-md{display:none}.mx-score{display:none}.mx-picks{grid-auto-columns:minmax(210px,1fr)}}
 @media(max-width:560px){
-:root{--mx-row-h:88px}
 .mx-row{padding:8px 10px;gap:9px}
 .mx-stats{gap:12px}
 .mx-stat.wide{width:124px}
@@ -623,15 +622,15 @@ body.th-flat .mx-flat-score{display:none}
 .tier:hover,.tier.you{transform:none}
 }
 </style>
-<link rel="stylesheet" href="./discovery.css?v=20261002-mobile-1" data-ui-style />
-<link rel="stylesheet" href="./horizon-system.css?v=20261002-nav-login-1" data-ui-style />
+<link rel="stylesheet" href="./discovery.css?v=20261212-1" data-ui-style />
+<link rel="stylesheet" href="./horizon-system.css?v=20261212-1" data-ui-style />
 <link rel="stylesheet" href="./profile.css?v=20261002-mobile-1" data-ui-style />
 <link rel="stylesheet" href="./auth.css?v=20261002-mobile-1" data-ui-style />
 <link rel="stylesheet" href="./workspace.css?v=20261002-purpose-1" data-ui-style />
 <script src="./ui-updates.js?v=20261001" defer></script>
-<link rel="stylesheet" href="./teams.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261002-purpose-1" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261002-mobile-1" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261001-5" data-ui-style />
+<link rel="stylesheet" href="./teams.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261212-1" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261212-1" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261202-team-profile" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261001-5" data-ui-style />
 <script src="./icon-actions.js?v=20261002-icons-1"></script>
-<link rel="stylesheet" href="./explore-nav.css?v=20261002-mobile-1" data-ui-style /><script src="./explore-nav.js?v=20261002-purpose-1" defer></script>
+<link rel="stylesheet" href="./explore-nav.css?v=20261212-1" data-ui-style /><script src="./explore-nav.js?v=20261002-purpose-1" defer></script>
 </head>
 <body>
 <a class="discovery-skip" href="#view">Skip to content</a>
@@ -1993,14 +1992,12 @@ document.addEventListener("tokenhorizon:explore-navigate", event => {
   }
   if (view === "models") {
     const mx = mxState();
+    mxResetSelection(mx);
     mx.planFilter = destination.searchParams.get("plan") || "";
     mx.pendingProviderFilter = destination.searchParams.get("provider") || "";
     mx.provider = mx.pendingProviderFilter || "all";
     mx.pendingModel = destination.searchParams.get("model") || null;
     mx.pendingProvider = "";
-    mx.query = ""; mx.scope = "all"; mx.sort = "featured"; mx.caps = new Set();
-    mx.tableSort = []; if (mx.table) mx.table.setOptions({ state: { sorting: [] } });
-    mx.mounted = false;
     state.flatModels = true;
     document.body.classList.add("th-flat");
   }
@@ -2665,7 +2662,7 @@ function syncDiscoveryChrome() {
     else home.append(slot);
   }
   if (!useHeader && $("#discovery-header").contains(document.activeElement)) $("#view").focus({ preventScroll: true });
-  if (state.view !== "models") $("#mx-compare-tray")?.remove();
+  if (state.view !== "models" || state.modelsTab !== "explorer") $("#mx-compare-tray")?.remove();
 }
 matchMedia("(max-width: 760px)").addEventListener("change", () => syncDiscoveryChrome());
 let renderVersion = 0;
@@ -3649,6 +3646,11 @@ async function renderProvidersTab(current = () => true) {
   if (!current()) return;
   if (state.providersError) throw new Error(state.providersError);
   const rows = p.providers || [];
+  if (!rows.length) {
+    $("#view").innerHTML = mxHeader() + '<p class="empty">No provider usage has been published for this period.</p>';
+    mxWireTabs();
+    return;
+  }
   const totalTokens = p.total || rows.reduce((s, r) => s + r.tokens, 0);
   const totalCost = rows.reduce((s, r) => s + r.cost, 0);
   const history = p.history || { providers: [], points: [] };
@@ -3659,24 +3661,25 @@ async function renderProvidersTab(current = () => true) {
     color: providerColor(name),
     values: history.points.map(pt => pt.values[name] || 0)
   })).filter(s => s.values.some(v => v > 0));
-  const mix = rows.map(r => ({ label: providerLabel(r.provider), provider: r.provider, value: r.tokens, color: providerColor(r.provider) }));
+  const mix = rows.slice(0, 5).map(r => ({ label: providerLabel(r.provider), provider: r.provider, value: r.tokens, color: providerColor(r.provider) }));
+  if (rows.length > 5) mix.push({ label: "Other", value: rows.slice(5).reduce((sum, r) => sum + r.tokens, 0), color: "#79867c" });
   const insights = p.insights || {};
   const avgCostPer1k = totalTokens > 0 ? (totalCost / totalTokens) * 1000 : 0;
 
-  $("#view").innerHTML = mxTabBarHtml() + pageHead(["Analytics", "Providers"], "Provider Usage Breakdown", "Compare token usage, cost, and market share across LLM providers.", "More models. Brighter possibilities.")
+  $("#view").innerHTML = mxHeader()
     + apiErrBanner(state.providersError)
-    + `<div class="grid kpis" style="margin-bottom:16px">
-      ${kpiCard("Total Provider Tokens", fmtTokens(totalTokens), "", ICONS.tokens)}
-      ${kpiCard("Total Provider Cost", fmtCost(totalCost), "", ICONS.cost)}
-      ${kpiCard("Active Providers", String(rows.length), rows[0] ? `<span class="faint">${esc(providerLabel(rows[0].provider))} leads</span>` : "", ICONS.users)}
-      ${kpiCard("Avg Cost / 1k Tokens", fmtRate(avgCostPer1k), "", ICONS.bolt)}
-    </div>`
+    + `<dl class="provider-totals">
+      <div><dt>Tokens</dt><dd>${fmtTokens(totalTokens)}</dd></div>
+      <div><dt>Reported cost</dt><dd>${fmtCost(totalCost)}</dd></div>
+      <div><dt>Providers</dt><dd>${rows.length}</dd></div>
+      <div><dt>Cost per 1k tokens</dt><dd>${totalTokens ? fmtRate(avgCostPer1k) : "—"}</dd></div>
+    </dl>`
     + `<div class="split" style="margin-bottom:16px">
       <div class="card"><div class="card-head"><h3>Provider usage over time</h3></div>${stackedUsageChart({ labels, series: series.map(s => ({ name: s.name, color: s.color, values: s.values })) }, { height: 250, ariaLabel: "Token usage by provider over time" })}
         </div>
       <div class="card"><div class="card-head"><h3>Provider Mix</h3><span class="sub">share across providers</span></div>
-        <div class="donut-wrap">${donut(mix.slice(0, 5), 156, fmtTokens(totalTokens), "tokens")}
-        <div class="legend">${mix.slice(0, 5).map(s => `<div class="legend-row">${providerLogo(s.provider || s.label, 15)}${providerLink(s.provider || s.label, s.label)}<span class="val">${fmtTokens(s.value)}</span><span class="pct">${fmtPct(s.value / Math.max(1, totalTokens) * 100, 0)}</span></div>`).join("")}</div></div></div>
+        <div class="donut-wrap">${donut(mix, 156, fmtTokens(totalTokens), "tokens")}
+        <div class="legend">${mix.map(s => `<div class="legend-row">${s.provider ? providerLogo(s.provider, 15) + providerLink(s.provider, s.label) : "Other"}<span class="val">${fmtTokens(s.value)}</span><span class="pct">${fmtPct(s.value / Math.max(1, totalTokens) * 100, 0)}</span></div>`).join("")}</div></div></div>
     </div>`
     + `<div class="split" style="margin-bottom:16px">
       <div class="card" style="padding:0;overflow:hidden"><div class="card-head" style="padding:16px 16px 8px"><h3>Provider Comparison</h3></div>
@@ -3706,9 +3709,7 @@ function insightCard(label, value, detail, icon, provider) {
    VIEW: MODELS — Explorer (static catalog) + Providers analytics
    ============================================================ */
 
-const MX_ROW_H_DESKTOP = 72;
-const MX_ROW_H_MOBILE = 72;
-const MX_ROW_H_FLAT = 72;
+const MX_ROW_HEIGHT = 72;
 const MX_OVERSCAN = 12;
 const MX_CAPS = [
   ["reasoning", "Reasoning"],
@@ -3722,7 +3723,7 @@ const MX_SCOPES = [
   ["active", "In use"],
   ["cloud", "Cloud"],
   ["local", "Local"],
-  ["free", "Free / Open"]
+  ["free", "Free API"]
 ];
 const MX_SORTS = [
   ["featured", "Featured"],
@@ -3741,9 +3742,9 @@ const MX_SORTS = [
 const MX_TABLE_COLUMNS = [
   { id: "name", accessorFn: r => r.name, header: "Model", sortFn: "alphanumeric", sortDescFirst: false },
   { id: "context", accessorFn: r => Number(r.contextK) || 0, header: "Ctx", sortFn: "basic", sortDescFirst: true },
-  { id: "input", accessorFn: r => mxPriceKnown(r) ? Number(r.inputPerM) || 0 : undefined, header: "In", sortFn: "basic", sortDescFirst: false, sortUndefined: "last" },
-  { id: "output", accessorFn: r => mxPriceKnown(r) ? Number(r.outputPerM) || 0 : undefined, header: "Out", sortFn: "basic", sortDescFirst: false, sortUndefined: "last" },
-  { id: "blended", accessorFn: r => mxPriceKnown(r) ? Number(r.blendedNetCost) || 0 : undefined, header: "Blended", sortFn: "basic", sortDescFirst: false, sortUndefined: "last" },
+  { id: "input", accessorFn: r => mxModelRate(r, "inputPerM"), header: "In", sortFn: "basic", sortDescFirst: false, sortUndefined: "last" },
+  { id: "output", accessorFn: r => mxModelRate(r, "outputPerM"), header: "Out", sortFn: "basic", sortDescFirst: false, sortUndefined: "last" },
+  { id: "blended", accessorFn: r => mxModelRate(r, "blendedNetCost"), header: "Blended", sortFn: "basic", sortDescFirst: false, sortUndefined: "last" },
   { id: "swe", accessorFn: r => r.benchmarks?.swe ?? r.benchmarks?.lcb ?? -1, header: "SWE", sortFn: "basic", sortDescFirst: true },
   { id: "lcb", accessorFn: r => r.benchmarks?.lcb ?? r.benchmarks?.swe ?? -1, header: "LCB", sortFn: "basic", sortDescFirst: true },
   { id: "used", accessorFn: r => mxUsageTokens(r), header: "Used", sortFn: "basic", sortDescFirst: true },
@@ -3775,10 +3776,6 @@ function mxState() {
   }
   return state.mx;
 }
-function mxRowH() {
-  if (state.flatModels) return MX_ROW_H_FLAT;
-  return window.matchMedia && window.matchMedia("(max-width:560px)").matches ? MX_ROW_H_MOBILE : MX_ROW_H_DESKTOP;
-}
 function mxCtx(k) {
   k = Number(k) || 0;
   if (k <= 0) return "—";
@@ -3790,30 +3787,36 @@ function mxRate(v) {
 function mxCostText(v) {
   if (mxRate(v) == null) return "—";
   if (v === 0) return "$0";
-  if (v >= 1) return "$" + v.toFixed(2);
-  return "$" + v.toPrecision(2);
+  return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 }
-/// Pricing evidence: `priceKnown === false` means the provider publishes no
-/// per-token price (plan-covered or unknown) — never render it as $0/Free.
-function mxPriceKnown(m) { return m.priceKnown !== false; }
+// Plan membership can coexist with a separate API offer in the export.
+// Keep subscription coverage separate from token rates in every comparison.
+function mxPlan(m) {
+  return m.plan || m.plans?.[0];
+}
+function mxInPlan(m, id) { return m.plan === id || m.plans?.includes(id); }
+function mxPriceKnown(m) {
+  return !mxPlan(m) && !m.isLocal && m.priceKnown !== false;
+}
+function mxModelRate(m, field) {
+  return mxPriceKnown(m) ? mxRate(m[field]) ?? undefined : undefined;
+}
 function mxPlanName(id) {
   const p = (mxState().plans || []).find(x => x.id === id);
   return p ? p.name : id;
 }
 function mxPriceText(v, m) {
-  if (!mxPriceKnown(m)) return "—";
-  if (v == null) return "—";
-  return mxCostText(v);
+  return mxPriceKnown(m) ? mxCostText(v) : "—";
 }
 /// Cheapest known positive provider listing for a family, when it beats the
 /// canonical rate (or the canonical rate is unknown). Exported as
 /// `priceFrom`/`priceFromOutputPerM`/`priceFromProvider`.
 function mxCheapest(m) {
-  if (m.priceKnown === false && (m.plan || m.plans?.length)) return { in:null, out:null, provider:null };
+  if (mxPlan(m) || m.isLocal) return { in:null, out:null, provider:null };
   const fromIn = mxRate(m.priceFrom);
   if (!(fromIn > 0)) return { in: null, out: null, provider: null };
   const canonicalIn = mxPriceKnown(m) ? mxRate(m.inputPerM) : null;
-  if (canonicalIn > 0 && fromIn >= canonicalIn - 1e-9) return { in: null, out: null, provider: null };
+  if (canonicalIn != null && fromIn >= canonicalIn - 1e-9) return { in: null, out: null, provider: null };
   return { in: fromIn, out: mxRate(m.priceFromOutputPerM), provider: m.priceFromProvider || "gateway" };
 }
 function mxUsageKey(provider, model) {
@@ -3922,7 +3925,7 @@ function mxListingsFor(m) {
   const name = String(m.name).toLowerCase();
   return mx.models
     .filter(x => x.id === m.id || String(x.id).split("/").pop().toLowerCase() === bare || String(x.name).toLowerCase() === name)
-    .sort((a, b) => (Number(a.blendedNetCost) || 0) - (Number(b.blendedNetCost) || 0) || String(a.id).localeCompare(String(b.id)));
+    .sort((a, b) => (mxModelRate(a, "blendedNetCost") ?? Infinity) - (mxModelRate(b, "blendedNetCost") ?? Infinity) || String(a.id).localeCompare(String(b.id)));
 }
 
 function discoveryLoading(label, id) {
@@ -3931,10 +3934,20 @@ function discoveryLoading(label, id) {
     <div class="loading-table" aria-hidden="true"><div class="loading-table-head"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></div>${Array.from({length: 7}, (_, i) => `<div class="loading-table-row" style="--delay:${i * 55}ms"><i class="skeleton loading-avatar"></i><span><i class="skeleton" style="width:${46 + i % 3 * 14}%"></i><i class="skeleton"></i></span><i class="skeleton"></i><i class="skeleton"></i></div>`).join("")}</div>
   </div>`;
 }
+function mxHeader() {
+  const catalog = mxState().catalog;
+  const tab = state.modelsTab || "explorer";
+  const title = { explorer: "Models", cheapest: "Lowest input prices", providers: "Provider usage", plans: "Subscription plans" }[tab];
+  const date = catalog?.generatedAt > 0 && catalog.generatedAt * 1000 <= Date.now() ? new Date(catalog.generatedAt * 1000).toLocaleDateString(undefined, {month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}) : "";
+  const stamp = tab === "providers" ? "Published community activity"
+    : tab === "plans" && catalog?.plansUpdatedAt ? "Plans updated " + catalog.plansUpdatedAt
+    : date ? "Snapshot · " + date : catalog ? "Snapshot date unavailable" : "";
+  return `<div class="catalog-title"><h1>${title}</h1><span class="catalog-stamp" title="${esc(mxCatalogDate())}">${esc(stamp)}</span></div>${mxTabBarHtml()}`;
+}
 const initialCatalogIntro = document.getElementById("catalog-intro");
 function mxLoadingHtml(error = "") {
   const intro = initialCatalogIntro?.dataset.tab === state.modelsTab ? initialCatalogIntro.outerHTML : "";
-  return (intro || `<div class="discovery-title"><div><h1>Find your next model.</h1><p>Compare capabilities, pricing and providers in one place.</p></div></div>`) + `${mxTabBarHtml()}
+  return (intro ? intro + mxTabBarHtml() : mxHeader()) + `
     ${error ? `<div class="card" id="mx-load-error" role="alert"><h2>Catalog temporarily unavailable</h2><p class="sub">${state.modelsTab === "providers" ? "Provider activity is unavailable for this period." : "The interactive model directory could not load. Your filters are saved."}</p><p class="sub">${esc(error)}</p><button class="pill primary" id="mx-retry" type="button">Retry catalog</button></div>`
       : discoveryLoading("Loading " + (state.modelsTab === "providers" ? "provider activity" : "model catalog"), "mx-loading")}`;
 }
@@ -4142,7 +4155,7 @@ function mxPassesScope(m) {
     case "active": return Boolean(mxUsageFor(m));
     case "cloud": return !m.isLocal;
     case "local": return Boolean(m.isLocal);
-    case "free": return Boolean(m.isFree || m.isLocal);
+    case "free": return Boolean(m.isFree && mxPriceKnown(m));
     default: return true;
   }
 }
@@ -4183,9 +4196,9 @@ function mxFuse() {
   return mx.fuse;
 }
 function mxValueIndex(m) {
-  const perf = Number(m.perfScore) || 0;
-  const cost = Math.max(0.02, Number(m.blendedNetCost) || 0.04);
-  return perf / Math.pow(cost + 0.15, 0.65);
+  const cost = mxModelRate(m, "blendedNetCost");
+  if (cost == null || !(m.perfScore > 0)) return 0;
+  return m.perfScore / Math.pow(Math.max(0.02, cost) + 0.15, 0.65);
 }
 function mxSorter() {
   const byName = (a, b) => String(a.name).localeCompare(String(b.name));
@@ -4195,9 +4208,9 @@ function mxSorter() {
     case "swe": return (a, b) => ((b.benchmarks?.swe ?? -1) - (a.benchmarks?.swe ?? -1)) || byName(a, b);
     case "lcb": return (a, b) => ((b.benchmarks?.lcb ?? -1) - (a.benchmarks?.lcb ?? -1)) || byName(a, b);
     case "context": return (a, b) => (Number(b.contextK) || 0) - (Number(a.contextK) || 0) || byName(a, b);
-    case "input": return (a, b) => (Number(a.inputPerM) || 0) - (Number(b.inputPerM) || 0) || byName(a, b);
-    case "output": return (a, b) => (Number(a.outputPerM) || 0) - (Number(b.outputPerM) || 0) || byName(a, b);
-    case "blended": return (a, b) => (Number(a.blendedNetCost) || 0) - (Number(b.blendedNetCost) || 0) || byName(a, b);
+    case "input": return (a, b) => (mxModelRate(a, "inputPerM") ?? Infinity) - (mxModelRate(b, "inputPerM") ?? Infinity) || byName(a, b);
+    case "output": return (a, b) => (mxModelRate(a, "outputPerM") ?? Infinity) - (mxModelRate(b, "outputPerM") ?? Infinity) || byName(a, b);
+    case "blended": return (a, b) => (mxModelRate(a, "blendedNetCost") ?? Infinity) - (mxModelRate(b, "blendedNetCost") ?? Infinity) || byName(a, b);
     case "name": return byName;
     default: return (a, b) => (mxHasBench(b) - mxHasBench(a))
       || ((Number(b.perfScore) || 0) - (Number(a.perfScore) || 0))
@@ -4214,7 +4227,7 @@ function mxCompute(keepScroll) {
   const baseSet = mx.primarySet;
   let list = mxSortedRows().filter(m =>
     (!mx.primary || !baseSet || baseSet.has(m.id))
-    && (!mx.planFilter || (m.plans ? m.plans.includes(mx.planFilter) : m.plan === mx.planFilter))
+    && (!mx.planFilter || mxInPlan(m, mx.planFilter))
     && mxPassesScope(m) && mxPassesProvider(m) && mxPassesCaps(m));
   if (q) {
     const fuse = q.length >= 2 ? mxFuse() : null;
@@ -4232,7 +4245,8 @@ function mxCompute(keepScroll) {
     } else {
       list = list.filter(m => m._hay.includes(q));
     }
-  } else if (!hasColumnSort) {
+  }
+  if (!hasColumnSort && (!q || mx.sort !== "featured")) {
     list.sort(mxSorter());
   }
   mx.filtered = list;
@@ -4254,13 +4268,14 @@ function mxCounts() {
     if (mxHasBench(m)) counts.featured++;
     if (mxUsageFor(m)) counts.active++;
     if (m.isLocal) counts.local++; else counts.cloud++;
-    if (m.isFree || m.isLocal) counts.free++;
+    if (m.isFree && mxPriceKnown(m)) counts.free++;
   }
   mx.counts = counts;
   return counts;
 }
-function mxClearFilters() {
-  const mx = mxState();
+function mxResetSelection(mx) {
+  clearTimeout(mx.debounce);
+  mx.mounted = false;
   mx.query = "";
   mx.scope = "all";
   mx.sort = "featured";
@@ -4269,6 +4284,11 @@ function mxClearFilters() {
   mx.planFilter = "";
   mx.tableSort = [];
   if (mx.table) mx.table.setOptions({state:{sorting:[]}});
+}
+function mxClearFilters() {
+  const mx = mxState();
+  mxResetSelection(mx);
+  mx.mounted = true;
   $("[data-plan-clear]")?.remove();
   const url = new URL(location.href); url.searchParams.delete("plan"); url.searchParams.delete("provider"); history.replaceState(history.state,"",url);
   const q = $("#mx-q"); if (q) q.value = "";
@@ -4295,17 +4315,10 @@ function mxHeadHtml() {
     const s = sortState.find(x => x.id === id);
     return s ? (s.desc ? " ▾" : " ▴") : "";
   };
-  const titles = {
-    input: "Published per-1M rate; \"from\" = cheapest known provider listing",
-    output: "Published per-1M rate; \"from\" = cheapest known provider listing",
-    blended: "Derived: 3:1 input:output with typical prompt-cache hits — not a published rate",
-    swe: "SWE-bench Verified (coding); ~ marks approximate scores",
-    lcb: "LiveCodeBench; ~ marks approximate scores",
-    used: "Tokens tracked across published profiles",
-    score: "Perf score per blended $/1M (app ranking)"
-  };
-  const cell = (id, label, cls) => `<span class="mx-head-cell ${cls}" data-col="${id}" data-label="${label}" role="button" tabindex="0" title="${esc(titles[id] || ("Sort by " + label))}">${label}${ind(id)}</span>`;
-  return `<div class="mx-head-row" id="mx-head"><span class="mx-compare-space"></span><span class="mx-head-spacer"></span>${cell("name","Model","mx-head-name")}<span class="mx-stats">${cell("input","Input / 1M","mx-stat mx-keep")}${cell("output","Output / 1M","mx-stat mx-keep")}${cell("context","Context","mx-stat")}</span></div>`;
+  const cell = (id, label, cls) => `<span class="mx-head-cell ${cls}" data-col="${id}" data-label="${label}" role="button" tabindex="0" title="Sort by ${label}">${label}${ind(id)}</span>`;
+  return `<div class="mx-head-row" id="mx-head"><span class="mx-compare-space"></span><span class="mx-head-spacer"></span>
+    ${cell("name","Model","mx-head-name")}<span class="mx-attributes">Capabilities</span>
+    <span class="mx-stats">${cell("input","Input","mx-stat mx-keep")}${cell("output","Output","mx-stat mx-keep")}${cell("context","Context","mx-stat")}</span></div>`;
 }
 function mxSyncSortUI() {
   const mx = mxState();
@@ -4348,7 +4361,7 @@ function mxCatalogDate() {
   return "Catalog exported " + day + (Date.now() - millis > 86400000 ? " · over 24 hours old" : "");
 }
 function mxTabBarHtml() {
-  return `<div class="tabs" style="margin-bottom:18px">${mxTabHtml("explorer", "Explorer")}${mxTabHtml("cheapest", "Cheapest")}${mxTabHtml("providers", "Providers")}${mxTabHtml("plans", "Plans")}</div><p class="sub" style="margin:0 0 1rem"><a href="./blog/pricing-evidence#worked-comparison">Check pricing evidence</a> · <a href="./docs/#track-a-model">Track usage locally</a></p>`;
+  return `<div class="tabs catalog-tabs" role="tablist" aria-label="Model views">${mxTabHtml("explorer", "Explorer")}${mxTabHtml("cheapest", "Cheapest")}${mxTabHtml("providers", "Providers")}${mxTabHtml("plans", "Plans")}</div>`;
 }
 function mxWireTabs() {
   $$("[data-models-tab]").forEach(el => {
@@ -4368,17 +4381,20 @@ function mxCapChipHtml(key, label) {
 }
 function mxShellHtml() {
   const mx = mxState(), providers = mx.providers || [];
-  return `<div class="discovery-title"><div><h1>Find your next model.</h1><p>Compare capabilities, pricing and providers in one place.</p></div><span class="catalog-stamp"><strong>${esc(mxCatalogDate())}</strong></span></div>${mxTabBarHtml()}
+  return `${mxHeader()}
     ${mx.error ? `<div class="notice err">Catalog unavailable (${esc(mx.error)}). <button class="pill" id="mx-retry">Retry</button></div>` : ""}
-    <div class="mx-toolbar"><div class="mx-search"><input id="mx-q" type="search" placeholder="Search ${mx.models.length.toLocaleString()} models…" autocomplete="off" spellcheck="false" value="${esc(mx.query)}" aria-label="Search models"><span class="mx-kbd">/</span></div><select class="mx-select" id="mx-sort" aria-label="Sort models">${MX_SORTS.map(([k,l])=>`<option value="${k}" ${mx.sort===k?'selected':''}>${l}</option>`).join("")}</select></div>
+    <div class="mx-toolbar"><div class="mx-search"><input id="mx-q" type="search" placeholder="Search models…" autocomplete="off" spellcheck="false" value="${esc(mx.query)}" aria-label="Search models"><span class="mx-kbd">/</span></div><select class="mx-select" id="mx-sort" aria-label="Sort models">${MX_SORTS.map(([k,l])=>`<option value="${k}" ${mx.sort===k?'selected':''}>${l}</option>`).join("")}</select></div>
     <div class="mx-workspace"><aside class="mx-filters"><div class="mx-filter-heading"><button type="button" id="mx-filter-toggle" aria-expanded="false" aria-controls="mx-filter-controls">Filters <span>⌄</span></button><button class="mx-clear" id="mx-clear" type="button">Reset</button></div>
       <div id="mx-filter-controls"><h3>Browse</h3><div id="mx-scopes">${MX_SCOPES.map(([k,l])=>mxScopeChipHtml(k,l)).join("")}</div>
       <h3>Capabilities</h3><div id="mx-caps">${MX_CAPS.map(([k,l])=>mxCapChipHtml(k,l)).join("")}</div>
       <h3>Provider</h3><select class="mx-select" id="mx-provider" aria-label="Filter by provider"><option value="all">All providers (${providers.length})</option>${providers.map(p=>`<option value="${esc(p.key)}" ${mx.provider===p.key?'selected':''}>${esc(p.label)} (${p.count.toLocaleString()})</option>`).join("")}</select>
       <button class="mx-chip ${mx.primary?'active':''}" id="mx-primary" type="button" title="Collapse reseller duplicates into one model">Primary listings <span class="n" id="mx-primary-n">${mx.primaryHidden.toLocaleString()} hidden</span></button>
-      ${mx.planFilter ? `<button class="mx-chip active" data-plan-clear="1">${esc(mxPlanName(mx.planFilter))} ×</button>` : ""}
-      <p class="sub">Published rates per 1M tokens. “From” is the lowest known listing. Open a model for sources and benchmarks.</p></div></aside>
-      <section class="mx-results" aria-label="Model catalog"><div class="mx-panel">${mxHeadHtml()}<div class="mx-scroll" id="mx-scroll" role="listbox" aria-label="Models"><div class="mx-spacer" id="mx-spacer"><div class="mx-rows" id="mx-rows"></div></div></div></div><div class="mx-result-foot"><span id="mx-shown" role="status"></span><span>Select up to 4 models to compare</span></div>${state.flatModels ? "" : `<details class="community-extra"><summary>Benchmarked picks</summary><div class="mx-picks" id="mx-picks"></div></details>`}</section></div>`;
+      </div>
+      ${mx.planFilter ? `<button class="mx-chip active" type="button" data-plan-clear="1" aria-label="Remove ${esc(mxPlanName(mx.planFilter))} filter">${esc(mxPlanName(mx.planFilter))} ×</button>` : ""}
+      </aside>
+      <section class="mx-results" aria-label="Model catalog">
+        <div class="catalog-summary"><span id="mx-shown" role="status"></span><span>USD per 1M tokens</span></div>
+        <div class="mx-panel" style="--mx-row-h:${MX_ROW_HEIGHT}px">${mxHeadHtml()}<div class="mx-scroll" id="mx-scroll" role="listbox" aria-label="Models"><div class="mx-spacer" id="mx-spacer"><div class="mx-rows" id="mx-rows"></div></div></div></div>${state.flatModels ? "" : `<details class="community-extra"><summary>Benchmarked picks</summary><div class="mx-picks" id="mx-picks"></div></details>`}</section></div>`;
 }
 
 function mxPickHtml(p) {
@@ -4449,31 +4465,32 @@ function mxShowComparison(models) {
     ["Benchmark source",m=>esc(m.benchmarks?.source || "Not reported")],
     ["Subscription coverage",m=>(m.plans || (m.plan?[m.plan]:[])).map(id=>esc(mxPlanName(id))).join(", ") || "—"]
   ];
-  document.body.insertAdjacentHTML("beforeend",`<dialog id="mx-comparison" aria-labelledby="mx-comparison-title"><div class="mx-comparison-head"><div><h2 id="mx-comparison-title">A closer look.</h2><p>Catalog rates in USD per million tokens. ${esc(mxCatalogDate())}. <a href="./blog/pricing-evidence#worked-comparison">Check offer terms and a worked example</a>.</p><button type="button" class="pill" id="mx-save-comparison">Save comparison</button> <a href="./docs/#track-a-model">Track usage locally</a></div><button id="mx-comparison-close" aria-label="Close comparison">×</button></div><div class="mx-comparison-scroll" role="region" aria-label="Model comparison" tabindex="0"><table><thead><tr><th>Compare models</th>${models.map(m=>`<th>${providerLogo(m.provider,22,m.id)}<br>${esc(m.name)}</th>`).join("")}</tr></thead><tbody>${rows.map(([label,read])=>`<tr><th>${label}</th>${models.map(m=>`<td>${read(m)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></dialog>`);
+  document.body.insertAdjacentHTML("beforeend",`<dialog id="mx-comparison" aria-labelledby="mx-comparison-title"><div class="mx-comparison-head"><div><h2 id="mx-comparison-title">Compare models</h2><p>Direct rates in USD per million tokens. A dash means no applicable rate. ${esc(mxCatalogDate())}. <a href="./blog/pricing-evidence#worked-comparison">Check offer terms and a worked example</a>.</p><button type="button" class="pill" id="mx-save-comparison">Save comparison</button> <a href="./docs/#track-a-model">Track usage locally</a></div><button id="mx-comparison-close" aria-label="Close comparison">×</button></div><div class="mx-comparison-scroll" role="region" aria-label="Model comparison" tabindex="0"><table><thead><tr><th>Compare models</th>${models.map(m=>`<th>${providerLogo(m.provider,22,m.id)}<br>${esc(m.name)}</th>`).join("")}</tr></thead><tbody>${rows.map(([label,read])=>`<tr><th>${label}</th>${models.map(m=>`<td>${read(m)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></dialog>`);
   const dialog=$("#mx-comparison");dialog.showModal();
   $("#mx-save-comparison").onclick = () => mxSaveComparison(models);
+  dialog.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
   $("#mx-comparison-close").onclick=()=>dialog.close();
   dialog.addEventListener("close",()=>{$("#mx-compare-open")?.focus();dialog.remove();});
 }
 function mxRowHtml(m) {
   const mx = mxState();
-  const tags = [];
-  if (m.capabilities?.reasoning) tags.push(`<span class="mx-tag hot">reasoning</span>`);
-  if (m.isLocal) tags.push(`<span class="mx-tag free">local</span>`);
-  if (m.isFree && !m.isLocal) tags.push(`<span class="mx-tag free">zero-rate listing</span>`);
-  if (m.discount) tags.push(`<span class="mx-tag">${esc(m.discount.label || (m.discount.percent ? "-" + m.discount.percent + "%" : "promo"))}</span>`);
-  if (m.capabilities?.openWeights) tags.push(`<span class="mx-tag">open</span>`);
-  if (m.plan || (m.plans || []).length) tags.push(`<span class="mx-tag plan" data-plan-tag="${esc(m.plan || m.plans[0])}" role="button" tabindex="0" title="Open the subscription plans view">plan</span>`);
-  const cheapest = mxCheapest(m);
-  const inText = cheapest.in != null ? `from ${mxCostText(cheapest.in)}` : mxPriceText(m.inputPerM, m);
-  const outText = cheapest.in != null ? (cheapest.out == null ? "—" : `from ${mxCostText(cheapest.out)}`) : mxPriceText(m.outputPerM, m);
-  const priceTitle = cheapest.in != null
-    ? `Input ${mxCostText(cheapest.in)} / 1M · Output ${mxCostText(cheapest.out)} / 1M · ${cheapest.provider}`
-    : "Published provider rate";
-  return `<div class="mx-row ${mx.openId===m.id?'active':''}" data-mx-id="${esc(m.id)}" tabindex="0" role="option" aria-selected="${mx.openId===m.id}" aria-label="${esc(m.name)}">
+  const plan = mxPlan(m);
+  const provider = m.providerName || providerLabel(m.provider);
+  const attributes = MX_CAPS.filter(([key]) => m.capabilities?.[key]).map(([,label]) => label).join(" · ");
+  const input = mxPriceText(m.inputPerM, m);
+  const output = mxPriceText(m.outputPerM, m);
+  const price = plan ? `<span class="mx-tag plan" title="${esc(mxPlanName(plan))}">Plan</span>`
+    : m.isLocal ? "Local" : input === "—" && output === "—" ? "Unpriced" : "";
+  const label = price ? (plan ? "Subscription plan" : price) : `Input ${input}, output ${output} per million tokens`;
+  return `<div class="mx-row ${mx.openId===m.id?'active':''}" data-mx-id="${esc(m.id)}" tabindex="0" role="option" aria-selected="${mx.openId===m.id}" aria-label="${esc(m.name)}, ${esc(provider)}, ${label}">
     <label class="mx-compare-target"><input class="mx-compare-check" type="checkbox" data-compare="${esc(m.id)}" aria-label="Compare ${esc(m.name)}" ${mxCompared.has(m.id)?'checked':''}></label>
-    <span class="mx-logo">${providerLogo(m.provider,26,m.id)}</span><span class="mx-main"><span class="mx-name">${esc(m.name)}</span><span class="mx-sub">${esc(m.providerName || providerLabel(m.provider))}</span><span class="mx-tags">${tags.join("")}</span></span>
-    <span class="mx-stats"><span class="mx-stat mx-keep" title="${esc(priceTitle)}"><span class="v">${inText}</span></span><span class="mx-stat mx-keep" title="${esc(priceTitle)}"><span class="v">${outText}</span></span><span class="mx-stat"><span class="v">${mxCtx(m.contextK)}</span></span></span></div>`;
+    <span class="mx-logo">${providerLogo(m.provider,26,m.id)}</span>
+    <span class="mx-main"><span class="mx-name" title="${esc(m.name)}">${esc(m.name)}</span><span class="mx-sub">${esc(provider)}</span></span>
+    <span class="mx-attributes" title="${attributes}">${attributes || "—"}</span>
+    <span class="mx-stats">
+      ${price ? `<span class="mx-terms">${price}</span>` : `<span class="mx-stat mx-keep"><span class="v">${input}</span></span><span class="mx-stat mx-keep"><span class="v">${output}</span></span>`}
+      <span class="mx-stat"><span class="v">${mxCtx(m.contextK)}</span></span>
+    </span></div>`;
 }
 function mxRenderList(force) {
   const mx = mxState();
@@ -4482,13 +4499,11 @@ function mxRenderList(force) {
   const spacer = $("#mx-spacer");
   if (!scroller || !rowsEl || !spacer) return;
   const total = mx.filtered.length;
-  const h = mxRowH();
+  const h = MX_ROW_HEIGHT;
   spacer.style.height = (total * h) + "px";
   if (!total) {
     rowsEl.style.transform = "translateY(0)";
-    rowsEl.innerHTML = `<div class="mx-empty">No models match those filters.<br/><button class="pill ghost" id="mx-reset" style="font-size:11px;margin-top:10px">Clear filters</button></div>`;
-    const reset = $("#mx-reset");
-    if (reset) reset.onclick = mxClearFilters;
+    rowsEl.innerHTML = `<div class="mx-empty">No models match those filters.<button class="pill ghost" id="mx-reset" type="button">Clear filters</button></div>`;
     mx.renderedRange = [0, 0];
     return;
   }
@@ -4594,16 +4609,9 @@ function mxDrawerHtml(m) {
   const caps = m.capabilities || {};
   const bench = m.benchmarks || null;
   const priced = mxPriceKnown(m);
-  const priceCells = [];
-  if (priced) {
-    priceCells.push(`<div class="mx-price"><div class="l">Input / 1M</div><div class="v">${mxCostText(m.inputPerM)}${m.originalInputPerM ? `<span class="was">${mxCostText(m.originalInputPerM)}</span>` : ""}</div></div>`);
-    priceCells.push(`<div class="mx-price"><div class="l">Output / 1M</div><div class="v">${mxCostText(m.outputPerM)}${m.originalOutputPerM ? `<span class="was">${mxCostText(m.originalOutputPerM)}</span>` : ""}</div></div>`);
-    priceCells.push(`<div class="mx-price"><div class="l">Cache read / 1M</div><div class="v">${m.cacheReadPerM != null ? mxCostText(m.cacheReadPerM) : "—"}</div></div>`);
-  } else {
-    priceCells.push(`<div class="mx-price"><div class="l">Input / 1M</div><div class="v">—</div></div>`);
-    priceCells.push(`<div class="mx-price"><div class="l">Output / 1M</div><div class="v">—</div></div>`);
-    priceCells.push(`<div class="mx-price"><div class="l">Cache read / 1M</div><div class="v">—</div></div>`);
-  }
+  const priceCells = [["Input", "inputPerM", "originalInputPerM"], ["Output", "outputPerM", "originalOutputPerM"], ["Cache read", "cacheReadPerM"]]
+    .map(([label, key, previous]) => `<div class="mx-price"><div class="l">${label} / 1M</div>
+      <div class="v">${mxPriceText(m[key], m)}${priced && previous && m[previous] ? `<span class="was">${mxCostText(m[previous])}</span>` : ""}</div></div>`);
 
   const benchRows = [];
   for (const [key, label] of [["swe", "SWE-bench"], ["lcb", "LiveCodeBench"], ["aime", "AIME"], ["gpqa", "GPQA"]]) {
@@ -4644,10 +4652,10 @@ function mxDrawerHtml(m) {
 
   const listingRows = listings.map(x => `<div class="mx-listing-row ${x.id === m.id ? "active" : ""}" data-listing="${esc(x.id)}" tabindex="0" role="button" title="Open ${esc(x.id)}">
       <span style="display:flex;align-items:center;gap:7px;min-width:0">${providerLogo(x.provider, 15, x.id)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(providerLabel(x.provider))}</span></span>
-      <span class="num right">${mxPriceText(x.inputPerM, x)} / ${mxPriceText(x.outputPerM, x)}</span>
-      <span class="num right">${x.cacheReadPerM != null ? mxCostText(x.cacheReadPerM) : "—"}</span>
+      <span class="num right">${mxPriceText(x.inputPerM,x)} / ${mxPriceText(x.outputPerM,x)}</span>
+      <span class="num right">${x.cacheReadPerM != null ? mxPriceText(x.cacheReadPerM,x) : "—"}</span>
       <span class="num right">${mxCtx(x.contextK)}</span>
-      <span class="num right">${x.discount?.label ? esc(x.discount.label) : (x.blendedNetCost ? mxCostText(x.blendedNetCost) : "—")}</span>
+      <span class="num right">${mxPriceKnown(x) && x.discount?.label ? esc(x.discount.label) : mxPriceText(x.blendedNetCost, x)}</span>
     </div>`).join("");
   const providerListings = (m.listings || []).map(l => `<div class="mx-listing-row" style="cursor:default">
       <span style="display:flex;align-items:center;gap:7px;min-width:0">${providerLogo(l.provider, 15, l.provider)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(providerLabel(l.provider))}</span></span>
@@ -4666,8 +4674,8 @@ function mxDrawerHtml(m) {
           ${(m.plans || (m.plan ? [m.plan] : [])).length ? `<span class="chip orange" title="Included in a subscription plan">plan · ${esc(mxPlanName((m.plans || [m.plan])[0]))}</span>` : (!priced && !m.isFree && !m.isLocal ? `<span class="chip" title="The provider publishes no per-token price for this listing">pricing n/a</span>` : "")}
           ${bench && bench.approx ? `<span class="chip orange" title="Approximate self-reported figures">approx</span>` : ""}
           ${(m.flags || []).includes("implausible_cache_price") ? `<span class="chip orange" title="Provider published a cache price above its input price; hidden rather than shown">cache price outlier</span>` : ""}
-          ${m.discount ? `<span class="chip green" title="${esc(m.discount.detail || "")}">${esc(m.discount.label || ("-" + m.discount.percent + "%"))}</span>` : ""}
-          ${m.isFree || m.isLocal ? `<span class="chip green">${m.isLocal ? "local inference" : "zero-rate listing"}</span>` : ""}
+          ${priced && m.discount ? `<span class="chip green" title="${esc(m.discount.detail || "")}">${esc(m.discount.label || ("-" + m.discount.percent + "%"))}</span>` : ""}
+          ${m.isLocal || (priced && m.isFree) ? `<span class="chip green">${m.isLocal ? "local inference" : "zero-rate listing"}</span>` : ""}
         </div>
       </div>
       <button class="mx-x" id="mx-drawer-close" type="button" aria-label="Close">✕</button>
@@ -4676,17 +4684,17 @@ function mxDrawerHtml(m) {
       <div class="mx-sec">
         <div class="mx-price-grid">
           <div class="mx-price"><div class="l">Context</div><div class="v">${mxCtx(m.contextK)}</div></div>
-          <div class="mx-price"><div class="l">Blended net / 1M</div><div class="v">${priced && m.blendedNetCost ? mxCostText(m.blendedNetCost) : "—"}</div></div>
+          <div class="mx-price"><div class="l">Blended net / 1M</div><div class="v">${mxPriceText(m.blendedNetCost, m)}</div></div>
           <div class="mx-price"><div class="l">Perf score</div><div class="v">${m.perfScore != null ? Number(m.perfScore).toFixed(1) : "—"}</div></div>
         </div>
       </div>
       <div class="mx-sec">
-        <h3>Pricing <span class="mini">USD per 1M tokens${priced && m.netSavingsPercent > 0 ? ` · ${m.netSavingsPercent}% estimated rate reduction` : ""}</span></h3>
-        <div class="mx-price-grid">${priceCells.join("")}</div>
+        <h3>Pricing${priced ? '<span class="mini">USD per 1M tokens</span>' : ''}</h3>
+        ${priced ? `<div class="mx-price-grid">${priceCells.join("")}</div>` : ""}
         <p class="sub">${esc(mxCatalogDate())}. ${mxOfferLink(m)}. <a href="./blog/pricing-evidence#worked-comparison">Check rates and conditions</a>.</p>
         <a href="./docs/#track-a-model">Track this provider’s usage locally</a>
-        ${(m.plans || (m.plan ? [m.plan] : [])).length ? `<div class="notice" style="margin-top:10px">Included in ${(m.plans || [m.plan]).map(id => `<b>${esc(mxPlanName(id))}</b>`).join(", ")} — flat-rate subscription${(m.plans || []).length > 1 ? "s" : ""} with no per-token price. ${(m.plans || [m.plan]).map(id => `<button class="pill ghost" style="font-size:11px;margin-left:6px" data-plan-models="${esc(id)}">${esc(mxPlanName(id))} tiers</button>`).join("")}</div>`
-          : (!priced ? `<div class="notice" style="margin-top:10px">Pricing isn't published for this listing — it may be subscription/plan-covered or not yet priced. Token counts still track.</div>` : "")}
+        ${(m.plans || (m.plan ? [m.plan] : [])).length ? `<div class="notice" style="margin-top:10px">Included in ${(m.plans || [m.plan]).map(id => `<b>${esc(mxPlanName(id))}</b>`).join(", ")} — flat-rate subscription${(m.plans || []).length > 1 ? "s" : ""} with no per-token price. ${(m.plans || [m.plan]).map(id => `<button class="pill ghost" style="font-size:11px;margin-left:6px" data-plan-models="${esc(id)}">Models in ${esc(mxPlanName(id))}</button>`).join("")}</div>`
+          : (!priced ? `<div class="notice" style="margin-top:10px">${m.isLocal ? "Local inference uses your hardware." : "No direct rate in this snapshot."}</div>` : "")}
         ${priced && m.discount?.detail ? `<div class="notice" style="margin-top:10px">${esc(m.discount.detail)}</div>` : ""}
       </div>
       ${benchRows.length ? `<div class="mx-sec"><h3>Benchmarks ${bench.source ? `<span class="mini">source: ${esc(bench.source)}${bench.approx ? " (approx)" : ""}</span>` : ""}</h3>${benchRows.join("")}</div>` : ""}
@@ -4714,7 +4722,7 @@ function mxDrawerHtml(m) {
           ${users.length ? `<div style="margin-top:12px">${users.map(x => `<div class="mx-user-row" data-mx-user="${esc(x.handle)}" tabindex="0" role="link"><span class="avatar" style="width:26px;height:26px;font-size:10px">${esc(initials(x.handle))}</span><span class="u">${esc(x.handle)}</span><span class="t">${fmtTokens(x.tokens)}</span></div>`).join("")}</div>` : ""}
         ` : `<div class="mini">No community usage yet — run this model and publish to appear here.</div>`}
       </div>
-      ${(m.listings || []).length > 1 ? `<div class="mx-sec"><h3>Listings <span class="mini">${(m.listingCount || m.listings.length).toLocaleString()} providers · cheapest first</span></h3>
+      ${!mxPlan(m) && !m.isLocal && (m.listings || []).length > 1 ? `<div class="mx-sec"><h3>Listings <span class="mini">${(m.listingCount || m.listings.length).toLocaleString()} providers · cheapest first</span></h3>
         <div class="mx-listing-row" style="cursor:default;border-bottom:1px solid var(--line2);color:var(--faint);font-size:9.5px;letter-spacing:.7px;text-transform:uppercase"><span>Provider</span><span class="right">In / Out</span><span class="right">Cache</span><span class="right">Listings</span></div>
         ${providerListings}
       </div>`
@@ -4767,10 +4775,11 @@ function mxPlanTierHtml(t) {
     <div class="mx-plan-tier-head"><b>${esc(t.name)}</b><span class="mx-plan-price">${price}${per}</span></div>
     ${t.usage ? `<div class="mx-plan-usage">${esc(t.usage)}</div>` : ""}
     ${t.models ? `<div class="mx-plan-models">${esc(t.models)}</div>` : ""}
-    ${(t.features || []).length ? `<div class="mx-chips" style="margin-top:6px">${t.features.map(f => `<span class="mx-tag">${esc(f)}</span>`).join("")}</div>` : ""}
+    ${t.features?.length ? `<div class="mx-plan-models">${t.features.map(esc).join(" · ")}</div>` : ""}
   </div>`;
 }
-function mxPlanCardHtml(p) {
+function mxPlanCardHtml(p, models) {
+  const count = models.filter(m => mxInPlan(m, p.id)).length;
   const firstProvider = (p.providers || [])[0] || p.id;
   const tiers = p.tiers || [];
   return `<div class="mx-plan-card">
@@ -4780,13 +4789,13 @@ function mxPlanCardHtml(p) {
         <div class="mx-plan-name">${esc(p.name)}</div>
         <div class="mx-plan-sub">${esc(p.billing || "")}</div>
       </div>
-      <span class="mx-counts" style="margin-left:auto">${(p.modelCount || 0).toLocaleString()} models</span>
+      <span class="mx-counts" style="margin-left:auto">${count ? count.toLocaleString() + (count === 1 ? " model" : " models") : "No linked models"}</span>
     </div>
     <div class="mx-plan-summary">${esc(p.summary || "")}</div>
     ${tiers.length ? `<div class="mx-plan-tiers">${tiers.map(mxPlanTierHtml).join("")}</div>` : `<div class="mx-plan-note">Tier details at the provider docs.</div>`}
     <div class="mx-plan-foot">
       <a class="mx-flat-dash" href="${esc(p.docUrl || "#")}" target="_blank" rel="noopener">Pricing / docs ↗</a>
-      ${p.modelCount ? `<button class="mx-chip" type="button" data-plan-models="${esc(p.id)}">View included models</button>` : ""}
+      ${count ? `<button class="mx-chip" type="button" data-plan-models="${esc(p.id)}">View included models</button>` : ""}
     </div>
   </div>`;
 }
@@ -4794,17 +4803,11 @@ async function renderPlansTab(current = () => true) {
   const mx = mxState();
   await mxLoad();
   if (!current()) return;
-  const flat = state.flatModels;
   const plans = mx.plans || [];
-  $("#view").innerHTML = pageHead(["Analytics", "Models"], "Subscription Plans",
-      "Flat-rate plans and their included usage tiers. Models covered by a plan show no per-token price.",
-      `${plans.length} plans · updated ${esc(mx.catalog?.plansUpdatedAt || "")}`)
-    + mxTabBarHtml()
-    + (flat ? `<div class="mx-chips" style="margin-bottom:14px"><button class="mx-chip" type="button" id="mx-back-models">← Models</button></div>` : "")
-    + `<div class="mx-plan-grid">${plans.map(mxPlanCardHtml).join("") || `<div class="empty">No plans published.</div>`}</div>`;
+  const models = mxBase();
+  $("#view").innerHTML = mxHeader()
+    + `<div class="mx-plan-grid">${plans.map(p => mxPlanCardHtml(p, models)).join("") || `<div class="empty">No plans published.</div>`}</div>`;
   mxWireTabs();
-  const back = $("#mx-back-models");
-  if (back) back.onclick = () => navigate("models", { modelsTab: "explorer" });
 }
 
 /* ---------- Cheapest inference (from the listing spread we already track) ---------- */
@@ -4813,7 +4816,7 @@ function mxCheapestRows() {
   if (mx.cheapestStamp === mx.models.length + ":" + mx.primary) return mx.cheapest || [];
   const rows = [];
   for (const m of mxBase()) {
-    if (!mxPriceKnown(m) && (m.plan || m.plans?.length)) continue;
+    if (mxPlan(m) || m.isLocal) continue;
     const directIn = mxPriceKnown(m) ? mxRate(m.inputPerM) : null;
     const directOut = mxPriceKnown(m) ? mxRate(m.outputPerM) : null;
     const alternative = mxCheapest(m);
@@ -4857,33 +4860,19 @@ async function renderCheapestTab(current = () => true) {
   const mx = mxState();
   await mxLoad();
   if (!current()) return;
-  const flat = state.flatModels;
   const all = mxCheapestRows();
   const rows = all.slice().sort(mxCheapestComparator());
   const leaders = mxCheapestLeaders(all);
-  const cheapest = all.reduce((best, r) => (best == null || r.bestIn < best.bestIn ? r : best), null);
-  const biggest = all.reduce((best, r) => (r.savings != null && (best == null || r.savings > best.savings) ? r : best), null);
-  const totalListings = all.reduce((s, r) => s + r.listings, 0);
-  $("#view").innerHTML = pageHead(["Analytics", "Models"], "Cheapest Inference",
-      "Lowest positive input rate per model, in USD per million tokens. Output prices come from the same listing. Workload cost depends on both rates and cache usage.",
-      `${all.length} priced families · ${totalListings} listings · ${mxCatalogDate()}`)
-    + mxTabBarHtml()
-    + (flat ? `<div class="mx-chips" style="margin-bottom:14px"><button class="mx-chip" type="button" id="mx-back-models">← Models</button></div>` : "")
-    + `<div class="grid kpis" style="margin-bottom:16px">
-        ${kpiCard("Priced Families", all.length.toLocaleString(), `${totalListings.toLocaleString()} provider listings`, ICONS.tokens)}
-        ${kpiCard("Cheapest Input", cheapest ? mxCostText(cheapest.bestIn) : "—", cheapest ? `${esc(cheapest.m.name)} via ${esc(providerLabel(cheapest.via))}` : "", ICONS.bolt)}
-        ${kpiCard("Biggest Discount", biggest ? "-" + biggest.savings + "%" : "—", biggest ? `${esc(biggest.m.name)} via ${esc(providerLabel(biggest.via))}` : "", ICONS.cost)}
-        ${kpiCard("Price Leaders", leaders.length.toLocaleString(), leaders[0] ? `${providerLabel(leaders[0].provider)} leads (${leaders[0].count})` : "", ICONS.rank)}
-      </div>
+  $("#view").innerHTML = mxHeader()
+    + `<div class="catalog-summary"><span>${rows.length.toLocaleString()} paid listings · lowest input rate per model</span><span>USD per 1M tokens</span></div>
       <div class="mx-cheap-layout">
         <div class="card mx-cheap-card" style="padding:0;overflow:hidden">
-          <div class="card-head" style="padding:16px 16px 8px"><h3>Best Price by Model</h3><span class="sub">click a header to sort · click a row for details</span></div>
           <div class="table-scroll" role="region" aria-label="Lowest model prices" tabindex="0" style="max-height:min(70vh,880px);overflow-y:auto">
             <table class="mx-cheap-table">
               <thead id="mx-cheap-head"><tr>
                 ${mxCheapHeadCell("name", "Model", "")}
-                ${mxCheapHeadCell("bestIn", "Best in", "right")}
-                ${mxCheapHeadCell("bestOut", "Best out", "right")}
+                ${mxCheapHeadCell("bestIn", "Input", "right")}
+                ${mxCheapHeadCell("bestOut", "Output", "right")}
                 ${mxCheapHeadCell("via", "Via", "")}
                 ${mxCheapHeadCell("savings", "vs direct", "right")}
                 ${mxCheapHeadCell("listings", "Listings", "right")}
@@ -4905,8 +4894,6 @@ async function renderCheapestTab(current = () => true) {
         </div>
       </div>`;
   mxWireTabs();
-  const back = $("#mx-back-models");
-  if (back) back.onclick = () => navigate("models", { modelsTab: "explorer" });
   const head = $("#mx-cheap-head");
   if (head) {
     head.addEventListener("click", (e) => {
@@ -4929,7 +4916,7 @@ async function renderCheapestTab(current = () => true) {
 function mxCheapHeadCell(key, label, cls) {
   const sort = state.cheapSort || { key: "bestIn", dir: 1 };
   const ind = sort.key === key ? (sort.dir > 0 ? " ▴" : " ▾") : "";
-  return `<th class="mx-cheap-cell ${cls}" data-cheap-sort="${key}" scope="col">${label}${ind}</th>`;
+  return `<th class="mx-cheap-cell ${cls}" data-cheap-sort="${key}" scope="col" aria-sort="${sort.key === key ? (sort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button">${label}${ind}</button></th>`;
 }
 function mxCheapestComparator() {
   const sort = state.cheapSort || { key: "bestIn", dir: 1 };
@@ -4945,6 +4932,7 @@ function mxCheapestComparator() {
     }
   };
   return (a, b) => {
+    if (sort.key === "bestOut" && (a.bestOut == null || b.bestOut == null)) return Number(a.bestOut == null) - Number(b.bestOut == null);
     const av = val(a), bv = val(b);
     if (typeof av === "string" || typeof bv === "string") {
       return sort.dir * String(av).localeCompare(String(bv));
@@ -4958,10 +4946,10 @@ function mxCheapRowHtml(r) {
     ? `<span class="chip ${r.savings >= 50 ? "green" : r.savings >= 20 ? "orange" : ""}" title="Cheapest listing vs the direct rate">-${r.savings}%</span>`
     : `<span class="faint">—</span>`;
   return `<tr data-cheap-id="${esc(r.m.id)}">
-    <td><div class="user-cell">${providerLogo(r.m.provider, 22, r.m.id)}<span class="name" title="${esc(r.m.id)}">${esc(r.m.name)}</span></div></td>
+    <td><div class="user-cell">${providerLogo(r.m.provider, 22, r.m.id)}<span class="name" title="${esc(r.m.id)}">${esc(r.m.name)}</span></div><span class="cheap-provider">${esc(providerLabel(r.via))}</span></td>
     <td class="num right">${mxCostText(r.bestIn)}</td>
     <td class="num right">${r.bestOut != null ? mxCostText(r.bestOut) : "—"}</td>
-    <td><span class="chip logo-chip" style="font-size:11px">${providerLogo(r.via, 13, r.via)}${esc(providerLabel(r.via))}</span></td>
+    <td>${esc(providerLabel(r.via))}</td>
     <td class="right">${save}</td>
     <td class="num right">${r.listings.toLocaleString()}</td>
     <td class="num right">${r.perf != null ? Math.round(r.perf) : "—"}</td>
@@ -5070,10 +5058,6 @@ function mxWire() {
     }
     mxCompute();
   };
-  const plansToggle = $("#mx-plans-toggle");
-  if (plansToggle) plansToggle.onclick = () => { state.modelsTab = "plans"; render(); };
-  const cheapestToggle = $("#mx-cheapest-toggle");
-  if (cheapestToggle) cheapestToggle.onclick = () => { state.modelsTab = "cheapest"; render(); };
   const planClear = $("[data-plan-clear]");
   if (planClear) planClear.onclick = () => {
     mx.planFilter = "";
@@ -5136,14 +5120,14 @@ function mxWire() {
     mxRenderCompareTray();
   });
   scroller.addEventListener("click", (e) => {
-    if (e.target.closest(".mx-compare-target, [data-compare], [data-plan-tag]")) return;
+    if (e.target.closest(".mx-compare-target, [data-compare]")) return;
     const row = e.target.closest("[data-mx-id]");
     if (row) mxOpen(row.dataset.mxId);
     const reset = e.target.closest("#mx-reset");
     if (reset) mxClearFilters();
   });
   scroller.addEventListener("keydown", (e) => {
-    if (e.target.matches("input")) return;
+    if (e.target.closest("input,button")) return;
     const row = e.target.closest(".mx-row");
     if (!row) return;
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); mxOpen(row.dataset.mxId); }
@@ -5185,17 +5169,10 @@ document.addEventListener("click", (e) => {
   if (planModels) {
     e.preventDefault();
     mxClose();
-    mxState().planFilter = planModels.dataset.planModels;
-    state.modelsTab = "explorer";
-    render();
-    return;
-  }
-  const planTag = e.target.closest?.("[data-plan-tag]");
-  if (planTag) {
-    e.preventDefault();
-    e.stopPropagation();
-    state.modelsTab = "plans";
-    render();
+    const mx = mxState();
+    mxResetSelection(mx);
+    mx.planFilter = planModels.dataset.planModels;
+    navigate("models", { modelsTab: "explorer" });
     return;
   }
   const prov = e.target.closest?.("[data-provider-link]");
