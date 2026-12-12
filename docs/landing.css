@@ -214,9 +214,12 @@ summary{cursor:pointer;width:fit-content;padding-block:10px}
 .usage-trend .usage-stats b { color: #ddd; }
 .usage-trend .usage-stats div:first-child b { color: var(--apple-green); }
 .usage-bars { margin-top: 1.15em; height: 8.6em; display: flex; align-items: flex-end; background: #0a0a0a; }
-.usage-bars i {
-  flex: 1;
-  background: linear-gradient(to top,#e5842e var(--base),#38b9d4 0 var(--top),#9968ce 0 calc(var(--top) + 3%),#30b350 0);
+.usage-bars i { flex: 1; background: #e5842e; }
+.usage-bars i::before {
+  content: "";
+  display: block;
+  height: calc(100% - var(--base));
+  background: linear-gradient(to top, #38b9d4 70%, #9968ce 70%, #9968ce 80%, #30b350 80%);
 }
 .usage-calendar { display: flex; flex-direction: column; }
 .grid-months, .grid-key { display: flex; align-items: center; color: #aaa; font-size: .76em; }

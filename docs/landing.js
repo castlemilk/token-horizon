@@ -73,7 +73,7 @@
     const total = sum(values);
     const bars = values.map((n, i) => {
       const base = Math.min(100, 79 + 21 * Math.cos(i * 1.37) + 12 * Math.cos(i * .41));
-      return `<i title="${tokens(n)} tokens" style="height:${100*n/max}%;--base:${base}%;--top:${base + (100-base)*.7}%"></i>`;
+      return `<i title="${tokens(n)} tokens" style="height:${100*n/max}%;--base:${base}%"></i>`;
     }).join('');
     return `<div class="usage-trend">
       <div class="plot-head">Usage over time${Object.keys(ranges).map(label =>
