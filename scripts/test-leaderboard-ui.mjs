@@ -1190,8 +1190,12 @@ async function run() {
   await page.click('#mx-evals');
   const scores = page.locator('#mx-rows .mx-row');
   assert.equal(await page.inputValue('#mx-sort'), 'swe');
-  assert.match(await scores.first().innerText(), /86\.0%/);
-  assert.equal(await scores.first().locator('[data-score=swe] .mx-lead').count(), 1);
+  // With content-visibility:auto, a newly sorted row can have empty innerText until paint.
+  const checkScore = async (cell, expected) => {
+    await cell.waitFor({ state: 'visible', timeout: UI_WAIT_MS });
+    assert.equal(await cell.textContent(), expected);
+  };
+  await checkScore(scores.first().locator('[data-score=swe] .mx-lead'), '★ 86.0%');
   const benchmarkOrder = () => page.evaluate(() => mxState().filtered.map(m => m.benchmarks));
   const ranked = await benchmarkOrder();
   assert.equal(ranked.length, MX_MODELS.filter(m => m.benchmarks).length - 1,
@@ -1202,7 +1206,7 @@ async function run() {
   const math = await benchmarkOrder();
   assert.deepEqual(math.slice(0,4).map(m=>m.aime), [90,90,0,99], 'Keep both ties, valid zero and marked estimate, in that order');
   assert.equal(await page.locator('#mx-rows [data-score=aime] .mx-lead').count(), 2);
-  assert.match(await scores.nth(3).innerText(), /≈99\.0%/);
+  await checkScore(scores.nth(3).locator('[data-score=aime] .mx-estimate'), '≈99.0%');
   await page.locator('#mx-head [data-col=aime]').press('Enter');
   assert.equal((await benchmarkOrder())[0].aime, 0);
   assert.equal((await benchmarkOrder()).at(-1).aime, undefined);
