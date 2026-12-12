@@ -103,6 +103,16 @@ test('official provider paths are embedded without network assets and OpenAI has
   assert.doesNotMatch(svg, /href="https?:|href="\/assets\//);
 });
 
+test('team cards show Kimi, local and grouped providers without clipped initials', () => {
+  const svg = renderTeamOgSvg(team, { ...stats, providers: { anthropic: 60, openai: 18, kimi: 9, local: 7, google: 6 } });
+  for (const name of ['kimi', 'local', 'other']) {
+    assert.match(svg, new RegExp(`data-provider-mark="${name}"><rect[^>]+><svg`));
+  }
+  assert.doesNotMatch(svg, />[KLO]…<\/text>/);
+  const unknown = renderTeamOgSvg(team, { ...stats, providers: { custom: 5 } });
+  assert.match(unknown, />CU<\/text>/);
+});
+
 test('long Unicode team names and hostile labels stay bounded and escaped', () => {
   for (const name of ['A very long creative autonomous software engineering collective!!!', '宇宙探検隊'.repeat(12), 'Orbital 🚀 Crew 🛰️ ' + 'é'.repeat(42)]) {
     const svg = renderTeamOgSvg({ ...team, name }, stats);
