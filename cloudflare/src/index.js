@@ -2901,7 +2901,7 @@ async function serveTeamPage(env, request, id) {
   if (!data) {
     const response = await servePageWithOg(env, request, {
       noindex: true, type: 'website', title: 'Team unavailable · Token Horizon',
-      description: 'This Token Horizon team could not be found.', url: `${SITE_ORIGIN}/leaderboard?view=teams`
+      description: 'This Token Horizon team could not be found.', url: `${SITE_ORIGIN}/teams`
     });
     return new Response(response.body, { status: 404, headers: response.headers });
   }
@@ -2914,7 +2914,7 @@ async function serveTeamPage(env, request, id) {
   if (coverage === 'unreported') usage = 'All-time usage hasn’t been reported';
   const summary = `${team.memberCount} team ${team.memberCount === 1 ? 'member' : 'members'} and ${stats.publishedProfiles} public ${stats.publishedProfiles === 1 ? 'profile' : 'profiles'}. ${usage}.`;
   return servePageWithOg(env, request, {
-    type: 'website', schemaType: 'ProfilePage', title: `${team.name} · ${team.memberCount} ${team.memberCount === 1 ? 'member' : 'members'} · Token Horizon`,
+    type: 'website', schemaType: 'ProfilePage', teamName: team.name, title: `${team.name} · ${team.memberCount} ${team.memberCount === 1 ? 'member' : 'members'} · Token Horizon`,
     description: `${team.name} on Token Horizon. ${summary}`,
     alt: `${team.name} team card. ${summary}${team.logoUrl ? ' Includes the custom team icon.' : ''}`,
     url: team.url, image
@@ -2925,12 +2925,7 @@ async function serveTeamInvitePage(env, request, token) {
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': PRIVATE_ROBOTS } });
   let invitation;
   try { invitation = await getInviteTeam(env, token); } catch { /* Invalid/expired links keep a neutral, private preview. */ }
-  if (!invitation) return servePageWithOg(env, request, {
-    private: true, type: 'website', schemaType: null, title: 'Join your crew · Token Horizon',
-    description: 'Sign in to join your friends’ team and explore your AI usage together.',
-    url: `${SITE_ORIGIN}/leaderboard?view=teams`, image: `${SITE_ORIGIN}/assets/og-leaderboard.png`,
-    alt: 'Join your friends on Token Horizon.'
-  });
+  if (!invitation) return servePageWithOg(env, request, routePageMetadata(new URL('/teams?view=invite', SITE_ORIGIN)));
   const { team } = invitation;
   let stats;
   try { stats = teamUsageStats(team, await getEntriesFromR2(env)); }

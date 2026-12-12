@@ -2,22 +2,22 @@
   "id": "./",
   "name": "Token Horizon",
   "short_name": "Token Horizon",
-  "description": "One clear view of AI usage, models and local observability.",
+  "description": "Track AI token usage, costs and plan limits across coding tools and local models.",
   "start_url": "./",
   "scope": "./",
   "display": "browser",
   "lang": "en",
-  "background_color": "#F3F4EF",
-  "theme_color": "#121714",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
-      "src": "./icon-192.png?v=20261001-2",
+      "src": "./icon-192.png?v=20261212-1",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icon-512.png?v=20261001-2",
+      "src": "./icon-512.png?v=20261212-1",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

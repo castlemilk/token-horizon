@@ -33,7 +33,7 @@ test('a new team celebrates its real roster without inventing published activity
   const svg = renderTeamOgSvg({ ...team, memberCount: 1 }, { tokens: 0, publishedProfiles: 0, providers: {} });
   assert.match(svg, /1 joined member · Token Horizon/);
   assert.match(svg, />MEMBER<\/text>/);
-  assert.match(svg, /story starts with its first public profile/);
+  assert.match(svg, /No public profiles yet/);
   assert.match(svg, /data-team-logo="monogram"/);
   assert.doesNotMatch(svg, /data-provider-share=|data-heatmap-day=|data-chart-day=|data-team-logo="custom"/);
   assert.equal((svg.match(/data-team-tokens="true"[^>]*>0<\/text>/g) || []).length, 1);
@@ -207,6 +207,7 @@ test('real 1200×630 PNG paints the actual logo, provider mix, typography and op
   assert.deepEqual(rgb(pixels, 96, 159), [237, 85, 78], 'Logo bytes reach the PNG center');
   assert.deepEqual(rgb(pixels, 52, 160), [255, 255, 255], 'Logo receives deliberate padding inside its square');
   assert.deepEqual(rgb(pixels, 60, 437), [217, 119, 87], 'Actual Anthropic attribution paints its brand color');
+  assert.deepEqual(rgb(pixels, 20, 20), [0, 0, 0], 'The team card uses the midnight canvas');
   assert.equal(pixels[(20 * 1200 + 20) * 4 + 3], 255);
   let paintedTitle = 0;
   for (let y = 130; y < 180; y++) for (let x = 166; x < 650; x++) {

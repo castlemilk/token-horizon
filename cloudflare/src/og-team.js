@@ -1,3 +1,4 @@
+import { colors as C, mark } from './og-brand.js';
 // Deterministic public team card. The Worker resolves the team and its public
 // aggregates, reads optional logo bytes from its own R2 bucket, then rasterizes
 // this SVG with the same bundled fonts and resvg instance as profile cards.
@@ -6,13 +7,12 @@ import { teamLifetimeCoverage } from './team-usage.js';
 
 export const TEAM_OG_VERSION = 'team-horizon-1';
 
-const C = { ink: '#121714', dark: '#101813', forest: '#235E43', mint: '#B6F2CF', paper: '#F3F4EF', muted: '#56635A', line: '#CDD3CC', white: '#FFFFFF' };
 const STYLES = {
-  openai: ['OpenAI', '#235E43'], anthropic: ['Anthropic', '#D97757'], google: ['Google', '#4285F4'],
-  deepseek: ['DeepSeek', '#4D6BFE'], meta: ['Meta', '#0866FF'], xai: ['xAI', '#343E37'],
+  openai: ['OpenAI', '#28BB96'], anthropic: ['Anthropic', '#D97757'], google: ['Google', '#4285F4'],
+  deepseek: ['DeepSeek', '#4D6BFE'], meta: ['Meta', '#0866FF'], xai: ['xAI', '#CACACA'],
   opencode: ['OpenCode', '#7665B5'], openrouter: ['OpenRouter', '#78877C'], mistral: ['Mistral', '#B98027'],
   kimi: ['Kimi', '#B45685'], zhipu: ['Zhipu', '#288895'], minimax: ['MiniMax', '#B98027'],
-  alibaba: ['Alibaba', '#CE6427'], local: ['Local', '#478966'], other: ['Other', '#89978B']
+  alibaba: ['Alibaba', '#CE6427'], local: ['Local', '#478966'], other: ['Other', '#919191']
 };
 
 // These are the official marks already shipped in docs/assets/brands. All SVG
@@ -108,15 +108,11 @@ export function buildTeamOgModel(team = {}, stats = {}) {
   };
 }
 
-function text(x, y, value, size = 16, fill = C.ink, weight = 400, attributes = '') {
+function text(x, y, value, size = 16, fill = C.text, weight = 400, attributes = '') {
   return `<text x="${x}" y="${y}" font-family="Token Horizon Sans" font-size="${size}" font-weight="${weight}" fill="${fill}" ${attributes}>${escape(value)}</text>`;
 }
 function mono(x, y, value, size = 12, fill = C.muted, attributes = '') {
   return `<text x="${x}" y="${y}" font-family="JetBrains Mono" font-size="${size}" fill="${fill}" ${attributes}>${escape(value)}</text>`;
-}
-function horizon(x, y, size, color) {
-  const r = size / 2;
-  return `<g transform="translate(${x} ${y})"><circle cx="${r}" cy="${r}" r="${r - 1}" fill="none" stroke="${color}" stroke-width="1.6"/><path d="M2 ${r}H${size - 2}" stroke="${color}" stroke-width="1.6"/><path d="M5 ${r + 3}Q${r} ${size + 2} ${size - 5} ${r + 3}" fill="${color}"/></g>`;
 }
 
 // Compact display names stay large. Longer and wide-script names fit up to
@@ -163,8 +159,8 @@ function embeddedLogo(source) {
 
 function providerMark(row, x, y) {
   const mark = MARKS[row.provider];
-  const fallback = text(x + 18, y + 25, short(row.label, 2).toUpperCase(), 13, C.white, 600, 'text-anchor="middle"');
-  return `<g data-provider-mark="${escape(row.provider)}"><rect x="${x}" y="${y}" width="36" height="36" rx="9" fill="${C.ink}"/>${mark ? `<svg x="${x + 8}" y="${y + 8}" width="20" height="20" viewBox="${mark.viewBox}" preserveAspectRatio="xMidYMid meet" fill="#FFFFFF">${mark.content}</svg>` : fallback}</g>`;
+  const fallback = text(x + 18, y + 25, short(row.label, 2).toUpperCase(), 13, C.text, 600, 'text-anchor="middle"');
+  return `<g data-provider-mark="${escape(row.provider)}"><rect x="${x}" y="${y}" width="36" height="36" rx="9" fill="#222222"/>${mark ? `<svg x="${x + 8}" y="${y + 8}" width="20" height="20" viewBox="${mark.viewBox}" preserveAspectRatio="xMidYMid meet" fill="#FFFFFF">${mark.content}</svg>` : fallback}</g>`;
 }
 
 /** Only public team identity and usage aggregates appear in the social card. */
@@ -173,38 +169,45 @@ export function renderTeamOgSvg(team = {}, stats = {}, { logoDataUri = '' } = {}
   const logo = embeddedLogo(logoDataUri);
   const layout = nameLines(vm.name);
   const nameStart = layout.lines.length === 1 ? 172 : layout.lines.length === 2 ? 151 : 138;
-  const name = layout.lines.map((line, index) => text(166, nameStart + index * (layout.size + 5), line, layout.size, C.white, 600, 'data-team-name="true"')).join('');
+  const name = layout.lines.map((line, index) => text(166, nameStart + index * (layout.size + 5), line, layout.size, C.text, 600, 'data-team-name="true"')).join('');
   const words = clean(team.name).match(/[\p{L}\p{N}]+/gu) || [];
   const letters = (words.length > 1 ? words.slice(0, 2).map(word => Array.from(word)[0]).join('') : Array.from(words[0] || '').slice(0, 2).join('')).toUpperCase();
   const initials = /^[A-Z0-9À-ž]{1,2}$/.test(letters) ? letters : 'TH';
-  const identity = `<rect x="48" y="111" width="96" height="96" rx="20" fill="${logo ? C.white : C.mint}"/>${logo ? `<image data-team-logo="custom" x="58" y="121" width="76" height="76" preserveAspectRatio="xMidYMid meet" href="${logo}"><title>Custom team logo</title></image>` : text(96, 174, initials, 36, C.forest, 600, 'text-anchor="middle" data-team-logo="monogram"')}`;
+  const identity = `<rect x="48" y="111" width="96" height="96" rx="20" fill="#FFFFFF"/>${logo ? `<image data-team-logo="custom" x="58" y="121" width="76" height="76" preserveAspectRatio="xMidYMid meet" href="${logo}"><title>Custom team logo</title></image>` : text(96, 174, initials, 36, C.black, 600, 'text-anchor="middle" data-team-logo="monogram"')}`;
   const memberValue = vm.memberCountAvailable ? compact(vm.members) : '—';
-  const members = `<g data-team-members="${vm.memberCountAvailable ? vm.members : 'unavailable'}"><rect x="878" y="92" width="274" height="152" rx="20" fill="#17241B" stroke="#354A3B"/>${text(1015, 171, memberValue, memberValue.length > 5 ? 58 : 76, C.mint, 600, 'text-anchor="middle"')}${mono(1015, 204, vm.members === 1 ? 'MEMBER' : 'MEMBERS', 14, '#D0DED2', 'text-anchor="middle"')}${mono(1015, 225, 'JOINED THE HORIZON', 10, '#99AE9E', 'text-anchor="middle"')}</g>`;
+  // The orbital tracks frame the roster independently of published usage.
+  const members = `<g data-team-members="${vm.memberCountAvailable ? vm.members : 'unavailable'}">
+    <g transform="translate(1015 150) rotate(-19)" stroke="${C.line}" fill="none">
+      <ellipse rx="173" ry="84"/><ellipse rx="149" ry="69"/>
+      <circle cx="0" cy="-84" r="4" fill="${C.text}"/><circle cx="-149" cy="0" r="3" fill="${C.muted}"/>
+    </g>
+    ${text(1015, 164, memberValue, memberValue.length > 5 ? 52 : 72, C.text, 600, 'text-anchor="middle"')}
+    ${mono(1015, 191, vm.members === 1 ? 'MEMBER' : 'MEMBERS', 16, C.muted, 'text-anchor="middle"')}</g>`;
   const tokenValue = vm.tokensAvailable ? compact(vm.tokens) : '—';
   const profileValue = vm.profilesAvailable ? compact(vm.publishedProfiles) : '—';
-  let usageNote = 'Measured usage from your team’s public profiles.';
+  let usageNote = 'Usage from public profiles only.';
   if (!vm.tokensAvailable) usageNote = 'Lifetime usage is unavailable for these profiles.';
-  if (vm.profilesAvailable && vm.publishedProfiles === 0) usageNote = 'Your team’s story starts with its first public profile.';
+  if (vm.profilesAvailable && vm.publishedProfiles === 0) usageNote = 'No public profiles yet.';
   const tokenLabel = vm.tokensPartial ? 'REPORTED TOKENS / PARTIAL COVERAGE' : 'TEAM TOKENS / ALL TIME';
-  const statsPanel = `<rect x="24" y="278" width="1152" height="268" rx="24" fill="${C.paper}"/>${mono(48, 318, tokenLabel)}${text(48, 398, tokenValue, 80, C.ink, 600, 'data-team-tokens="true"')}${mono(520, 318, 'PUBLIC PROFILES')}${text(520, 392, profileValue, 62, C.ink, 600, 'data-team-profiles="true"')}${mono(842, 318, 'PROVIDERS')}${text(842, 392, compact(vm.providerCount), 62, C.ink, 600, 'data-team-provider-count="true"')}<path d="M486 307V404M808 307V404" stroke="${C.line}"/>`;
+  const statsPanel = `<rect x="24" y="278" width="1152" height="268" rx="14" fill="${C.panel}"/>${mono(48, 318, tokenLabel, 16)}${text(48, 398, tokenValue, 80, C.text, 600, 'data-team-tokens="true"')}${mono(520, 318, 'PUBLIC PROFILES', 16)}${text(520, 392, profileValue, 62, C.text, 600, 'data-team-profiles="true"')}${mono(842, 318, 'PROVIDERS', 16)}${text(842, 392, compact(vm.providerCount), 62, C.text, 600, 'data-team-provider-count="true"')}<path d="M486 307V404M808 307V404" stroke="${C.line}"/>`;
   let bar = '', legend = '';
   if (vm.mix.length) {
     let offset = 0;
     bar = `<defs><clipPath id="team-provider-bar"><rect x="48" y="432" width="1104" height="12" rx="6"/></clipPath></defs><g clip-path="url(#team-provider-bar)">${vm.mix.map((row, index) => {
       const width = index === vm.mix.length - 1 ? 1104 - offset : row.share * 1104;
-      const rect = `<rect data-provider-share="${escape(row.provider)}" x="${(48 + offset).toFixed(3)}" y="432" width="${width.toFixed(3)}" height="12" fill="${row.color}"><title>${escape(row.label)} · ${escape(compact(row.tokens))} tokens</title></rect>`;
+      const rect = `<rect data-provider-share="${escape(row.provider)}" x="${(48 + offset).toFixed(3)}" y="432" width="${width.toFixed(3)}" height="12" fill="${row.color}"><title>${escape(row.label)} · ${escape(compact(row.tokens))} tokens · ${Math.round(row.share * 100)}% OF ATTRIBUTED TOKENS</title></rect>`;
       offset += width;
       return rect;
     }).join('')}</g>`;
     const spacing = 1104 / vm.mix.length;
     legend = vm.mix.map((row, index) => {
       const x = Math.round(48 + index * spacing);
-      return providerMark(row, x, 471) + text(x + 47, 487, row.label, 15, C.ink, 600) + mono(x + 47, 508, `${Math.round(row.share * 100)}% OF ATTRIBUTED TOKENS`, vm.mix.length > 4 ? 8 : 9);
+      return providerMark(row, x, 471) + text(x + 47, 487, row.label, row.label.length > 12 ? 16 : 19, C.text, 600) + mono(x + 47, 512, `${Math.round(row.share * 100)}%`, 17);
     }).join('');
   } else {
     bar = `<path d="M48 432H1152" stroke="${C.line}"/>`;
-    legend = horizon(48, 468, 34, C.forest) + text(98, 489, vm.publishedProfiles > 0 ? 'Provider breakdown not published' : 'Ready for your first shared milestone.', 21, C.ink, 600) + text(98, 515, usageNote, 14, C.muted);
+    legend = mark(48, 468, 34) + text(98, 489, vm.publishedProfiles > 0 ? 'Provider breakdown not published' : 'Team usage', 21, C.text, 600) + text(98, 515, usageNote, 14, C.muted);
   }
-  const href = vm.id ? `token-horizon.dev/t/${vm.id.slice(0, 8)}…` : 'token-horizon.dev';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="team-og-title"><title id="team-og-title">${escape(vm.name)} · ${escape(vm.memberCountAvailable ? `${vm.members} joined ${vm.members === 1 ? 'member' : 'members'}` : 'Team profile')} · Token Horizon</title><rect width="1200" height="630" fill="${C.dark}"/><path d="M36 264H1164" stroke="#2E4134"/>${horizon(48, 38, 30, C.mint)}${text(90, 62, 'Token Horizon', 23, C.white, 600)}${mono(1152, 61, 'BUILD TOGETHER. GO FURTHER.', 11, '#A3B5A8', 'text-anchor="end"')}${identity}${name}${members}${statsPanel}${bar}${legend}${text(48, 593, 'Your crew. One shared horizon.', 21, C.white, 600)}${mono(1152, 591, href, 12, '#A3B5A8', 'text-anchor="end"')}</svg>`;
+  const footer = vm.mix.length ? 'SHARE OF ATTRIBUTED TOKENS' : 'TEAM PROFILE';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="team-og-title"><title id="team-og-title">${escape(vm.name)} · ${escape(vm.memberCountAvailable ? `${vm.members} joined ${vm.members === 1 ? 'member' : 'members'}` : 'Team profile')} · Token Horizon</title><rect width="1200" height="630" fill="${C.black}"/>${mark(45, 32, 38)}${text(90, 62, 'Token Horizon', 23, C.text, 600)}${identity}${name}${members}${statsPanel}${bar}${legend}${mono(48, 593, footer, 15)}${mono(1152, 593, 'token-horizon.dev', 15, C.muted, 'text-anchor="end"')}</svg>`;
 }

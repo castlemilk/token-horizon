@@ -2,13 +2,15 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://token-horizon.dev/</loc></url>
   <url><loc>https://token-horizon.dev/leaderboard</loc></url>
-  <url><loc>https://token-horizon.dev/leaderboard?view=teams</loc></url>
+  <url><loc>https://token-horizon.dev/teams</loc></url>
   <url><loc>https://token-horizon.dev/leaderboard?view=leagues</loc></url>
   <url><loc>https://token-horizon.dev/models</loc></url>
   <url><loc>https://token-horizon.dev/models?tab=cheapest</loc></url>
   <url><loc>https://token-horizon.dev/models?tab=providers</loc></url>
   <url><loc>https://token-horizon.dev/models?tab=plans</loc></url>
   <url><loc>https://token-horizon.dev/docs/</loc></url>
+  <url><loc>https://token-horizon.dev/design/</loc></url>
+  <url><loc>https://token-horizon.dev/benchmarks/</loc></url>
   <url><loc>https://token-horizon.dev/blog/</loc></url>
   <url><loc>https://token-horizon.dev/blog/context-injection</loc></url>
   <url><loc>https://token-horizon.dev/blog/tracking-tokens</loc></url>

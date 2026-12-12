@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630"><title>Two models scored 72.8%. Now what? · Token Horizon</title>
+    <defs><linearGradient id="fade"><stop offset=".43"/><stop offset=".47" stop-opacity=".91"/><stop offset=".69" stop-opacity="0"/></linearGradient></defs>
+    <rect width="1200" height="630" fill="#000"/>
+    <image href="blog/benchmark-results.png" x="420" y="0" width="920" height="630" preserveAspectRatio="xMidYMid slice"/>
+    <rect width="1200" height="630" fill="url(#fade)"/>
+    <g transform="translate(68 68) scale(1.7916666666666667)"><path d="M2 11a10.05 10.05 0 0 1 20 0H2Zm0 2h20A10.05 10.05 0 0 1 2 13Z" fill="#fff"/></g><text x="123" y="100" font-family="Token Horizon Sans" font-size="31" font-weight="600" fill="#fff" letter-spacing="-.5">Token Horizon</text>
+    <text x="68" y="302" font-family="Token Horizon Sans" font-size="66" font-weight="600" fill="#fafafa" letter-spacing="-1.254">Two models scored</text><text x="68" y="368" font-family="Token Horizon Sans" font-size="66" font-weight="600" fill="#fafafa" letter-spacing="-1.254">72.8%. Now what?</text>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" x="72" y="513" width="29" height="29" fill="none" stroke="#c3c3c3" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="round"><path d="M3 19a10 10 0 1 1 18 0H3ZM12 5v2M5 9l1.5 1.5M13.5 13.5 18 9"/><circle cx="12" cy="15" r="2"/></svg>
+<text x="116" y="536" font-family="Token Horizon Sans" font-size="26" font-weight="400" fill="#c3c3c3" >Benchmarks</text></svg>

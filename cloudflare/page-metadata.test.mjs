@@ -1,3 +1,4 @@
+import { BRAND_ASSET_VERSION } from './src/page-metadata.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -111,7 +112,8 @@ describe('Server page metadata', () => {
       assert.equal(response.status, 200, path);
       assert.equal(canonical(html), origin + expected, path);
       assert.ok(metaValue(html, 'og:title').startsWith(title), path);
-      assert.match(metaValue(html, 'og:image'), /\/assets\/og-models\.png\?v=20261001-2$/);
+      const card = new URL(expected, origin).searchParams.get('tab') || 'models';
+      assert.equal(metaValue(html, 'og:image'), `${origin}/assets/og-${card}.png?v=${BRAND_ASSET_VERSION}`);
       assert.equal(metaValue(html, 'og:image:width'), '1200');
       assert.equal(metaValue(html, 'og:image:height'), '630');
       assert.equal(metaValue(html, 'twitter:card'), 'summary_large_image');
@@ -153,7 +155,7 @@ describe('Server page metadata', () => {
       assert.match(response.headers.get('X-Robots-Tag'), /noindex/);
       assert.equal(schema(html), null);
       assert.doesNotMatch(html, /secret-report|secret-invite|Old collection|old\.png/);
-      assert.match(metaValue(html, 'og:image'), /\/assets\/og-(login|workspace|leaderboard)\.png/);
+      assert.match(metaValue(html, 'og:image'), /\/assets\/og-(login|workspace|teams)\.png/);
       if (path.startsWith('/login')) assert.equal(response.headers.get('Cache-Control'), 'public, max-age=300, s-maxage=600');
       if (/view=(dashboard|billing|settings)|share=|\/invite\//.test(path)) assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
     }
@@ -207,9 +209,9 @@ describe('Server page metadata', () => {
       const head = html.slice(0, html.indexOf('</head>'));
       assert.match(metaValue(head, 'robots'), /noindex/);
       assert.equal(canonical(head), origin + (mode === 'authorize' ? '/oauth/authorize' : '/connect'));
-      assert.match(metaValue(head, 'og:image'), /og-connect\.png\?v=20261001-2/);
-      assert.ok(head.includes('favicon-48x48.png?v=20261001-2'));
-      assert.ok(head.includes('site.webmanifest?v=20261001-2'));
+      assert.equal(metaValue(head, 'og:image'), `${origin}/assets/og-connect.png?v=${BRAND_ASSET_VERSION}`);
+      assert.ok(head.includes(`favicon-48x48.png?v=${BRAND_ASSET_VERSION}`));
+      assert.ok(head.includes(`site.webmanifest?v=${BRAND_ASSET_VERSION}`));
       assert.doesNotMatch(head, /secret-nonce|Sample client|th-seo-schema/);
     }
     assert.match(pageHeaders().get('X-Robots-Tag'), /noindex/);

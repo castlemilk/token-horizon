@@ -195,6 +195,11 @@ try {
     assert.equal(await f.page.locator('link[rel="canonical"]').getAttribute('href'), TEAM.url);
     assert.match(await f.page.locator('meta[property="og:image"]').getAttribute('content'), new RegExp('/api/og/team/' + ID + '\\.png\\?v=team-horizon-'));
     assert.match(await f.page.locator('meta[property="og:image:alt"]').getAttribute('content'), /custom team icon/);
+    const serverCard = await f.page.locator('meta[property="og:image"]').getAttribute('content');
+    const schema = JSON.parse(await f.page.locator('#th-seo-schema').textContent());
+    assert.equal(schema.mainEntity['@type'], 'Organization');
+    assert.equal(schema.mainEntity.name, TEAM.name);
+    assert.equal(schema.primaryImageOfPage.url, serverCard);
     await f.page.waitForFunction(() => document.querySelector('.tm-loading-label'));
     assert(f.ui.teamReply, 'Team read is independently in flight');
     await f.ui.teamReply();
@@ -206,7 +211,8 @@ try {
     await f.page.locator('[data-team-manage]').waitFor();
     assert.equal(await f.page.locator('.tm-team-icon img').getAttribute('src'), ORIGIN + TEAM.logoUrl);
     assert.equal(await f.page.locator('.tm-team-icon img').evaluate(node => getComputedStyle(node).objectFit), 'contain');
-    assert.match(await f.page.locator('meta[property="og:description"]').getAttribute('content'), /18 members/);
+    assert.match(await f.page.locator('meta[property="og:description"]').getAttribute('content'), /18 team members and 3 public profiles/);
+    assert.equal(await f.page.locator('meta[property="og:image"]').getAttribute('content'), serverCard, 'Team loading retains the fingerprinted share card');
     await f.close();
   }
 

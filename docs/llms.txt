@@ -8,17 +8,19 @@ The local engine is the source of truth for usage. Token counts come from provid
 
 - [Token Horizon](https://token-horizon.dev/): Features and installation.
 - [Documentation](https://token-horizon.dev/docs/): Setup, data rules, local HTTP API, MCP and gateway.
+- [Model benchmarks](https://token-horizon.dev/benchmarks/) Task results, scores, cost and speed.
+- [Design system](https://token-horizon.dev/design/) Icons, typography, color and artwork.
 - [Engineering blog](https://token-horizon.dev/blog/): Product and engineering notes.
 - [What belongs in the next prompt?](https://token-horizon.dev/blog/context-injection) A worked example of knowledge graph retrieval and context injection.
 - [Why three requests used 32,600 tokens](https://token-horizon.dev/blog/tracking-tokens) How to count cache reads, writes, fresh input and output.
 - [Two models scored 72.8%. Now what?](https://token-horizon.dev/blog/benchmark-results) Benchmark results and coverage in the December catalog.
 - [Why Token Horizon exists](https://token-horizon.dev/blog/why-token-horizon): Local-first usage tracking and honest model evidence.
-- [Why zero isn't zero](https://token-horizon.dev/blog/pricing-evidence): Free, plan-covered and unpriced catalog entries.
+- [How a subscription ended up labelled free](https://token-horizon.dev/blog/pricing-evidence): Free, plan-covered and unpriced catalog entries.
 
 ## Public discovery
 
 - [Community leaderboard](https://token-horizon.dev/leaderboard): Published usage, activity and league progress.
-- [Community teams](https://token-horizon.dev/leaderboard?view=teams): Published team activity and rankings.
+- [Community teams](https://token-horizon.dev/teams): Published team activity and rankings.
 - [Usage leagues](https://token-horizon.dev/leaderboard?view=leagues): The seven leagues and community progress.
 - [Model explorer](https://token-horizon.dev/models): Models, capabilities, context and pricing.
 - [Cheapest model listings](https://token-horizon.dev/models?tab=cheapest): Price comparisons derived from the exported catalog.

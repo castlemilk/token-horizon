@@ -1,7 +1,7 @@
 // Public page metadata is deliberately independent of usage storage and the
 // model catalog, so an unfurl never delays the first document response.
 export const SITE_ORIGIN = 'https://token-horizon.dev';
-export const BRAND_ASSET_VERSION = '20261001-2';
+export const BRAND_ASSET_VERSION = '20261212-1';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const asset = name => `${SITE_ORIGIN}/assets/${name}?v=${BRAND_ASSET_VERSION}`;
 export const PRIVATE_ROBOTS = 'noindex, nofollow, noarchive';
@@ -12,7 +12,7 @@ export function brandIconTags() {
 <link rel="icon" href="/favicon-48x48.png?v=${BRAND_ASSET_VERSION}" type="image/png" sizes="48x48">
 <link rel="icon" href="/assets/favicon.svg?v=${BRAND_ASSET_VERSION}" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${BRAND_ASSET_VERSION}" sizes="180x180">
-<link rel="mask-icon" href="/assets/safari-pinned-tab.svg?v=${BRAND_ASSET_VERSION}" color="#235e43">
+<link rel="mask-icon" href="/assets/safari-pinned-tab.svg?v=${BRAND_ASSET_VERSION}" color="#000000">
 <link rel="manifest" href="/site.webmanifest?v=${BRAND_ASSET_VERSION}">`;
 }
 
@@ -26,14 +26,14 @@ export function routePageMetadata(url) {
     title: 'AI Usage Leaderboard · Token Horizon',
     description: 'Explore community AI token usage, provider breakdowns, league rankings and builder profiles on Token Horizon.',
     url: `${SITE_ORIGIN}/leaderboard`, image: asset('og-leaderboard.png'),
-    alt: 'Token Horizon community leaderboard, league shields and provider activity.'
+    alt: 'AI usage leaderboard for the Token Horizon community.'
   };
   if (p.has('share') || view === 'shared') return { ...metadata, private: true, schemaType: null,
     title: 'Shared usage report · Token Horizon', description: 'A Token Horizon usage report shared through an individual link.',
     url: `${SITE_ORIGIN}/leaderboard?view=shared`, image: asset('og-workspace.png'), alt: 'Token Horizon shared usage report.' };
   if (p.has('invite') || view === 'invite' || /^\/invite\//.test(url.pathname)) return { ...metadata, private: true, schemaType: null,
     title: 'Join your crew · Token Horizon', description: 'Sign in to join your friends’ team and explore your AI usage together.',
-    url: `${SITE_ORIGIN}/teams`, image: asset('og-leaderboard.png'), alt: 'Join your friends on Token Horizon.' };
+    url: `${SITE_ORIGIN}/teams`, image: asset('og-teams.png'), alt: 'Team rankings in the Token Horizon community.' };
   if (view === 'login' || p.has('signin')) return { ...metadata, noindex: true, schemaType: null,
     title: 'Sign in · Token Horizon', description: 'Sign in with Google or GitHub to access your Token Horizon workspace, team and sharing controls.',
     url: `${SITE_ORIGIN}/login`, image: asset('og-login.png'), alt: 'Sign in to your Token Horizon account.' };
@@ -54,15 +54,15 @@ export function routePageMetadata(url) {
     };
     return { ...metadata, title: `${titles[tab] || 'AI Model Explorer'} · Token Horizon`,
       description: descriptions[tab] || 'Explore AI models, compare providers, published prices, context windows and benchmarks in one searchable catalog.',
-      url: `${SITE_ORIGIN}/models${tab ? `?tab=${tab}` : ''}`, image: asset('og-models.png'),
-      alt: 'Token Horizon model explorer with provider filters, model listings, prices and plans.' };
+      url: `${SITE_ORIGIN}/models${tab ? `?tab=${tab}` : ''}`, image: asset(`og-${tab || 'models'}.png`),
+      alt: `${titles[tab] || 'Compare AI models'} in the Token Horizon catalog.` };
   }
   if (view === 'teams') return { ...metadata, title: 'AI Usage Teams · Token Horizon',
     description: 'Explore team AI usage and community rankings. Invite friends to your Token Horizon crew.',
-    url: `${SITE_ORIGIN}/teams` };
+    url: `${SITE_ORIGIN}/teams`, image: asset('og-teams.png'), alt: 'Team rankings in the Token Horizon community.' };
   if (view === 'leagues') return { ...metadata, title: 'AI Usage Leagues · Token Horizon',
     description: 'Explore the seven Token Horizon leagues, learn how rankings work and follow the community’s progress.',
-    url: `${SITE_ORIGIN}/leaderboard?view=leagues` };
+    url: `${SITE_ORIGIN}/leaderboard?view=leagues`, image: asset('og-leagues.png'), alt: 'Usage leagues in the Token Horizon community.' };
   return metadata;
 }
 
@@ -71,7 +71,7 @@ export function pageMetadataTags(meta) {
   const tags = [
     `<title>${esc(meta.title)}</title>`,
     `<meta data-th-seo name="description" content="${esc(meta.description)}">`,
-    '<meta data-th-seo name="theme-color" content="#101714">',
+    '<meta data-th-seo name="theme-color" content="#000000">',
     '<meta data-th-seo name="referrer" content="no-referrer">',
     `<meta data-th-seo name="robots" content="${noindex ? PRIVATE_ROBOTS : 'index, follow, max-image-preview:large'}">`,
     `<link data-th-seo rel="canonical" href="${esc(meta.url)}">`,
@@ -103,6 +103,7 @@ export function pageMetadataTags(meta) {
       description: meta.description, isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
       publisher: { '@id': `${SITE_ORIGIN}/#organization` },
       ...(meta.image ? { primaryImageOfPage: { '@type': 'ImageObject', url: meta.image, width: 1200, height: 630 } } : {}),
+      ...(meta.teamName ? { mainEntity: { '@type': 'Organization', name: meta.teamName, url: meta.url } } : {}),
       ...(meta.profileHandle ? { mainEntity: { '@type': 'Person', name: `@${meta.profileHandle}`, identifier: meta.profileHandle, url: meta.url } } : {}) };
     tags.push(`<script id="th-seo-schema" type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`);
   }

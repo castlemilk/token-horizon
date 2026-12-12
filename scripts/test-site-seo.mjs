@@ -10,6 +10,9 @@ const siteRoot = fileURLToPath(new URL('../docs/', import.meta.url));
 const origin = 'https://token-horizon.dev';
 const pages = [
   ['index.html', '/', 'SoftwareApplication'],
+  ['teams/index.html', '/teams', 'CollectionPage'],
+  ['benchmarks/index.html', '/benchmarks/', 'CollectionPage'],
+  ['login/index.html', '/login', null],
   ['leaderboard.html', '/leaderboard', 'CollectionPage'],
   ['models/index.html', '/models', 'CollectionPage'],
   ['docs/index.html', '/docs/', 'TechArticle'],
@@ -109,6 +112,7 @@ function schemaNodes(value) {
 }
 
 test('Static pages have one coherent canonical and complete social/search metadata', async () => {
+  const artwork = new Set();
   for (const [path, route, schemaType] of pages) {
     const page = head(files.get(path), path);
     const links = page.link('canonical');
@@ -137,6 +141,9 @@ test('Static pages have one coherent canonical and complete social/search metada
     assert.equal(page.meta('og:image:height'), '630', `${path}: declared preview height`);
     assert.ok(page.meta('og:image:alt').length >= 20, `${path}: meaningful image alternative`);
     assert.equal(page.meta('twitter:image:alt'), page.meta('og:image:alt'), `${path}: shared accessible alternative`);
+    assert.ok(!artwork.has(image.pathname), path + ' has a distinct preview');
+    artwork.add(image.pathname);
+    assert.ok(image.searchParams.get('v'), path + ' has a versioned preview');
     const data = await readFile(resolve(siteRoot, '.' + image.pathname));
     assert.deepEqual(pngDimensions(data, path + ' preview'), [1200, 630]);
     assert.ok(data.length > 1024 && data.length < 1024 * 1024, `${path}: preview has useful image data and stays under 1 MB`);
@@ -206,7 +213,7 @@ test('Each post has its own cover, thumbnail and social image', async () => {
     const art = '../assets' + route;
     assert(post.includes('src="' + art + '.webp"'), file + ' uses its own cover');
     assert(index.includes(art + '-sm.webp'), file + ' has a thumbnail');
-    assert.equal(new URL(head(post, file).meta('og:image')).pathname, '/assets' + route + '.png');
+    assert.equal(new URL(head(post, file).meta('og:image')).pathname, '/assets/og-' + route.split('/').pop() + '.png');
     for (const suffix of ['.webp', '-sm.webp']) {
       const image = await readFile(resolve(siteRoot, 'assets' + route + suffix));
       assert.equal(image.toString('ascii', 8, 12), 'WEBP');
@@ -305,6 +312,7 @@ test('Sitemap contains only unique canonical public pages and implemented collec
   assert.ok(entries.length > 0, 'Sitemap has public entries');
   assert.equal((xml.match(/<loc\b/g) ?? []).length, entries.length, 'Each sitemap entry has exactly one location');
   const publicCanonical = new Set(pages.filter(([, , schema]) => schema).map(([, route]) => origin + route));
+  publicCanonical.add(origin + '/design/');
   const visited = new Set();
   for (const [, entry] of entries) {
     const locs = [...entry.matchAll(/<loc\b[^>]*>([\s\S]*?)<\/loc>/g)];
@@ -323,11 +331,11 @@ test('Sitemap contains only unique canonical public pages and implemented collec
     } else {
       assert.equal(url.pathname, '/leaderboard', `${url.href}: sitemap route has a real public head or collection`);
       assert.equal(keys[0], 'view');
-      assert.ok(['teams', 'leagues'].includes(url.searchParams.get('view')), 'Leaderboard view is a canonical public collection');
+      assert.equal(url.searchParams.get('view'), 'leagues', 'Leaderboard view is a canonical public collection');
     }
   }
   for (const url of publicCanonical) assert.ok(visited.has(url), `${url}: public static page is discoverable`);
-  for (const route of ['/models?tab=cheapest', '/models?tab=providers', '/models?tab=plans', '/leaderboard?view=teams', '/leaderboard?view=leagues']) {
+  for (const route of ['/models?tab=cheapest', '/models?tab=providers', '/models?tab=plans', '/teams', '/leaderboard?view=leagues']) {
     assert.ok(visited.has(origin + route), `${route}: public collection is discoverable`);
   }
 });
@@ -418,4 +426,19 @@ test('direct or reseller price comparisons retain the output of the selected off
   assert.equal(rows({ ...model, priceKnown: false, plan: 'flat' }).length, 0);
   for (const v of [null, undefined, -1, NaN]) assert.equal(runInNewContext(source + '\nmxCostText(value)', { value: v }), '—');
   assert.equal(runInNewContext(source + '\nmxCostText(0)'), '$0');
+});
+
+test('The design manual has matching canonical, search and social information before JavaScript', async () => {
+  const manual = head(await readFile(new URL('../token-horizon-design-system/index.html', import.meta.url), 'utf8'), 'manual');
+  const url = origin + '/design/';
+  assert.equal(manual.link('canonical')[0].href, url);
+  assert.equal(manual.meta('og:url'), url);
+  assert.equal(manual.meta('og:title'), manual.title);
+  assert.equal(manual.meta('og:description'), manual.meta('description'));
+  assert.equal(manual.meta('twitter:image'), manual.meta('og:image'));
+  assert.match(manual.meta('robots'), /^index,/);
+  assert.ok(manual.schemas.flatMap(schemaNodes).some(n => n.url === url && n['@type'] === 'WebPage'));
+  const image = new URL(manual.meta('og:image'));
+  assert.equal(image.pathname, '/assets/og-design.png');
+  assert.deepEqual(pngDimensions(await readFile(resolve(siteRoot, '.' + image.pathname)), 'manual'), [1200, 630]);
 });

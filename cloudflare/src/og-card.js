@@ -1,3 +1,4 @@
+import { colors as C, mark } from './og-brand.js';
 // Pure, deterministic social card model and SVG. Rasterization lives in the Worker.
 import { ogLeagueIcon } from './og-league-assets.js';
 
@@ -5,16 +6,15 @@ export const OG_CARD_VERSION = "horizon-7";
 
 const DAY = 86400;
 const MAX_DAY = 2932896; // Last supported ISO year: 9999.
-const C = { paper: "#F3F4EF", ink: "#121714", white: "#FFFFFF", line: "#CDD3CC", muted: "#56635A", forest: "#235E43", mint: "#B6F2CF" };
-const LEVELS = ["#E1E6DE", "#C1DDC8", "#83B795", "#478966", "#235E43"];
+const LEVELS = ["#1C1C1C", "#203F4E", "#347891", "#72BBD5", "#C8F3FF"];
 const PROVIDERS = {
-  anthropic: ["Anthropic", "#D97757"], openai: ["OpenAI", "#235E43"], google: ["Google", "#4285F4"],
+  anthropic: ["Anthropic", "#D97757"], openai: ["OpenAI", "#28BB96"], google: ["Google", "#4285F4"],
   meta: ["Meta", "#0866FF"], opencode: ["OpenCode", "#7665B5"], minimax: ["MiniMax", "#B98027"],
   kimi: ["Kimi", "#B45685"], zhipu: ["Zhipu", "#288895"], deepseek: ["DeepSeek", "#4D6BFE"],
   alibaba: ["Alibaba", "#CE6427"], openrouter: ["OpenRouter", "#78877C"], mistral: ["Mistral", "#B98027"],
-  xai: ["xAI", "#343E37"], local: ["Local", "#478966"], other: ["Other", "#89978B"]
+  xai: ["xAI", "#CACACA"], local: ["Local", "#478966"], other: ["Other", "#919191"]
 };
-const UNATTRIBUTED = { provider: "unattributed", label: "Unattributed", color: "#A6B1A8" };
+const UNATTRIBUTED = { provider: "unattributed", label: "Unattributed", color: "#969696" };
 const providerStyle = provider => ({ provider, label: PROVIDERS[provider]?.[0] || truncate(provider, 16), color: PROVIDERS[provider]?.[1] || PROVIDERS.other[1] });
 
 const number = value => Number.isFinite(Number(value)) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Number(value))) : 0;
@@ -173,7 +173,7 @@ export function buildOgModel(entry = {}, options = {}) {
   model.chartDays = model.calendarDays.filter(day => day.day <= model.calendarEnd).slice(-30).map(({ day, date, tokens }) => ({ day, date, tokens }));
   model.chartAvailable = model.calendarAvailable;
   colorProviderChart(entry, model, totals, normalize, options.fullTokenCounts === false, !anonymize && options.providerBreakdown !== false);
-  if (rankVisible) Object.assign(model, { rank, rankToday: Math.max(1, Math.floor(number(options.rankToday))), total, percentile: Math.min(100, Math.max(1, Math.ceil(rank / total * 100))), league: text(st.league), leagueTitle: text(st.title || st.leagueTitle || st.league), leagueColor: /^#[a-f\d]{6}$/i.test(st.color || st.leagueColor || "") ? st.color || st.leagueColor : C.forest, division: Math.floor(number(st.division)), mmr: Math.floor(number(st.mmr)) });
+  if (rankVisible) Object.assign(model, { rank, rankToday: Math.max(1, Math.floor(number(options.rankToday))), total, percentile: Math.min(100, Math.max(1, Math.ceil(rank / total * 100))), league: text(st.league), leagueTitle: text(st.title || st.leagueTitle || st.league), leagueColor: /^#[a-f\d]{6}$/i.test(st.color || st.leagueColor || "") ? st.color || st.leagueColor : C.text, division: Math.floor(number(st.division)), mmr: Math.floor(number(st.mmr)) });
   return model;
 }
 
@@ -184,15 +184,11 @@ function compact(value) {
   }
   return Math.round(n).toLocaleString("en-US");
 }
-function t(x, y, value, size = 16, color = C.ink, weight = 400, attrs = "") {
+function t(x, y, value, size = 16, color = C.text, weight = 400, attrs = "") {
   return `<text x="${x}" y="${y}" font-family="Token Horizon Sans" font-size="${size}" font-weight="${weight}" fill="${color}" ${attrs}>${esc(value)}</text>`;
 }
 function mono(x, y, value, size = 12, color = C.muted, attrs = "") {
   return `<text x="${x}" y="${y}" font-family="JetBrains Mono" font-size="${size}" fill="${color}" ${attrs}>${esc(value)}</text>`;
-}
-function eclipse(x, y, color, size = 28) {
-  const r = size / 2;
-  return `<circle cx="${x + r}" cy="${y + r}" r="${r - 1}" fill="none" stroke="${color}" stroke-width="1.6"/><path d="M${x + 2} ${y + r}H${x + size - 2}" stroke="${color}" stroke-width="1.6"/><path d="M${x + 5} ${y + r + 3}Q${x + r} ${y + size + 2} ${x + size - 5} ${y + r + 3}" fill="${color}"/>`;
 }
 
 export function renderProfileOgSvg(vm, { avatarDataUri = "" } = {}) {
@@ -200,7 +196,7 @@ export function renderProfileOgSvg(vm, { avatarDataUri = "" } = {}) {
   // Only resolved, bounded raster data can reach the SVG. Remote URLs and SVG
   // input never become image sources, even if a caller skips the avatar loader.
   const photo = !vm.anonymize && typeof avatarDataUri === "string" && avatarDataUri.length <= 533360 && /^data:image\/(?:png|jpeg|gif);base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(avatarDataUri) && avatarDataUri.length > 48 ? avatarDataUri : "";
-  const identity = photo ? `<defs><clipPath id="profile-photo-crop"><circle cx="74" cy="132" r="32"/></clipPath></defs><image data-profile-avatar="photo" x="42" y="100" width="64" height="64" preserveAspectRatio="xMidYMid slice" clip-path="url(#profile-photo-crop)" href="${photo}"><title>Profile photo</title></image><circle cx="74" cy="132" r="32.5" fill="none" stroke="#35463A"/>${t(122, 127, truncate(handle, 16), 28, C.white, 600)}${t(123, 155, truncate(vm.team || "Your AI usage, made visible.", 29), 14, "#AAB8AD")}` : `${t(42, 135, truncate(handle, 19), 34, C.white, 600)}${t(43, 166, truncate(vm.team || "Your AI usage, made visible.", 34), 15, "#AAB8AD")}`;
+  const identity = photo ? `<defs><clipPath id="profile-photo-crop"><circle cx="74" cy="132" r="32"/></clipPath></defs><image data-profile-avatar="photo" x="42" y="100" width="64" height="64" preserveAspectRatio="xMidYMid slice" clip-path="url(#profile-photo-crop)" href="${photo}"><title>Profile photo</title></image><circle cx="74" cy="132" r="32.5" fill="none" stroke="${C.line}"/>${t(122, 127, truncate(handle, 16), 28, C.text, 600)}${t(123, 155, truncate(vm.team || "Published usage", 29), 14, C.muted)}` : `${t(42, 135, truncate(handle, 19), 34, C.text, 600)}${t(43, 166, truncate(vm.team || "Published usage", 34), 15, C.muted)}`;
   const days = vm.calendarDays || [];
   const cellX = 490, cellY = 359, stepX = 33, stepY = 27, cellW = 24, cellH = 24;
   const chartDays = vm.chartDays || [];
@@ -233,7 +229,7 @@ export function renderProfileOgSvg(vm, { avatarDataUri = "" } = {}) {
     for (let row = 0; row < 7; row++) {
       const d = days[col * 7 + row];
       const dateKnown = vm.publishedDay !== null || vm.calendarAvailable;
-      heatmap += `<rect ${dateKnown ? `data-heatmap-day="${d.date}" ` : ""}x="${cellX + col * stepX}" y="${cellY + row * stepY}" width="${cellW}" height="${cellH}" rx="4" fill="${d.level < 0 ? C.paper : LEVELS[d.level]}"${d.level < 0 ? ` stroke="${C.line}" stroke-dasharray="2 3"` : ""}><title>${dateKnown ? `${esc(d.date)} · ${esc(compact(d.tokens))} tokens` : "Daily activity not published"}</title></rect>`;
+      heatmap += `<rect ${dateKnown ? `data-heatmap-day="${d.date}" ` : ""}x="${cellX + col * stepX}" y="${cellY + row * stepY}" width="${cellW}" height="${cellH}" rx="4" fill="${d.level < 0 ? C.black : LEVELS[d.level]}"${d.level < 0 ? ` stroke="${C.line}" stroke-dasharray="2 3"` : ""}><title>${dateKnown ? `${esc(d.date)} · ${esc(compact(d.tokens))} tokens` : "Daily activity not published"}</title></rect>`;
     }
   }
   let providers = "";
@@ -249,28 +245,27 @@ export function renderProfileOgSvg(vm, { avatarDataUri = "" } = {}) {
     }
   } else providers = mono(454, 574, "TOKENS TRACKED. PERSPECTIVE GAINED.", 10);
   const league = [vm.leagueTitle, roman(vm.division)].filter(Boolean).join(" ").toUpperCase();
-  const badge = vm.includeLeagueRank ? mono(1142, 57, `#${vm.rank} OVERALL${league ? "  /  " + truncate(league, 22) : ""}`, 11, C.forest, 'text-anchor="end"') : mono(1142, 57, "PUBLISHED USAGE", 11, C.forest, 'text-anchor="end"');
+  const badge = vm.includeLeagueRank ? mono(1142, 57, `#${vm.rank} OVERALL${league ? "  /  " + truncate(league, 22) : ""}`, 11, C.text, 'text-anchor="end"') : mono(1142, 57, "PUBLISHED USAGE", 11, C.text, 'text-anchor="end"');
   const leagueIcon = vm.includeLeagueRank ? ogLeagueIcon(vm.league) : "";
-  const leagueArtwork = leagueIcon ? `<image data-league-icon="${esc(vm.league)}" x="286" y="491" width="92" height="92" href="${leagueIcon}"><title>${esc(league)} league badge</title></image>${mono(63, 550, truncate(league, 24), 11, C.mint)}` : "";
+  const leagueArtwork = leagueIcon ? `<image data-league-icon="${esc(vm.league)}" x="286" y="491" width="92" height="92" href="${leagueIcon}"><title>${esc(league)} league badge</title></image>${mono(63, 550, truncate(league, 24), 11, C.text)}` : "";
   const updated = vm.publishedDay === null ? "Publication date unavailable" : `Published through ${dateLabel(vm.publishedDay)}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="card-title card-desc">
   <title id="card-title">${esc(handle)} · Token Horizon usage</title><desc id="card-desc">${esc(compact(vm.tokensAll))} all-time tokens. ${vm.calendarAvailable ? "30-day token usage chart above a 17-week published activity heatmap." : "Daily activity not published."}</desc>
-  <rect width="1200" height="630" fill="${C.paper}"/><rect width="416" height="630" fill="${C.ink}"/>
+  <rect width="1200" height="630" fill="${C.black}"/><rect width="416" height="630" fill="${C.panel}"/>
   <path d="M416 0V630M454 87H1142M454 588H1142" stroke="${C.line}" stroke-width="1"/>
-  ${eclipse(42, 34, C.mint)}${t(82, 57, "Token Horizon", 22, C.white, 600)}${badge}
+  ${mark(39, 30, 34)}${t(82, 57, "Token Horizon", 22, C.text, 600)}${badge}
   ${identity}
-  ${mono(44, 227, "ALL-TIME TOKENS", 12, "#AAB8AD")}${t(39, 310, compact(vm.tokensAll), 82, C.mint, 600, 'letter-spacing="-3"')}
-  ${t(44, 340, "Every token tells a story.", 16, "#AAB8AD")}
-  <path d="M44 371H372M44 486H372" stroke="#35463A"/>
-  ${mono(44, 399, "TODAY", 10, "#AAB8AD")}${mono(217, 399, "LAST 7 DAYS", 10, "#AAB8AD")}
-  ${t(42, 450, compact(vm.tokensToday), 36, C.white, 500)}${t(215, 450, compact(vm.tokens7d), 36, C.white, 500)}
-  <circle cx="49" cy="520" r="4" fill="${C.mint}"/>${t(63, 526, `${vm.streakDays} day streak`, 19, C.white, 500)}
+  ${mono(44, 227, "ALL-TIME TOKENS", 12, C.muted)}${t(39, 310, compact(vm.tokensAll), 82, C.text, 600, 'letter-spacing="-3"')}
+  <path d="M44 371H372M44 486H372" stroke="${C.line}"/>
+  ${mono(44, 399, "TODAY", 10, C.muted)}${mono(217, 399, "LAST 7 DAYS", 10, C.muted)}
+  ${t(42, 450, compact(vm.tokensToday), 36, C.text, 500)}${t(215, 450, compact(vm.tokens7d), 36, C.text, 500)}
+  <circle cx="49" cy="520" r="4" fill="${C.text}"/>${t(63, 526, `${vm.streakDays} day streak`, 19, C.text, 500)}
   ${leagueArtwork}
-  ${mono(44, 593, vm.anonymize ? "token-horizon.dev" : `token-horizon.dev/u/${truncate(vm.handle, 22)}`, 10, "#AAB8AD")}
-  ${t(454, 133, "Token usage", 27, C.ink, 600, 'letter-spacing="-0.5"')}${mono(1142, 133, "LAST 30 DAYS / UTC", 10, C.muted, 'text-anchor="end"')}${chart}
-  ${t(454, 326, "Activity heatmap", 24, C.ink, 600, 'letter-spacing="-0.4"')}${mono(1142, 326, "17 WEEKS / UTC", 10, C.muted, 'text-anchor="end"')}
+  ${mono(44, 593, vm.anonymize ? "token-horizon.dev" : `token-horizon.dev/u/${truncate(vm.handle, 22)}`, 10, C.muted)}
+  ${t(454, 133, "Token usage", 27, C.text, 600, 'letter-spacing="-0.5"')}${mono(1142, 133, "LAST 30 DAYS / UTC", 10, C.muted, 'text-anchor="end"')}${chart}
+  ${t(454, 326, "Activity heatmap", 24, C.text, 600, 'letter-spacing="-0.4"')}${mono(1142, 326, "17 WEEKS / UTC", 10, C.muted, 'text-anchor="end"')}
   ${months}${mono(455, 375, "M", 10)}${mono(455, 429, "W", 10)}${mono(455, 483, "F", 10)}${heatmap}
-  ${t(1097, 417, vm.calendarAvailable ? vm.activeDays : "—", 40, C.forest, 600, 'text-anchor="middle"')}${mono(1097, 439, "ACTIVE DAYS", 8, C.muted, 'text-anchor="middle"')}
+  ${t(1097, 417, vm.calendarAvailable ? vm.activeDays : "—", 40, C.text, 600, 'text-anchor="middle"')}${mono(1097, 439, "ACTIVE DAYS", 8, C.muted, 'text-anchor="middle"')}
   ${mono(1054, 484, "LESS", 8)}${mono(1140, 484, "MORE", 8, C.muted, 'text-anchor="end"')}${LEVELS.map((fill, i) => `<rect x="${1054 + i * 18}" y="493" width="14" height="14" rx="2" fill="${fill}"/>`).join("")}
   ${!vm.calendarAvailable ? mono(490, 553, "Daily activity not published", 9) : ""}
   ${providers}${mono(454, 608, updated, 10)}${mono(1142, 608, "TOKEN HORIZON / PROFILE", 9, C.muted, 'text-anchor="end"')}
@@ -278,5 +273,5 @@ export function renderProfileOgSvg(vm, { avatarDataUri = "" } = {}) {
 }
 
 export function renderRestrictedOgSvg() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title"><title id="title">Private usage report · Token Horizon</title><rect width="1200" height="630" fill="${C.paper}"/><rect width="1200" height="90" fill="${C.ink}"/>${eclipse(42, 30, C.mint)}${t(82, 53, "Token Horizon", 22, C.white, 600)}${eclipse(545, 160, C.forest, 110)}${t(600, 340, "Private usage report", 48, C.ink, 600, 'text-anchor="middle"')}${t(600, 384, "Sign in to view this shared report.", 23, C.muted, 400, 'text-anchor="middle"')}<path d="M48 555H1152" stroke="${C.line}"/>${mono(48, 593, "token-horizon.dev", 12)}${mono(1152, 593, "YOUR USAGE. YOUR CONTROL.", 11, C.forest, 'text-anchor="end"')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title"><title id="title">Private usage report · Token Horizon</title><rect width="1200" height="630" fill="${C.black}"/><rect width="1200" height="90" fill="${C.panel}"/>${mark(39, 26, 34)}${t(82, 53, "Token Horizon", 22, C.text, 600)}${mark(545, 160, 110)}${t(600, 340, "Private usage report", 48, C.text, 600, 'text-anchor="middle"')}${t(600, 384, "Sign in to view this shared report.", 23, C.muted, 400, 'text-anchor="middle"')}<path d="M48 555H1152" stroke="${C.line}"/>${mono(48, 593, "token-horizon.dev", 12)}</svg>`;
 }

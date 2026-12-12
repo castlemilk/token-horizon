@@ -295,6 +295,10 @@ try {
       await page.locator('[data-models-tab="plans"]').click();
       await page.waitForSelector('[data-models-tab="plans"][aria-selected="true"]');
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), ORIGIN + '/models?tab=plans');
+      const plansImage = await page.locator('meta[property="og:image"]').getAttribute('content');
+      assert.match(plansImage, /\/assets\/og-plans\.png\?v=/);
+      assert.equal(await page.locator('meta[name="twitter:image"]').getAttribute('content'), plansImage);
+      assert.equal(JSON.parse(await page.locator('#th-seo-schema').textContent()).primaryImageOfPage.url, plansImage);
       await page.goto(ORIGIN + '/login', { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#login-page');
       assert.match(await page.locator('meta[name="robots"]').getAttribute('content'), /noindex/);

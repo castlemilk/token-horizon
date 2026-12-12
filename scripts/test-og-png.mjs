@@ -165,7 +165,7 @@ function rasterize(svg, label, { fonts = fontBuffers, checkTwoRows = false, chec
     if (checkProfilePhoto) checkProfilePhotoPixels(svg, pixels, label, fonts, checkProfilePhoto === true ? {} : checkProfilePhoto);
     if (checkTwoRows) {
       const bars = markedRects(svg, 'data-chart-day').filter(rect => rect.width >= 4 && rect.height >= 4);
-      const cells = markedRects(svg, 'data-heatmap-day').filter(rect => !['#F3F4EF', '#E1E6DE'].includes(rect.fill));
+      const cells = markedRects(svg, 'data-heatmap-day').filter(rect => !['#000000', '#1C1C1C'].includes(rect.fill));
       assert.ok(bars.length > 0, `${label}: actual tokens produce visible chart bars`);
       assert.ok(cells.length > 0, `${label}: actual tokens produce visible heatmap cells`);
       assert.ok(Math.max(...bars.map(rect => rect.y + rect.height)) < Math.min(...cells.map(rect => rect.y)), `${label}: chart is above the heatmap`);
@@ -173,7 +173,7 @@ function rasterize(svg, label, { fonts = fontBuffers, checkTwoRows = false, chec
         assert.ok(rect.x >= 416 && rect.x + rect.width <= 1200, `${label}: both data rows remain beside the profile panel`);
         const x = Math.floor(rect.x + rect.width / 2), y = Math.floor(rect.y + rect.height / 2);
         const offset = (y * 1200 + x) * 4;
-        assert.notDeepEqual([...pixels.subarray(offset, offset + 3)], [243, 244, 239], `${label}: each row paints visible activity pixels`);
+        assert.notDeepEqual([...pixels.subarray(offset, offset + 3)], [0, 0, 0], `${label}: each row paints visible activity pixels`);
         assert.equal(pixels[offset + 3], 255, `${label}: activity is visible in the encoded raster`);
       }
     }
