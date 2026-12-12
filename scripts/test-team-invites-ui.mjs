@@ -170,7 +170,9 @@ try {
       await page.setViewportSize({ width, height });
       await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
       await page.evaluate(() => document.fonts.ready);
-      const layout = await page.locator('dialog').evaluate(dialog => {
+      const layout = await page.locator('dialog').evaluate(async dialog => {
+        // The entrance scales the dialog, including its touch targets.
+        await Promise.all(dialog.getAnimations().map(animation => animation.finished));
         const percent = dialog.querySelector('[data-ti-percent]');
         const targets = dialog.querySelectorAll('.ti-mode-options label, [data-ti-percent], [data-ti-even], [data-ti-save], [data-ti-close]');
         return {
