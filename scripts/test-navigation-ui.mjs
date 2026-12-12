@@ -521,7 +521,7 @@ try {
     } finally { await f.close(); }
   }
 
-  console.log('Explore navigation: hover grace crosses the trigger gap and rapid group changes keep one panel…');
+  console.log('Explore navigation: a pointer can pause between a trigger and its menu and rapid group changes keep one panel…');
   {
     const f = await fixture();
     try {
@@ -530,10 +530,11 @@ try {
       await models.hover(); await panel.waitFor({ state: 'visible' });
       const trigger = await models.boundingBox(), box = await panel.boundingBox();
       await f.page.mouse.move(trigger.x + trigger.width / 2, Math.max(trigger.y + trigger.height + 1, box.y - 3));
-      await f.page.waitForTimeout(80);
-      assert.equal(await panel.isVisible(), true, 'Brief pointer movement between the trigger and anchored panel has a grace period');
+      // Pause longer than the leave delay and exit animation together.
+      await f.page.waitForTimeout(500);
+      assert.equal(await models.getAttribute('aria-expanded'), 'true', 'The gap belongs to the open menu');
       await panel.locator('[data-explore-link="explorer"]').hover(); await f.page.waitForTimeout(320);
-      assert.equal(await panel.isVisible(), true, 'Entering the panel cancels a pending hover close');
+      assert.equal(await panel.isVisible(), true, 'Entering the panel keeps the menu open');
       for (const group of [community, models, community, models]) { await group.hover(); assert.equal(await panel.isVisible(), true, 'Rapid trigger switches do not close the shared panel'); }
       assert.equal(await f.page.locator('[data-explore-panel]').count(), 1);
       await f.page.mouse.move(1, 800); await panel.waitFor({ state: 'hidden' });
