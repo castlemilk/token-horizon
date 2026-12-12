@@ -379,7 +379,7 @@
     if (event.key === 'Escape' && !event.defaultPrevented && nav.classList.contains('open')) { closeMenu(); menu.focus(); }
   });
   document.addEventListener('click', event => {
-    if (nav.classList.contains('open') && !menu.closest('header').contains(event.target)) {
+    if (nav.classList.contains('open') && (event.target === nav || !menu.closest('header').contains(event.target))) {
       const restore = nav.contains(document.activeElement);
       closeMenu(); if (restore) menu.focus();
     }

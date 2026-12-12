@@ -546,6 +546,10 @@ try {
       } else await open(f.page, '/leaderboard');
       await openCompactNavigation(f.page, surface);
       const nav = f.page.locator(surface === 'landing' ? '#main-nav' : '#discovery-navigation');
+      // Touch browsers can retarget a tap just outside the panel to its padding.
+      await nav.dispatchEvent('click');
+      assert(await nav.isHidden(), 'A tap on the menu edge dismisses the panel');
+      await openCompactNavigation(f.page, surface);
       const models = nav.locator('[data-explore-trigger="models"]'), community = nav.locator('[data-explore-trigger="community"]');
       await models.click();
       const modelLinks = nav.locator('[data-explore-mobile="models"]');
