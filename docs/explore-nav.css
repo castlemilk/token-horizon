@@ -4,13 +4,13 @@
 .explore-trigger {
   display: inline-flex; flex: none; align-items: center; justify-content: space-between; gap: 8px;
   min-height: 44px; padding: 10px 12px; border: 1px solid transparent; border-radius: 5px;
-  background: transparent; color: var(--th-mineral, #f3f4ef); font: inherit; cursor: pointer;
+  background: transparent; color: var(--th-mineral, #fafafa); font: inherit; cursor: pointer;
 }
 .explore-trigger > svg { width: 15px; height: 15px; transition: transform 180ms ease; }
-.explore-trigger[aria-expanded="true"] { background: #24392c; border-color: #405749; color: var(--th-signal, #b6f2cf); }
+.explore-trigger[aria-expanded="true"] { background: #171717; border-color: #444; color: var(--th-signal, #fff); }
 .explore-trigger[aria-expanded="true"] > svg { transform: rotate(180deg); }
-.explore-trigger:is(:hover, .is-current) { color: var(--th-signal, #b6f2cf); }
-.explore-header :is(.explore-trigger, nav > a):focus-visible { outline: 2px solid var(--th-signal, #b6f2cf); outline-offset: 3px; }
+.explore-trigger:is(:hover, .is-current) { color: var(--th-signal, #fff); }
+.explore-header :is(.explore-trigger, nav > a):focus-visible { outline: 2px solid var(--th-signal, #fff); outline-offset: 3px; }
 .explore-header [data-explore-direct="teams"] { font-weight: 600; }
 .explore-panel {
   position: absolute; z-index: 105; isolation: isolate; box-sizing: border-box;
@@ -74,7 +74,7 @@ body.landing .explore-header .nav-install { font-size: 13px; padding-inline: 16p
   html.js body.landing .explore-header #main-nav { display: none; }
   html.js body.landing .explore-header #main-nav.open { display: flex; }
   html.js body.landing .explore-header .menu-toggle { display: inline-flex; align-items: center; gap: 14px; }
-  body.landing .explore-header #main-nav > a { min-height: 46px; padding: 14px; border-top: 1px solid #35423a; font-size: 14px; }
+  body.landing .explore-header #main-nav > a { min-height: 46px; padding: 14px; border-top: 1px solid #252525; font-size: 14px; }
   body.landing .explore-header #main-nav > .button { padding: 12px 18px; margin-top: 10px; }
 }
 @media (max-width: 650px) {

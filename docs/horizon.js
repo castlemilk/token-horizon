@@ -23,7 +23,7 @@
     pen.textBaseline = 'middle';
     for (let i = 1; i < ramp.length; i++) {
       const t = i / (ramp.length - 1);
-      pen.fillStyle = `rgb(${20 + 235 * t},${85 + 170 * t},${72 + 170 * t})`;
+      pen.fillStyle = `rgb(${48 + 207 * t},${58 + 197 * t},${78 + 177 * t})`;
       pen.fillText(ramp[i], w * (i + .5), h / 2);
     }
   }
@@ -43,7 +43,7 @@
     glow.width = Math.ceil(width / w);
     glow.height = Math.ceil(height / h);
     const haze = glow.getContext('2d');
-    haze.fillStyle = '#87f8bf';
+    haze.fillStyle = '#d4e2ff';
     cells.length = 0;
     for (let j = 0; j < glow.height; j++) {
       const edge = Math.min(1, (height - j * h) / (.11 * height), j * h / (.11 * height));
