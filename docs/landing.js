@@ -362,30 +362,6 @@
   reduced.addEventListener('change', scheduleTour);
   positionTour();
 
-  const menu = $('.menu-toggle');
-  const nav = $('#main-nav');
-  function closeMenu() {
-    nav.classList.remove('open'); menu.setAttribute('aria-expanded', 'false');
-    window.TokenHorizonExploreNav?.close({ immediate: true });
-  }
-  menu.addEventListener('click', () => {
-    if (nav.classList.contains('open')) return closeMenu();
-    nav.classList.add('open');
-    menu.setAttribute('aria-expanded', 'true');
-    nav.querySelector('button, a')?.focus({ preventScroll: true });
-  });
-  nav.addEventListener('click', event => { if (event.target.closest('a')) closeMenu(); });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !event.defaultPrevented && nav.classList.contains('open')) { closeMenu(); menu.focus(); }
-  });
-  document.addEventListener('click', event => {
-    if (nav.classList.contains('open') && (event.target === nav || !menu.closest('header').contains(event.target))) {
-      const restore = nav.contains(document.activeElement);
-      closeMenu(); if (restore) menu.focus();
-    }
-  });
-  matchMedia('(max-width: 960px)').addEventListener('change', () => closeMenu());
-
   $$('[data-copy]').forEach(button => button.addEventListener('click', async () => {
     const code = document.getElementById(button.dataset.copy);
     // innerText preserves the explicit line break between Homebrew commands.

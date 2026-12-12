@@ -91,7 +91,7 @@
   }
   function enhance(nav) {
     if (!nav || nav.dataset.exploreEnhanced) return;
-    const landing = nav.id === "main-nav";
+    const publicNav = nav.id === "main-nav";
     const header = nav.closest("header");
     if (!header) return;
     const media = matchMedia("(max-width: 960px)");
@@ -144,6 +144,8 @@
     const retained = label => originals.find(link => link.textContent.trim().replace(/[↗→]/g, "").trim().toLowerCase() === label);
     const docs = retained("docs");
     fragment.append(docs || createDirect("Docs", "docs/", "docs"));
+    const blog = retained("blog");
+    if (blog) fragment.append(blog);
     const workspace = retained("workspace") || createDirect("Workspace", "leaderboard.html?view=dashboard", "workspace", "dashboard");
     workspace.removeAttribute("data-public-view");
     workspace.onclick = null;
@@ -151,12 +153,12 @@
     workspace.dataset.exploreView = "dashboard";
     workspace.href = relativeHref("leaderboard.html?view=dashboard");
     fragment.append(workspace);
-    if (!landing) for (const [label, view] of [["Model costs", "billing"], ["Report sharing", "settings"]]) {
+    if (!publicNav) for (const [label, view] of [["Model costs", "billing"], ["Report sharing", "settings"]]) {
       const link = createDirect(label, "leaderboard.html?view=" + view, view, view);
       link.className = "workspace-nav-link";
       fragment.append(link);
     }
-    if (landing && retained("connect")) fragment.append(retained("connect"));
+    if (publicNav && retained("connect")) fragment.append(retained("connect"));
     const github = originals.find(link => /^https:\/\/github\.com\//.test(link.href));
     if (github) {
       github.className = "nav-github";
@@ -316,11 +318,35 @@
         if (current && view === "models") current = tab === link.dataset.exploreModelsTab;
         if (current && link.dataset.exploreLink === "team-analytics") current = params.get("teamChart") === "history";
         if (current && link.dataset.exploreLink === "team-standings") current = params.get("teamChart") !== "history";
-        if (current && (!landing || params.has("view"))) link.setAttribute("aria-current", "page");
+        if (current && (!publicNav || params.has("view"))) link.setAttribute("aria-current", "page");
         else link.removeAttribute("aria-current");
       });
-      triggers.models.classList.toggle("is-current", view === "models" && !landing);
-      triggers.community.classList.toggle("is-current", ["leaderboard", "teams", "leagues", "team", "player", "players"].includes(view) && !landing);
+      triggers.models.classList.toggle("is-current", view === "models" && !publicNav);
+      triggers.community.classList.toggle("is-current", ["leaderboard", "teams", "leagues", "team", "player", "players"].includes(view) && !publicNav);
+    }
+    if (publicNav) {
+      const menu = header.querySelector(".menu-toggle");
+      function closeMenu() {
+        nav.classList.remove("open"); menu.setAttribute("aria-expanded", "false");
+        close({ immediate: true });
+      }
+      nav.addEventListener("click", event => { if (event.target.closest("a")) closeMenu(); });
+      menu.addEventListener("click", () => {
+        if (nav.classList.contains("open")) return closeMenu();
+        nav.classList.add("open");
+        menu.setAttribute("aria-expanded", "true");
+        nav.querySelector("button, a")?.focus({ preventScroll: true });
+      });
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !event.defaultPrevented && nav.classList.contains("open")) { closeMenu(); menu.focus(); }
+      });
+      document.addEventListener("click", event => {
+        if (nav.classList.contains("open") && (event.target === nav || !header.contains(event.target))) {
+          const restore = nav.contains(document.activeElement);
+          closeMenu(); if (restore) menu.focus();
+        }
+      });
+      media.addEventListener("change", closeMenu);
     }
     mode(); sync();
     instances.push({ close, sync });

@@ -4,9 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <script>(()=>{let t;try{t=localStorage.getItem('th-theme')}catch(_){}t=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;})();</script>
-<title>Blog — Notes from the Horizon | Token Horizon</title>
-<meta data-th-seo name="description" content="Notes from the Token Horizon team on AI observability, model pricing, provider plans and building a native Mac app that keeps usage data on your device." />
-<meta data-th-seo name="theme-color" content="#101714" />
+<title>Blog · Token Horizon</title>
+<meta data-th-seo name="description" content="Engineering notes on token usage, context management, model pricing and benchmark results from Token Horizon." />
+<meta data-th-seo name="theme-color" content="#000000" />
 <meta data-th-seo name="robots" content="index, follow, max-image-preview:large" />
 <link data-th-seo rel="canonical" href="https://token-horizon.dev/blog/" />
 <link rel="icon" href="../favicon.ico?v=20261001-2" sizes="16x16 32x32 48x48" />
@@ -19,69 +19,87 @@
 <meta data-th-seo property="og:type" content="website" />
 <meta data-th-seo property="og:site_name" content="Token Horizon" />
 <meta data-th-seo property="og:locale" content="en_US" />
-<meta data-th-seo property="og:title" content="Blog — Notes from the Horizon | Token Horizon" />
-<meta data-th-seo property="og:description" content="Notes from the Token Horizon team on AI observability, model pricing, provider plans and building a native Mac app that keeps usage data on your device." />
+<meta data-th-seo property="og:title" content="Blog · Token Horizon" />
+<meta data-th-seo property="og:description" content="Engineering notes on token usage, context management, model pricing and benchmark results from Token Horizon." />
 <meta data-th-seo property="og:url" content="https://token-horizon.dev/blog/" />
-<meta data-th-seo property="og:image" content="https://token-horizon.dev/assets/og-blog.png?v=20261001-2" />
-<meta data-th-seo property="og:image:secure_url" content="https://token-horizon.dev/assets/og-blog.png?v=20261001-2" />
+<meta data-th-seo property="og:image" content="https://token-horizon.dev/assets/blog/context-injection.png" />
+<meta data-th-seo property="og:image:secure_url" content="https://token-horizon.dev/assets/blog/context-injection.png" />
 <meta data-th-seo property="og:image:type" content="image/png" />
 <meta data-th-seo property="og:image:width" content="1200" />
 <meta data-th-seo property="og:image:height" content="630" />
-<meta data-th-seo property="og:image:alt" content="Token Horizon blog — notes from the horizon on building honest AI observability." />
+<meta data-th-seo property="og:image:alt" content="An orange path connects a handful of nodes in a much larger network." />
 <meta data-th-seo name="twitter:card" content="summary_large_image" />
-<meta data-th-seo name="twitter:title" content="Blog — Notes from the Horizon | Token Horizon" />
-<meta data-th-seo name="twitter:description" content="Notes from the Token Horizon team on AI observability, model pricing, provider plans and building a native Mac app that keeps usage data on your device." />
-<meta data-th-seo name="twitter:image" content="https://token-horizon.dev/assets/og-blog.png?v=20261001-2" />
-<meta data-th-seo name="twitter:image:alt" content="Token Horizon blog — notes from the horizon on building honest AI observability." />
-<script id="th-seo-schema" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://token-horizon.dev/#organization","name":"Token Horizon","url":"https://token-horizon.dev/","logo":{"@type":"ImageObject","url":"https://token-horizon.dev/icon-512.png?v=20261001-2","width":512,"height":512},"sameAs":["https://github.com/castlemilk/token-horizon"]},{"@type":"WebSite","@id":"https://token-horizon.dev/#website","url":"https://token-horizon.dev/","name":"Token Horizon","inLanguage":"en","publisher":{"@id":"https://token-horizon.dev/#organization"}},{"@type":"Blog","@id":"https://token-horizon.dev/blog/#blog","url":"https://token-horizon.dev/blog/","name":"Notes from the horizon","description":"Notes from the Token Horizon team on AI observability, model pricing, provider plans and building a native Mac app that keeps usage data on your device.","inLanguage":"en","publisher":{"@id":"https://token-horizon.dev/#organization"},"isPartOf":{"@id":"https://token-horizon.dev/#website"},"blogPost":[{"@type":"BlogPosting","url":"https://token-horizon.dev/blog/why-token-horizon","headline":"Why Token Horizon exists","datePublished":"2026-09-15"},{"@type":"BlogPosting","url":"https://token-horizon.dev/blog/pricing-evidence","headline":"Pricing evidence: why zero isn't zero","datePublished":"2026-09-15"}]},{"@type":"BreadcrumbList","@id":"https://token-horizon.dev/blog/#breadcrumbs","itemListElement":[{"@type":"ListItem","position":1,"name":"Token Horizon","item":"https://token-horizon.dev/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://token-horizon.dev/blog/"}]}]}</script>
-<link rel="stylesheet" href="../styles.css?v=20261002-2" />
-<link rel="stylesheet" href="../horizon-system.css?v=20261002-nav-login-1" /><link rel="stylesheet" href="../surfaces.css?v=20261001-4" /><link rel="stylesheet" href="../theme.css?v=20261001-4" /><script src="../theme.js?v=20261001-4" defer></script>
+<meta data-th-seo name="twitter:title" content="Blog · Token Horizon" />
+<meta data-th-seo name="twitter:description" content="Engineering notes on token usage, context management, model pricing and benchmark results from Token Horizon." />
+<meta data-th-seo name="twitter:image" content="https://token-horizon.dev/assets/blog/context-injection.png" />
+<meta data-th-seo name="twitter:image:alt" content="An orange path connects a handful of nodes in a much larger network." />
+<script id="th-seo-schema" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://token-horizon.dev/#organization","name":"Token Horizon","url":"https://token-horizon.dev/","logo":{"@type":"ImageObject","url":"https://token-horizon.dev/icon-512.png?v=20261001-2","width":512,"height":512},"sameAs":["https://github.com/castlemilk/token-horizon"]},{"@type":"WebSite","@id":"https://token-horizon.dev/#website","url":"https://token-horizon.dev/","name":"Token Horizon","inLanguage":"en","publisher":{"@id":"https://token-horizon.dev/#organization"}},{"@type":"Blog","@id":"https://token-horizon.dev/blog/#blog","name":"Blog · Token Horizon","url":"https://token-horizon.dev/blog/","description":"Engineering notes on token usage, context management, model pricing and benchmark results from Token Horizon.","blogPost":[{"@type":"BlogPosting","@id":"https://token-horizon.dev/blog/context-injection#article","headline":"What belongs in the next prompt?","url":"https://token-horizon.dev/blog/context-injection","datePublished":"2026-12-12"},{"@type":"BlogPosting","@id":"https://token-horizon.dev/blog/tracking-tokens#article","headline":"Why three requests used 32,600 tokens","url":"https://token-horizon.dev/blog/tracking-tokens","datePublished":"2026-12-12"},{"@type":"BlogPosting","@id":"https://token-horizon.dev/blog/benchmark-results#article","headline":"Two models scored 72.8%. Now what?","url":"https://token-horizon.dev/blog/benchmark-results","datePublished":"2026-12-12"},{"@type":"BlogPosting","@id":"https://token-horizon.dev/blog/pricing-evidence#article","headline":"How a subscription ended up labelled free","url":"https://token-horizon.dev/blog/pricing-evidence","datePublished":"2026-09-15"},{"@type":"BlogPosting","@id":"https://token-horizon.dev/blog/why-token-horizon#article","headline":"Why Token Horizon exists","url":"https://token-horizon.dev/blog/why-token-horizon","datePublished":"2026-09-15"}]}]}</script>
+<link rel="stylesheet" href="../horizon-system.css?v=20261212-7">
+<link rel="stylesheet" href="../theme.css?v=20261212-6">
+<link rel="stylesheet" href="../explore-nav.css?v=20261212-9">
+<link rel="stylesheet" href="./journal.css?v=20261212-1">
+<script src="../theme.js?v=20261001-4" defer></script>
+<script src="../explore-nav.js?v=20261212-9" defer></script>
 </head>
-<body class="editorial reading-page">
+<body class="reading-page">
 <a class="reading-skip" href="#reading-content">Skip to content</a>
-<nav class="nav" id="site-nav">
-  <a class="brand" href="../"><img src="../assets/icon.png" alt="" /><span class="th-nav-brand-name">Token Horizon</span></a>
+<header class="site-header explore-header" id="site-nav">
+  <a class="brand" href="../" aria-label="Token Horizon home"><span class="th-nav-brand-name">Token Horizon</span></a>
+  <nav id="main-nav" aria-label="Main navigation"><a href="../models/">Models</a><a href="../leaderboard.html">Leaderboard</a><a href="../teams/#tm-rankings-title">Teams</a><a href="./" aria-current="page">Blog</a><a href="../connect">Connect</a><a href="../docs/">Docs</a><a href="https://github.com/castlemilk/token-horizon">GitHub</a></nav>
   <span data-theme-control></span>
-    <a class="th-nav-signin" data-nav-signin href="../login/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v16h-6M4 12h11m-4-4 4 4-4 4"/></svg><span data-nav-signin-label>Sign in</span></a>
-  <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links"><span aria-hidden="true"></span></button>
-  <div class="nav-links" id="nav-links">
-    <a class="nav-primary" href="../leaderboard.html">Leaderboard</a>
-    <a class="nav-primary" href="../teams/#tm-rankings-title">Teams</a>
-    <a class="nav-primary nav-models" href="../models/">Models</a>
-    <a href="../docs/">Docs</a>
-    <a href="./" aria-current="page">Blog</a>
-    <a class="nav-cta" href="https://github.com/castlemilk/token-horizon">GitHub</a>
-  </div>
-</nav>
+  <button class="menu-toggle" aria-expanded="false" aria-controls="main-nav">Menu</button>
+  <a class="th-nav-signin" data-nav-signin href="../login/"><span data-nav-signin-label>Sign in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+</header>
 
-<main class="page" id="reading-content" tabindex="-1">
-  <h1>Notes from the horizon</h1>
-  <p class="lede">Where Token Horizon is going, what we got wrong, and how we keep AI usage numbers honest. Written as we build.</p>
-
+<main id="reading-content" tabindex="-1">
+  <h1>Blog</h1>
   <div class="post-list">
-    <a class="post-card" href="./why-token-horizon">
-      <time class="date" datetime="2026-09-15">2026-09-15</time>
-      <h2>Why Token Horizon exists</h2>
-      <p>AI usage is the most expensive invisible line item on a developer's machine. We're building the honest, local-first mirror for it — and a place to compare notes.</p>
+    <a class="post-card" href="./context-injection">
+      <img class="art" src="../assets/blog/context-injection.webp" srcset="../assets/blog/context-injection-sm.webp 560w, ../assets/blog/context-injection.webp 1200w" sizes="(max-width: 720px) 92vw, 960px" width="1200" height="630" alt="" fetchpriority="high">
+      <div>
+        <div class="byline"><span>Context management</span><time datetime="2026-12-12">Dec 12, 2026</time></div>
+        <h2>What belongs in the next prompt?</h2>
+        <p>Follow a pricing bug through a knowledge graph and see exactly which evidence to give a coding agent.</p>
+      </div>
+    </a>
+    <a class="post-card" href="./tracking-tokens">
+      <img class="art" src="../assets/blog/tracking-tokens-sm.webp" srcset="../assets/blog/tracking-tokens-sm.webp 560w, ../assets/blog/tracking-tokens.webp 1200w" sizes="(max-width: 720px) 92vw, 510px" width="1200" height="630" alt="" loading="lazy">
+      <div>
+        <div class="byline"><span>Token tracking</span><time datetime="2026-12-12">Dec 12, 2026</time></div>
+        <h2>Why three requests used 32,600 tokens</h2>
+        <p>Read a Claude session one turn at a time and see what the cache saves, what repeats and what counts toward the context window.</p>
+      </div>
+    </a>
+    <a class="post-card" href="./benchmark-results">
+      <img class="art" src="../assets/blog/benchmark-results-sm.webp" srcset="../assets/blog/benchmark-results-sm.webp 560w, ../assets/blog/benchmark-results.webp 1200w" sizes="(max-width: 720px) 92vw, 510px" width="1200" height="630" alt="" loading="lazy">
+      <div>
+        <div class="byline"><span>Benchmarks</span><time datetime="2026-12-12">Dec 12, 2026</time></div>
+        <h2>Two models scored 72.8%. Now what?</h2>
+        <p>GLM 5 and GPT 5.2 tied on SWE-bench Verified. A look at the scores behind 2,189 catalog entries and how to break a tie on your own code.</p>
+      </div>
     </a>
     <a class="post-card" href="./pricing-evidence">
-      <time class="date" datetime="2026-09-15">2026-09-15</time>
-      <h2>Pricing evidence: why zero isn't zero</h2>
-      <p>Our catalog called Kimi K3 "free". It isn't — it's plan-covered. Here's the distinction we now enforce across every listing, and why it took a bug to get right.</p>
+      <img class="art" src="../assets/blog/pricing-evidence-sm.webp" srcset="../assets/blog/pricing-evidence-sm.webp 560w, ../assets/blog/pricing-evidence.webp 1200w" sizes="(max-width: 720px) 92vw, 510px" width="1200" height="630" alt="" loading="lazy">
+      <div>
+        <div class="byline"><span>Pricing</span><time datetime="2026-09-15">Sep 15, 2026</time></div>
+        <h2>How a subscription ended up labelled free</h2>
+        <p>A zero in the Kimi Code feed put a paid model at the top of our value ranking. Here’s where the importer went wrong.</p>
+      </div>
+    </a>
+    <a class="post-card" href="./why-token-horizon">
+      <img class="art" src="../assets/blog/why-token-horizon-sm.webp" srcset="../assets/blog/why-token-horizon-sm.webp 560w, ../assets/blog/why-token-horizon.webp 1200w" sizes="(max-width: 720px) 92vw, 510px" width="1200" height="630" alt="" loading="lazy">
+      <div>
+        <div class="byline"><span>Product</span><time datetime="2026-09-15">Sep 15, 2026</time></div>
+        <h2>Why Token Horizon exists</h2>
+        <p>The Mac notch had room for two numbers. Working out which two to show meant untangling usage, cost and plan limits.</p>
+      </div>
     </a>
   </div>
 </main>
 
-<footer class="footer">
-  <a class="brand" href="../"><img src="../assets/icon.png" alt="" /><span class="th-nav-brand-name">Token Horizon</span></a>
-  <p>Native observability for the AI-powered Mac.</p>
-  <div class="footer-links">
-    <a href="../docs/">Docs</a>
-    <a href="./">Blog</a>
-    <a href="https://github.com/castlemilk/token-horizon">GitHub</a>
-    <a href="https://github.com/castlemilk/token-horizon/releases">Releases</a>
-  </div>
+<footer class="journal-footer">
+  <a href="../">Token Horizon</a>
+  <nav aria-label="Footer"><a href="./">Blog</a><a href="../docs/">Docs</a><a href="https://github.com/castlemilk/token-horizon">GitHub</a><a href="https://github.com/castlemilk/token-horizon/releases">Releases</a></nav>
 </footer>
-<script src="../app.js?v=20261002-nav-login-1"></script>
 </body>
 </html>

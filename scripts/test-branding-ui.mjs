@@ -284,8 +284,10 @@ try {
       const scrollNotch = async fraction => {
         await page.locator('#notch').evaluate((section, offset) => {
           const top = section.getBoundingClientRect().top + scrollY;
-          const travel = section.clientHeight - section.querySelector('.feature-pin').clientHeight;
-          scrollTo({ top: top + offset * travel, behavior: 'instant' });
+          const pin = section.querySelector('.feature-pin');
+          const travel = section.clientHeight - pin.clientHeight;
+          const start = top - parseFloat(getComputedStyle(pin).top);
+          scrollTo({ top: start + offset * travel, behavior: 'instant' });
         }, fraction);
         await settled(page);
       };

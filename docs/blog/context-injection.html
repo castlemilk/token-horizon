@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<script>(()=>{let t;try{t=localStorage.getItem('th-theme')}catch(_){}t=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;})();</script>
+<title>What belongs in the next prompt? · Token Horizon</title>
+<meta data-th-seo name="description" content="Follow a pricing bug through a knowledge graph and see exactly which evidence to give a coding agent." />
+<meta data-th-seo name="theme-color" content="#000000" />
+<meta data-th-seo name="robots" content="index, follow, max-image-preview:large" />
+<link data-th-seo rel="canonical" href="https://token-horizon.dev/blog/context-injection" />
+<link rel="icon" href="../favicon.ico?v=20261001-2" sizes="16x16 32x32 48x48" />
+<link rel="icon" href="../favicon-32x32.png?v=20261001-2" type="image/png" sizes="32x32" />
+<link rel="icon" href="../favicon-48x48.png?v=20261001-2" type="image/png" sizes="48x48" />
+<link rel="icon" href="../assets/favicon.svg?v=20261001-2" type="image/svg+xml" sizes="any" />
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261001-2" sizes="180x180" />
+<link rel="mask-icon" href="../assets/safari-pinned-tab.svg?v=20261001-2" color="#235e43" />
+<link rel="manifest" href="../site.webmanifest?v=20261001-2" />
+<meta data-th-seo property="og:type" content="article" />
+<meta data-th-seo property="og:site_name" content="Token Horizon" />
+<meta data-th-seo property="og:locale" content="en_US" />
+<meta data-th-seo property="og:title" content="What belongs in the next prompt? · Token Horizon" />
+<meta data-th-seo property="og:description" content="Follow a pricing bug through a knowledge graph and see exactly which evidence to give a coding agent." />
+<meta data-th-seo property="og:url" content="https://token-horizon.dev/blog/context-injection" />
+<meta data-th-seo property="og:image" content="https://token-horizon.dev/assets/blog/context-injection.png" />
+<meta data-th-seo property="og:image:secure_url" content="https://token-horizon.dev/assets/blog/context-injection.png" />
+<meta data-th-seo property="og:image:type" content="image/png" />
+<meta data-th-seo property="og:image:width" content="1200" />
+<meta data-th-seo property="og:image:height" content="630" />
+<meta data-th-seo property="og:image:alt" content="An orange path connects a handful of nodes in a much larger network." />
+<meta data-th-seo property="article:published_time" content="2026-12-12" />
+<meta data-th-seo property="article:author" content="https://token-horizon.dev/" />
+<meta data-th-seo name="twitter:card" content="summary_large_image" />
+<meta data-th-seo name="twitter:title" content="What belongs in the next prompt? · Token Horizon" />
+<meta data-th-seo name="twitter:description" content="Follow a pricing bug through a knowledge graph and see exactly which evidence to give a coding agent." />
+<meta data-th-seo name="twitter:image" content="https://token-horizon.dev/assets/blog/context-injection.png" />
+<meta data-th-seo name="twitter:image:alt" content="An orange path connects a handful of nodes in a much larger network." />
+<script id="th-seo-schema" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://token-horizon.dev/#organization","name":"Token Horizon","url":"https://token-horizon.dev/","logo":{"@type":"ImageObject","url":"https://token-horizon.dev/icon-512.png?v=20261001-2","width":512,"height":512},"sameAs":["https://github.com/castlemilk/token-horizon"]},{"@type":"WebSite","@id":"https://token-horizon.dev/#website","url":"https://token-horizon.dev/","name":"Token Horizon","inLanguage":"en","publisher":{"@id":"https://token-horizon.dev/#organization"}},{"@type":"BlogPosting","@id":"https://token-horizon.dev/blog/context-injection#article","url":"https://token-horizon.dev/blog/context-injection","headline":"What belongs in the next prompt?","description":"Follow a pricing bug through a knowledge graph and see exactly which evidence to give a coding agent.","image":"https://token-horizon.dev/assets/blog/context-injection.png","datePublished":"2026-12-12","dateModified":"2026-12-12","author":{"@type":"Organization","name":"Token Horizon","url":"https://token-horizon.dev/"},"publisher":{"@id":"https://token-horizon.dev/#organization"},"mainEntityOfPage":{"@id":"https://token-horizon.dev/blog/context-injection"}},{"@type":"BreadcrumbList","@id":"https://token-horizon.dev/blog/context-injection#breadcrumbs","itemListElement":[{"@type":"ListItem","position":1,"name":"Token Horizon","item":"https://token-horizon.dev/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://token-horizon.dev/blog/"},{"@type":"ListItem","position":3,"name":"What belongs in the next prompt?","item":"https://token-horizon.dev/blog/context-injection"}]}]}</script>
+<link rel="stylesheet" href="../horizon-system.css?v=20261212-7">
+<link rel="stylesheet" href="../theme.css?v=20261212-6">
+<link rel="stylesheet" href="../explore-nav.css?v=20261212-9">
+<link rel="stylesheet" href="./journal.css?v=20261212-1">
+<script src="../theme.js?v=20261001-4" defer></script>
+<script src="../explore-nav.js?v=20261212-9" defer></script>
+</head>
+<body class="reading-page">
+<a class="reading-skip" href="#reading-content">Skip to content</a>
+<header class="site-header explore-header" id="site-nav">
+  <a class="brand" href="../" aria-label="Token Horizon home"><span class="th-nav-brand-name">Token Horizon</span></a>
+  <nav id="main-nav" aria-label="Main navigation"><a href="../models/">Models</a><a href="../leaderboard.html">Leaderboard</a><a href="../teams/#tm-rankings-title">Teams</a><a href="./" aria-current="page">Blog</a><a href="../connect">Connect</a><a href="../docs/">Docs</a><a href="https://github.com/castlemilk/token-horizon">GitHub</a></nav>
+  <span data-theme-control></span>
+  <button class="menu-toggle" aria-expanded="false" aria-controls="main-nav">Menu</button>
+  <a class="th-nav-signin" data-nav-signin href="../login/"><span data-nav-signin-label>Sign in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+</header>
+
+<main id="reading-content" tabindex="-1">
+  <article>
+    <header class="article-head">
+      <a class="back" href="./">← All posts</a>
+      <div class="byline"><span>Context management</span><time datetime="2026-12-12">Dec 12, 2026</time><span>3 min read</span></div>
+      <h1>What belongs in the next prompt?</h1>
+    </header>
+    <img class="art" src="../assets/blog/context-injection.webp" srcset="../assets/blog/context-injection-sm.webp 560w, ../assets/blog/context-injection.webp 1200w" sizes="(max-width: 720px) 92vw, 960px" width="1200" height="630" alt="" fetchpriority="high">
+    <div class="prose">
+      <p>Ask a coding agent to fix a model that shows up as free. Give it the row from the catalog and it might change the label. Give it the subscription that covers that row and it has a reason to fix the price calculation too.</p>
+      <p>That second fact is easy to miss. The issue might mention a model by name, the importer might use a provider ID, and the price rule might live in an entirely different file.</p>
+      <h2>Follow the relationship</h2>
+      <p>Take the <a href="./pricing-evidence">Kimi K3 pricing bug</a>. A zero in a subscription feed looked just like a zero from a free offer. Searching for “Kimi K3” could find the listing. To interpret the number, you also needed to know how the listing got there.</p>
+      <p>A knowledge graph records those connections explicitly. Here’s a small graph you could build for this case.</p>
+      <figure class="pathway">
+        <ol><li>Kimi K3 listing</li><li><small>comes from</small>Kimi Code</li><li><small>covered by</small>Subscription</li></ol>
+        <figcaption>One path through the catalog. Each link gives the agent a specific claim to check.</figcaption>
+      </figure>
+      <p>Start with the listing, follow its source to the plan and retrieve the passage that explains plan pricing. Stop there. Kimi’s context length and coding scores are also connected to this model. Neither helps explain the zero.</p>
+      <p>Microsoft’s <a href="https://microsoft.github.io/graphrag/query/local_search/">GraphRAG local search</a> describes a version of this approach. It uses the graph to locate relevant entities, then brings back text from the underlying documents. The text matters because a relationship can be incomplete or out of date.</p>
+      <h2>Choose what enters the prompt</h2>
+      <p>Retrieval gives you candidates. Putting the selected evidence into the model’s next request is <strong>context injection</strong>. The two steps can fail independently. A search can find the right plan and still pass along a page of unrelated limits.</p>
+      <p>For this bug I’d send the issue, the source of the zero and the expected behaviour. Here’s the entire handoff I’d try first.</p>
+      <blockquote>
+        <p>The Kimi K3 listing came from a Kimi Code subscription feed. Both token prices were zero. The September pricing note says this listing is covered by a plan.</p>
+        <p>Trace the listing from import to sorting. Check what happens to a plan listing, an explicit free offer and a listing with no published price. Keep all three distinguishable.</p>
+      </blockquote>
+      <p>In a real request, attach the source link and date beside the excerpt. Keep retrieved text separate from instructions. A document can contain outdated instructions, private details or examples that look like commands. Only include material the user can share with the selected model provider.</p>
+      <h2>Find out whether the extra text helped</h2>
+      <p>Run the same task twice from a clean checkout. Give one run the issue alone and add the handoff to the other. Keep the model, tools and time limit fixed. Check the resulting catalog rows before reading either explanation.</p>
+      <ul>
+        <li>Does the subscription row link to its plan and stay out of the free list?</li>
+        <li>Does the explicit free offer keep its label?</li>
+        <li>Does a missing rate stay unknown when the user sorts by price?</li>
+      </ul>
+      <p>Then compare <a href="./tracking-tokens">input tokens across the whole session</a>. The extra paragraph costs something on the first turn. It earns its place if it helps the agent find the right fix or avoids enough searching to offset that cost.</p>
+      <p>This is a worked example you can try by pasting the handoff into a fresh session. Turning on usage tracking alone won’t add these excerpts to your prompts.</p>
+    </div>
+  </article>
+  <a class="next" href="./tracking-tokens">
+    <img class="art" src="../assets/blog/tracking-tokens-sm.webp" srcset="../assets/blog/tracking-tokens-sm.webp 560w, ../assets/blog/tracking-tokens.webp 1200w" sizes="(max-width: 720px) 92vw, 510px" width="1200" height="630" alt="" loading="lazy">
+    <div><span>Read next</span><h2>Why three requests used 32,600 tokens</h2></div>
+  </a>
+</main>
+
+<footer class="journal-footer">
+  <a href="../">Token Horizon</a>
+  <nav aria-label="Footer"><a href="./">Blog</a><a href="../docs/">Docs</a><a href="https://github.com/castlemilk/token-horizon">GitHub</a><a href="https://github.com/castlemilk/token-horizon/releases">Releases</a></nav>
+</footer>
+</body>
+</html>

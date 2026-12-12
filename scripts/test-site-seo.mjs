@@ -14,6 +14,9 @@ const pages = [
   ['models/index.html', '/models', 'CollectionPage'],
   ['docs/index.html', '/docs/', 'TechArticle'],
   ['blog/index.html', '/blog/', 'Blog'],
+  ['blog/context-injection.html', '/blog/context-injection', 'BlogPosting'],
+  ['blog/tracking-tokens.html', '/blog/tracking-tokens', 'BlogPosting'],
+  ['blog/benchmark-results.html', '/blog/benchmark-results', 'BlogPosting'],
   ['blog/why-token-horizon.html', '/blog/why-token-horizon', 'BlogPosting'],
   ['blog/pricing-evidence.html', '/blog/pricing-evidence', 'BlogPosting'],
   ['connect/index.html', '/connect', null]
@@ -191,6 +194,23 @@ test('Article discovery links go straight to the canonical documents', async () 
       for (const route of routes) {
         assert.ok(!links.includes(new URL('.' + route + '.html', base).href), `${file} omits the ${route} alias`);
       }
+    }
+  }
+});
+
+test('Each post has its own cover, thumbnail and social image', async () => {
+  const index = files.get('blog/index.html');
+  for (const [file, route, type] of pages) {
+    if (type !== 'BlogPosting') continue;
+    const post = files.get(file);
+    const art = '../assets' + route;
+    assert(post.includes('src="' + art + '.webp"'), file + ' uses its own cover');
+    assert(index.includes(art + '-sm.webp'), file + ' has a thumbnail');
+    assert.equal(new URL(head(post, file).meta('og:image')).pathname, '/assets' + route + '.png');
+    for (const suffix of ['.webp', '-sm.webp']) {
+      const image = await readFile(resolve(siteRoot, 'assets' + route + suffix));
+      assert.equal(image.toString('ascii', 8, 12), 'WEBP');
+      assert(image.length < (suffix === '.webp' ? 250000 : 60000), file + ' keeps images small');
     }
   }
 });

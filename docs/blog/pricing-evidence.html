@@ -4,9 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <script>(()=>{let t;try{t=localStorage.getItem('th-theme')}catch(_){}t=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;})();</script>
-<title>Pricing Evidence: Why Zero Isn&#x27;t Zero — Token Horizon</title>
-<meta data-th-seo name="description" content="Why subscription coverage, unknown prices and free models need separate evidence. How Token Horizon keeps model pricing and plan listings accurate." />
-<meta data-th-seo name="theme-color" content="#101714" />
+<title>How a subscription ended up labelled free · Token Horizon</title>
+<meta data-th-seo name="description" content="A zero in the Kimi Code feed put a paid model at the top of our value ranking. Here’s where the importer went wrong." />
+<meta data-th-seo name="theme-color" content="#000000" />
 <meta data-th-seo name="robots" content="index, follow, max-image-preview:large" />
 <link data-th-seo rel="canonical" href="https://token-horizon.dev/blog/pricing-evidence" />
 <link rel="icon" href="../favicon.ico?v=20261001-2" sizes="16x16 32x32 48x48" />
@@ -19,98 +19,88 @@
 <meta data-th-seo property="og:type" content="article" />
 <meta data-th-seo property="og:site_name" content="Token Horizon" />
 <meta data-th-seo property="og:locale" content="en_US" />
-<meta data-th-seo property="og:title" content="Pricing Evidence: Why Zero Isn&#x27;t Zero — Token Horizon" />
-<meta data-th-seo property="og:description" content="Why subscription coverage, unknown prices and free models need separate evidence. How Token Horizon keeps model pricing and plan listings accurate." />
+<meta data-th-seo property="og:title" content="How a subscription ended up labelled free · Token Horizon" />
+<meta data-th-seo property="og:description" content="A zero in the Kimi Code feed put a paid model at the top of our value ranking. Here’s where the importer went wrong." />
 <meta data-th-seo property="og:url" content="https://token-horizon.dev/blog/pricing-evidence" />
-<meta data-th-seo property="og:image" content="https://token-horizon.dev/assets/og-pricing-evidence.png?v=20261001-2" />
-<meta data-th-seo property="og:image:secure_url" content="https://token-horizon.dev/assets/og-pricing-evidence.png?v=20261001-2" />
+<meta data-th-seo property="og:image" content="https://token-horizon.dev/assets/blog/pricing-evidence.png" />
+<meta data-th-seo property="og:image:secure_url" content="https://token-horizon.dev/assets/blog/pricing-evidence.png" />
 <meta data-th-seo property="og:image:type" content="image/png" />
 <meta data-th-seo property="og:image:width" content="1200" />
 <meta data-th-seo property="og:image:height" content="630" />
-<meta data-th-seo property="og:image:alt" content="Token Horizon pricing evidence — distinguish free models, plan-covered usage and unpublished prices." />
+<meta data-th-seo property="og:image:alt" content="A stack of lilac rings traces the edge of a coin." />
 <meta data-th-seo property="article:published_time" content="2026-09-15" />
 <meta data-th-seo property="article:author" content="https://token-horizon.dev/" />
 <meta data-th-seo name="twitter:card" content="summary_large_image" />
-<meta data-th-seo name="twitter:title" content="Pricing Evidence: Why Zero Isn&#x27;t Zero — Token Horizon" />
-<meta data-th-seo name="twitter:description" content="Why subscription coverage, unknown prices and free models need separate evidence. How Token Horizon keeps model pricing and plan listings accurate." />
-<meta data-th-seo name="twitter:image" content="https://token-horizon.dev/assets/og-pricing-evidence.png?v=20261001-2" />
-<meta data-th-seo name="twitter:image:alt" content="Token Horizon pricing evidence — distinguish free models, plan-covered usage and unpublished prices." />
-<script id="th-seo-schema" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://token-horizon.dev/#organization","name":"Token Horizon","url":"https://token-horizon.dev/","logo":{"@type":"ImageObject","url":"https://token-horizon.dev/icon-512.png?v=20261001-2","width":512,"height":512},"sameAs":["https://github.com/castlemilk/token-horizon"]},{"@type":"WebSite","@id":"https://token-horizon.dev/#website","url":"https://token-horizon.dev/","name":"Token Horizon","inLanguage":"en","publisher":{"@id":"https://token-horizon.dev/#organization"}},{"@type":"BlogPosting","@id":"https://token-horizon.dev/blog/pricing-evidence#article","url":"https://token-horizon.dev/blog/pricing-evidence","headline":"Pricing evidence: why zero isn't zero","description":"Why subscription coverage, unknown prices and free models need separate evidence. How Token Horizon keeps model pricing and plan listings accurate.","image":"https://token-horizon.dev/assets/og-pricing-evidence.png?v=20261001-2","datePublished":"2026-09-15","author":{"@type":"Organization","name":"Token Horizon team","url":"https://token-horizon.dev/"},"publisher":{"@id":"https://token-horizon.dev/#organization"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://token-horizon.dev/blog/pricing-evidence"},"inLanguage":"en","isPartOf":{"@id":"https://token-horizon.dev/blog/#blog"}},{"@type":"BreadcrumbList","@id":"https://token-horizon.dev/blog/pricing-evidence#breadcrumbs","itemListElement":[{"@type":"ListItem","position":1,"name":"Token Horizon","item":"https://token-horizon.dev/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://token-horizon.dev/blog/"},{"@type":"ListItem","position":3,"name":"Pricing evidence: why zero isn't zero","item":"https://token-horizon.dev/blog/pricing-evidence"}]}]}</script>
-<link rel="stylesheet" href="../styles.css?v=20261002-2" />
-<link rel="stylesheet" href="../horizon-system.css?v=20261002-nav-login-1" /><link rel="stylesheet" href="../surfaces.css?v=20261001-4" /><link rel="stylesheet" href="../theme.css?v=20261001-4" /><script src="../theme.js?v=20261001-4" defer></script>
+<meta data-th-seo name="twitter:title" content="How a subscription ended up labelled free · Token Horizon" />
+<meta data-th-seo name="twitter:description" content="A zero in the Kimi Code feed put a paid model at the top of our value ranking. Here’s where the importer went wrong." />
+<meta data-th-seo name="twitter:image" content="https://token-horizon.dev/assets/blog/pricing-evidence.png" />
+<meta data-th-seo name="twitter:image:alt" content="A stack of lilac rings traces the edge of a coin." />
+<script id="th-seo-schema" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://token-horizon.dev/#organization","name":"Token Horizon","url":"https://token-horizon.dev/","logo":{"@type":"ImageObject","url":"https://token-horizon.dev/icon-512.png?v=20261001-2","width":512,"height":512},"sameAs":["https://github.com/castlemilk/token-horizon"]},{"@type":"WebSite","@id":"https://token-horizon.dev/#website","url":"https://token-horizon.dev/","name":"Token Horizon","inLanguage":"en","publisher":{"@id":"https://token-horizon.dev/#organization"}},{"@type":"BlogPosting","@id":"https://token-horizon.dev/blog/pricing-evidence#article","url":"https://token-horizon.dev/blog/pricing-evidence","headline":"How a subscription ended up labelled free","description":"A zero in the Kimi Code feed put a paid model at the top of our value ranking. Here’s where the importer went wrong.","image":"https://token-horizon.dev/assets/blog/pricing-evidence.png","datePublished":"2026-09-15","dateModified":"2026-12-12","author":{"@type":"Organization","name":"Token Horizon","url":"https://token-horizon.dev/"},"publisher":{"@id":"https://token-horizon.dev/#organization"},"mainEntityOfPage":{"@id":"https://token-horizon.dev/blog/pricing-evidence"}},{"@type":"BreadcrumbList","@id":"https://token-horizon.dev/blog/pricing-evidence#breadcrumbs","itemListElement":[{"@type":"ListItem","position":1,"name":"Token Horizon","item":"https://token-horizon.dev/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://token-horizon.dev/blog/"},{"@type":"ListItem","position":3,"name":"How a subscription ended up labelled free","item":"https://token-horizon.dev/blog/pricing-evidence"}]}]}</script>
+<link rel="stylesheet" href="../horizon-system.css?v=20261212-7">
+<link rel="stylesheet" href="../theme.css?v=20261212-6">
+<link rel="stylesheet" href="../explore-nav.css?v=20261212-9">
+<link rel="stylesheet" href="./journal.css?v=20261212-1">
+<script src="../theme.js?v=20261001-4" defer></script>
+<script src="../explore-nav.js?v=20261212-9" defer></script>
 </head>
-<body class="editorial reading-page">
+<body class="reading-page">
 <a class="reading-skip" href="#reading-content">Skip to content</a>
-<nav class="nav" id="site-nav">
-  <a class="brand" href="../"><img src="../assets/icon.png" alt="" /><span class="th-nav-brand-name">Token Horizon</span></a>
+<header class="site-header explore-header" id="site-nav">
+  <a class="brand" href="../" aria-label="Token Horizon home"><span class="th-nav-brand-name">Token Horizon</span></a>
+  <nav id="main-nav" aria-label="Main navigation"><a href="../models/">Models</a><a href="../leaderboard.html">Leaderboard</a><a href="../teams/#tm-rankings-title">Teams</a><a href="./" aria-current="page">Blog</a><a href="../connect">Connect</a><a href="../docs/">Docs</a><a href="https://github.com/castlemilk/token-horizon">GitHub</a></nav>
   <span data-theme-control></span>
-    <a class="th-nav-signin" data-nav-signin href="../login/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v16h-6M4 12h11m-4-4 4 4-4 4"/></svg><span data-nav-signin-label>Sign in</span></a>
-  <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links"><span aria-hidden="true"></span></button>
-  <div class="nav-links" id="nav-links">
-    <a class="nav-primary" href="../leaderboard.html">Leaderboard</a>
-    <a class="nav-primary" href="../teams/#tm-rankings-title">Teams</a>
-    <a class="nav-primary nav-models" href="../models/">Models</a>
-    <a href="../docs/">Docs</a>
-    <a href="./">Blog</a>
-    <a class="nav-cta" href="https://github.com/castlemilk/token-horizon">GitHub</a>
-  </div>
-</nav>
+  <button class="menu-toggle" aria-expanded="false" aria-controls="main-nav">Menu</button>
+  <a class="th-nav-signin" data-nav-signin href="../login/"><span data-nav-signin-label>Sign in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+</header>
 
-<article class="prose" id="reading-content" tabindex="-1">
-  <h1>Pricing evidence: why zero isn't zero</h1>
-  <div class="meta">2026-09-15 · catalog · 5 min read</div>
+<main id="reading-content" tabindex="-1">
+  <article>
+    <header class="article-head">
+      <a class="back" href="./">← All posts</a>
+      <div class="byline"><span>Pricing</span><time datetime="2026-09-15">Sep 15, 2026</time><span>2 min read</span></div>
+      <h1>How a subscription ended up labelled free</h1>
+    </header>
+    <img class="art" src="../assets/blog/pricing-evidence.webp" srcset="../assets/blog/pricing-evidence-sm.webp 560w, ../assets/blog/pricing-evidence.webp 1200w" sizes="(max-width: 720px) 92vw, 960px" width="1200" height="630" alt="" fetchpriority="high">
+    <div class="prose">
+      <p>“Kimi K3 is not free.” A user spotted the mistake in our model list. The catalog had taken a zero from a subscription feed and turned it into a promise about the price.</p>
+      <h2>How a zero won the ranking</h2>
+      <p>The Kimi Code feed listed both input and output at zero. Access was covered by a plan. A provider with missing price data could also end up with a zero in our importer. So could a genuine free offer.</p>
+      <p>We treated all three as free. Then we assigned a blended rate of $0.04 per million tokens so the row had a value to sort by. That put K3 near the top of the value ranking and carried the mistake into recommendations.</p>
+      <h2>Three questions for each listing</h2>
+      <ul>
+        <li><strong>Is there a subscription?</strong> Show the plan and its limits. Keep the per-token price empty unless there’s a separate metered offer.</li>
+        <li><strong>Does the provider explicitly offer free usage?</strong> Check the terms and eligibility. A name ending in <code>:free</code> is a reason to check the offer. Local inference has its own hardware and energy costs.</li>
+        <li><strong>Is the rate missing?</strong> Show a dash and exclude the listing from claims about the cheapest price.</li>
+      </ul>
+      <p>On September 15, 2026, the number of rows our pipeline labelled free fell from <strong>543 to 75</strong>. We moved 446 listings to unknown pricing. Across the catalog, 186 rows linked to a subscription plan. Those figures describe the catalog that day.</p>
+      <h2 id="worked-comparison">Reproduce a provider quote</h2>
+      <p>On December 3, 2026, we checked Anthropic’s standard global API rates. These on-demand examples use US dollars per million tokens, with no batch discount, regional premium or separate tool charges.</p>
+      <figure class="ledger">
+        <figcaption>Anthropic API · December 3, 2026</figcaption>
+        <table>
+          <thead><tr><th scope="col">Per million</th><th scope="col"><a href="../models/?model=anthropic%2Fclaude-haiku-4.5">Haiku 4.5</a></th><th scope="col"><a href="../models/?model=anthropic%2Fclaude-sonnet-4.6%40default">Sonnet 4.6</a></th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Input</th><td>$1</td><td>$3</td></tr>
+            <tr><th scope="row">Output</th><td>$5</td><td>$15</td></tr>
+            <tr><th scope="row">5 min cache write</th><td>$1.25</td><td>$3.75</td></tr>
+            <tr><th scope="row">1 hr cache write</th><td>$2</td><td>$6</td></tr>
+            <tr><th scope="row">Cache read</th><td>$0.10</td><td>$0.30</td></tr>
+          </tbody>
+        </table>
+      </figure>
+      <p>For one million uncached input tokens and 100,000 output tokens, the Haiku estimate is <code>1 × $1 + 0.1 × $5 = $1.50</code>. Sonnet is <code>1 × $3 + 0.1 × $15 = $4.50</code>. For cached inputs, use the applicable read or write category. Check <a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic’s current rate table and conditions</a> before estimating a new workload.</p>
+      <p>The <a href="../models/?tab=cheapest">Cheapest view</a> ranks positive input rates. If you already pay for access, start with <a href="../models/?tab=plans">Plans</a> and check what’s included. An agent can make the same checks with <code>search_models</code> and <code>get_plans</code>.</p>
+    </div>
+  </article>
+  <a class="next" href="./why-token-horizon">
+    <img class="art" src="../assets/blog/why-token-horizon-sm.webp" srcset="../assets/blog/why-token-horizon-sm.webp 560w, ../assets/blog/why-token-horizon.webp 1200w" sizes="(max-width: 720px) 92vw, 510px" width="1200" height="630" alt="" loading="lazy">
+    <div><span>Read next</span><h2>Why Token Horizon exists</h2></div>
+  </a>
+</main>
 
-  <p>A user pointed at our model list: <em>Kimi K3 is not free.</em> They were right, and the reason is a data-modelling mistake that's easy to make and dangerous to keep.</p>
-
-  <h2>Where the "free" came from</h2>
-
-  <p>Kimi Code — Moonshot's coding subscription — publishes its model catalogue with <code>cost: { input: 0, output: 0 }</code>. That's not a price; it's the absence of one, because usage is covered by the plan. Meanwhile a provider that simply hasn't published pricing yet also parses as zero, and a genuinely free promotional tier (<code>…:free</code> on a gateway) is zero as well. Three completely different situations, one number.</p>
-
-  <p>Our pipeline treated <em>any</em> zero price as free, and then computed a "blended net cost" of $0.04/1M so the free row had something to sort by. So K3 appeared at the top of the value sort, tagged FREE, cheaper than models that actually cost money. Every downstream comparison — top picks, cost-per-token, "cheapest frontier model" — inherited the lie.</p>
-
-  <h2>The fix: evidence, not inference</h2>
-
-  <ul>
-    <li><strong>Free requires explicit evidence.</strong> Local inference has no provider token charge. Hardware, electricity, hosting and licence terms still apply. A gateway name or <code>:free</code> suffix points to a possible offer. Check its current terms, limits and eligibility with the provider.</li>
-    <li><strong>"Plan-covered" is its own state.</strong> When a model is available through a subscription (Copilot, Kimi Code, GLM Coding Plan, MiniMax Token Plan, OpenCode Zen, …), the row links to that plan, shows <code>—</code> instead of a per-token price, and carries a <code>PLAN</code> badge.</li>
-    <li><strong>"Unpriced" is a third state.</strong> Video generators, embedding models and brand-new releases often have no public price yet. They show <code>—</code> and sort last in both price directions — they are not "cheapest".</li>
-    <li><strong>Plans get a real view.</strong> A dedicated tab (and <code>/models?tab=plans</code>) renders each plan's usage tiers: prices, quota windows, included models, and a link to the provider's own docs — hand-curated, with the date we verified it.</li>
-  </ul>
-
-  <h2>What changed in the numbers</h2>
-
-  <p>On the day we fixed it, "free" rows dropped from <strong>543 to 75</strong> — these were the pipeline’s classifications on 15 September 2026. <strong>446 listings</strong> moved to "priced unknown" and stopped pretending to be $0.00/1M. And <strong>186 rows</strong> now link to the subscription plan that actually covers them.</p>
-
-  <p>The lesson generalises: in observability, the dangerous number is never the missing one — it's the default. A zero that means "unknown" will quietly win every sort, every comparison, and every recommendation built on top of it. Evidence first, defaults never.</p>
-
-  <h2 id="worked-comparison">Reproduce a provider quote</h2>
-  <p>On 3 December 2026 we checked Anthropic’s standard global Claude API rates for the two catalog listings below. Rates are USD per million tokens. These examples use on-demand requests with no batch discount, regional premium or separate tool charges.</p>
-  <div style="overflow-x:auto" role="region" aria-label="Dated provider rate comparison" tabindex="0"><table>
-    <caption>Anthropic direct API · observed 3 December 2026</caption>
-    <thead><tr><th scope="col">Catalog listing</th><th scope="col">Input</th><th scope="col">Output</th><th scope="col">5 min cache write</th><th scope="col">1 hr cache write</th><th scope="col">Cache read</th></tr></thead>
-    <tbody>
-      <tr><th scope="row"><a href="../models/?model=anthropic%2Fclaude-haiku-4.5">anthropic/claude-haiku-4.5</a></th><td>$1</td><td>$5</td><td>$1.25</td><td>$2</td><td>$0.10</td></tr>
-      <tr><th scope="row"><a href="../models/?model=anthropic%2Fclaude-sonnet-4.6%40default">anthropic/claude-sonnet-4.6@default</a></th><td>$3</td><td>$15</td><td>$3.75</td><td>$6</td><td>$0.30</td></tr>
-    </tbody>
-  </table></div>
-  <p>For one million uncached input tokens and 100,000 output tokens, the Haiku estimate is <code>1 × $1 + 0.1 × $5 = $1.50</code>. Sonnet is <code>1 × $3 + 0.1 × $15 = $4.50</code>. For cached inputs, use the applicable read or write category for those tokens. Actual billing depends on the provider, routing, account terms and workload. <a href="https://platform.claude.com/docs/en/about-claude/pricing">Check Anthropic’s current rate table and conditions</a>.</p>
-  <p>The Cheapest view ranks positive input rates. A missing output or cache rate stays unknown. The catalog shows its export date and flags exports older than 24 hours. A newer export does not reverify an individual offer. Check eligibility and availability at the source before choosing a model. <a href="https://github.com/castlemilk/token-horizon/issues/new">Report a correction</a> with the listing ID, source and observation date.</p>
-
-  <p>You can explore the result at <a href="../models/">token-horizon.dev/models</a>, and ask an agent the same questions through our MCP tools (<code>search_models</code>, <code>get_plans</code>).</p>
-
-  <p>— The Token Horizon team</p>
-</article>
-
-<footer class="footer">
-  <a class="brand" href="../"><img src="../assets/icon.png" alt="" /><span class="th-nav-brand-name">Token Horizon</span></a>
-  <p>Native observability for the AI-powered Mac.</p>
-  <div class="footer-links">
-    <a href="../docs/">Docs</a>
-    <a href="./">Blog</a>
-    <a href="https://github.com/castlemilk/token-horizon">GitHub</a>
-    <a href="https://github.com/castlemilk/token-horizon/releases">Releases</a>
-  </div>
+<footer class="journal-footer">
+  <a href="../">Token Horizon</a>
+  <nav aria-label="Footer"><a href="./">Blog</a><a href="../docs/">Docs</a><a href="https://github.com/castlemilk/token-horizon">GitHub</a><a href="https://github.com/castlemilk/token-horizon/releases">Releases</a></nav>
 </footer>
-<script src="../app.js?v=20261002-nav-login-1"></script>
 </body>
 </html>

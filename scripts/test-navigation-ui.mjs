@@ -356,11 +356,16 @@ try {
   for (const colorScheme of ['light', 'dark']) {
     const f = await fixture({ colorScheme, reducedMotion: 'reduce' });
     try {
-      for (const [route, sizes, selector, breakpoint] of [['/', [960, 961, 1024, 1200, 1201, 1280], '.menu-toggle', 960], ['/docs/', [1080, 1081], '#nav-toggle', 1080]]) {
+      for (const [route, sizes, selector, breakpoint] of [['/', [960, 961, 1024, 1200, 1201, 1280], '.menu-toggle', 960], ['/blog/', [960, 961, 1024], '.menu-toggle', 960], ['/docs/', [1080, 1081], '#nav-toggle', 1080]]) {
         await f.page.goto(origin + route, { waitUntil: 'domcontentloaded' }); await settle(f.page);
         for (const width of sizes) {
           await f.page.setViewportSize({ width, height: 1000 }); await settle(f.page);
           await assertPublicSignIn(f.page);
+          if (route !== '/docs/') {
+            const bar = await f.page.locator('.site-header').boundingBox();
+            const action = await f.page.locator('[data-nav-signin]').boundingBox();
+            assert(action.x + action.width <= bar.x + bar.width, route + ' Sign in fits the bar at ' + width);
+          }
           assert.equal(await f.page.locator(selector).isVisible(), width <= breakpoint, 'The header switches menus at ' + breakpoint + 'px without hiding account actions');
         }
       }

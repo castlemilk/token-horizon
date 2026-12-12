@@ -61,6 +61,12 @@ html[data-theme] :is(.site-header, #discovery-header) .th-theme-toggle {
   .explore-header :is(nav > a, .explore-trigger) { padding-inline: 8px; }
 }
 
+@media (min-width: 961px) and (max-width: 1050px) {
+  .site-header :is(nav > a, .explore-trigger) { padding-inline: 6px; }
+  .site-header nav { font-size: 13px; }
+  .site-header .brand { font-size: 20px; }
+}
+
 /* Center the directory on the bar so switching groups never moves the links. */
 .explore-panel {
   position: absolute; inset: calc(100% + 9px) auto auto 50%; translate: -50% 0;
@@ -131,7 +137,7 @@ html[data-theme] :is(.site-header, #discovery-header) .th-theme-toggle {
   .discovery-actions { gap: 2px; }
   .explore-header :is(.brand, .discovery-brand) { font-size: clamp(15px, 4vw, 20px); gap: 6px; }
   .explore-header :is(.brand, .discovery-brand)::before { width: 21px; height: 21px; }
-  .explore-header :is(.menu-toggle, .discovery-menu-toggle) { padding-inline: 9px; font-size: 13px; }
+  .explore-header :is(.menu-toggle, .discovery-menu-toggle) { padding-inline: 7px; font-size: 13px; }
   .site-header .th-nav-signin, #discovery-header #auth-slot #signin-btn { padding-inline: 12px; font-size: 13px; gap: 4px; }
 }
 @media (max-width: 760px), (min-width: 961px) and (max-width: 1099px) {

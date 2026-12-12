@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<script>(()=>{let t;try{t=localStorage.getItem('th-theme')}catch(_){}t=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;})();</script>
+<title>Two models scored 72.8%. Now what? · Token Horizon</title>
+<meta data-th-seo name="description" content="GLM 5 and GPT 5.2 tied on SWE-bench Verified. A look at the scores behind 2,189 catalog entries and how to break a tie on your own code." />
+<meta data-th-seo name="theme-color" content="#000000" />
+<meta data-th-seo name="robots" content="index, follow, max-image-preview:large" />
+<link data-th-seo rel="canonical" href="https://token-horizon.dev/blog/benchmark-results" />
+<link rel="icon" href="../favicon.ico?v=20261001-2" sizes="16x16 32x32 48x48" />
+<link rel="icon" href="../favicon-32x32.png?v=20261001-2" type="image/png" sizes="32x32" />
+<link rel="icon" href="../favicon-48x48.png?v=20261001-2" type="image/png" sizes="48x48" />
+<link rel="icon" href="../assets/favicon.svg?v=20261001-2" type="image/svg+xml" sizes="any" />
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20261001-2" sizes="180x180" />
+<link rel="mask-icon" href="../assets/safari-pinned-tab.svg?v=20261001-2" color="#235e43" />
+<link rel="manifest" href="../site.webmanifest?v=20261001-2" />
+<meta data-th-seo property="og:type" content="article" />
+<meta data-th-seo property="og:site_name" content="Token Horizon" />
+<meta data-th-seo property="og:locale" content="en_US" />
+<meta data-th-seo property="og:title" content="Two models scored 72.8%. Now what? · Token Horizon" />
+<meta data-th-seo property="og:description" content="GLM 5 and GPT 5.2 tied on SWE-bench Verified. A look at the scores behind 2,189 catalog entries and how to break a tie on your own code." />
+<meta data-th-seo property="og:url" content="https://token-horizon.dev/blog/benchmark-results" />
+<meta data-th-seo property="og:image" content="https://token-horizon.dev/assets/blog/benchmark-results.png" />
+<meta data-th-seo property="og:image:secure_url" content="https://token-horizon.dev/assets/blog/benchmark-results.png" />
+<meta data-th-seo property="og:image:type" content="image/png" />
+<meta data-th-seo property="og:image:width" content="1200" />
+<meta data-th-seo property="og:image:height" content="630" />
+<meta data-th-seo property="og:image:alt" content="Two peaks rise from a field of blue points." />
+<meta data-th-seo property="article:published_time" content="2026-12-12" />
+<meta data-th-seo property="article:author" content="https://token-horizon.dev/" />
+<meta data-th-seo name="twitter:card" content="summary_large_image" />
+<meta data-th-seo name="twitter:title" content="Two models scored 72.8%. Now what? · Token Horizon" />
+<meta data-th-seo name="twitter:description" content="GLM 5 and GPT 5.2 tied on SWE-bench Verified. A look at the scores behind 2,189 catalog entries and how to break a tie on your own code." />
+<meta data-th-seo name="twitter:image" content="https://token-horizon.dev/assets/blog/benchmark-results.png" />
+<meta data-th-seo name="twitter:image:alt" content="Two peaks rise from a field of blue points." />
+<script id="th-seo-schema" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://token-horizon.dev/#organization","name":"Token Horizon","url":"https://token-horizon.dev/","logo":{"@type":"ImageObject","url":"https://token-horizon.dev/icon-512.png?v=20261001-2","width":512,"height":512},"sameAs":["https://github.com/castlemilk/token-horizon"]},{"@type":"WebSite","@id":"https://token-horizon.dev/#website","url":"https://token-horizon.dev/","name":"Token Horizon","inLanguage":"en","publisher":{"@id":"https://token-horizon.dev/#organization"}},{"@type":"BlogPosting","@id":"https://token-horizon.dev/blog/benchmark-results#article","url":"https://token-horizon.dev/blog/benchmark-results","headline":"Two models scored 72.8%. Now what?","description":"GLM 5 and GPT 5.2 tied on SWE-bench Verified. A look at the scores behind 2,189 catalog entries and how to break a tie on your own code.","image":"https://token-horizon.dev/assets/blog/benchmark-results.png","datePublished":"2026-12-12","dateModified":"2026-12-12","author":{"@type":"Organization","name":"Token Horizon","url":"https://token-horizon.dev/"},"publisher":{"@id":"https://token-horizon.dev/#organization"},"mainEntityOfPage":{"@id":"https://token-horizon.dev/blog/benchmark-results"}},{"@type":"BreadcrumbList","@id":"https://token-horizon.dev/blog/benchmark-results#breadcrumbs","itemListElement":[{"@type":"ListItem","position":1,"name":"Token Horizon","item":"https://token-horizon.dev/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://token-horizon.dev/blog/"},{"@type":"ListItem","position":3,"name":"Two models scored 72.8%. Now what?","item":"https://token-horizon.dev/blog/benchmark-results"}]}]}</script>
+<link rel="stylesheet" href="../horizon-system.css?v=20261212-7">
+<link rel="stylesheet" href="../theme.css?v=20261212-6">
+<link rel="stylesheet" href="../explore-nav.css?v=20261212-9">
+<link rel="stylesheet" href="./journal.css?v=20261212-1">
+<script src="../theme.js?v=20261001-4" defer></script>
+<script src="../explore-nav.js?v=20261212-9" defer></script>
+</head>
+<body class="reading-page">
+<a class="reading-skip" href="#reading-content">Skip to content</a>
+<header class="site-header explore-header" id="site-nav">
+  <a class="brand" href="../" aria-label="Token Horizon home"><span class="th-nav-brand-name">Token Horizon</span></a>
+  <nav id="main-nav" aria-label="Main navigation"><a href="../models/">Models</a><a href="../leaderboard.html">Leaderboard</a><a href="../teams/#tm-rankings-title">Teams</a><a href="./" aria-current="page">Blog</a><a href="../connect">Connect</a><a href="../docs/">Docs</a><a href="https://github.com/castlemilk/token-horizon">GitHub</a></nav>
+  <span data-theme-control></span>
+  <button class="menu-toggle" aria-expanded="false" aria-controls="main-nav">Menu</button>
+  <a class="th-nav-signin" data-nav-signin href="../login/"><span data-nav-signin-label>Sign in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+</header>
+
+<main id="reading-content" tabindex="-1">
+  <article>
+    <header class="article-head">
+      <a class="back" href="./">← All posts</a>
+      <div class="byline"><span>Benchmarks</span><time datetime="2026-12-12">Dec 12, 2026</time><span>3 min read</span></div>
+      <h1>Two models scored 72.8%. Now what?</h1>
+    </header>
+    <img class="art" src="../assets/blog/benchmark-results.webp" srcset="../assets/blog/benchmark-results-sm.webp 560w, ../assets/blog/benchmark-results.webp 1200w" sizes="(max-width: 720px) 92vw, 960px" width="1200" height="630" alt="" fetchpriority="high">
+    <div class="prose">
+      <p><a href="../models/?model=glm%2Fglm-5">GLM 5</a> and <a href="../models/?model=openai%2Fgpt-5.2">GPT 5.2</a> both have a SWE-bench Verified score of 72.8% in our December 11 catalog snapshot. If you’re picking a model to fix a bug, that tie leaves a good question unanswered. Did they solve the same bugs?</p>
+      <p>The catalog stores the score and its source. You’d need the outcome for each individual problem to answer that question.</p>
+      <h2>What the catalog actually covers</h2>
+      <p>We counted every entry in the <a href="https://raw.githubusercontent.com/castlemilk/token-horizon/580f7fc1dfadfd84a4a73feddf4453b1db6c1999/docs/data/models.json">December 11, 2026 export</a>. Of 2,189 entries, 111 had at least one benchmark score. That’s 5.1%. Of those 111, the catalog marked 69 as approximate.</p>
+      <figure class="ledger">
+        <figcaption>Benchmark coverage · 2,189 catalog entries</figcaption>
+        <table>
+          <thead><tr><th scope="col">Scores present</th><th scope="col">Entries</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">All four benchmarks</th><td>58</td></tr>
+            <tr><th scope="row">SWE-bench and LiveCodeBench only</th><td>14</td></tr>
+            <tr><th scope="row">SWE-bench only</th><td>37</td></tr>
+            <tr><th scope="row">LiveCodeBench only</th><td>2</td></tr>
+            <tr><th scope="row">No score recorded</th><td>2,078</td></tr>
+          </tbody>
+        </table>
+      </figure>
+      <p>The four fields cover SWE-bench, LiveCodeBench, AIME and GPQA. Different listings for the same model can share a score. Counting entries tells us what a reader can find in the catalog. It can’t tell us how many independent evaluations took place.</p>
+      <details>
+        <summary>Reproduce the count</summary>
+        <p>Save the linked export as <code>models.json</code>. In its directory, run this with Node.js. It separates missing scores from any recorded zero.</p>
+        <pre tabindex="0"><code>node -e '
+      const rows = require("./models.json").models
+      const scored = rows.filter(({benchmarks: b}) =&gt;
+        ["swe", "lcb", "aime", "gpqa"].some(k =&gt; Number.isFinite(b?.[k])))
+      console.log(rows.length, scored.length,
+        scored.filter(m =&gt; m.benchmarks.approx).length)
+      '</code></pre>
+        <p>The snapshot returns <code>2189 111 69</code>. The <a href="../models/">live catalog</a> changes as new listings arrive.</p>
+      </details>
+      <h2>Read the source beside the score</h2>
+      <p>Both entries cite the February 17, 2026 SWE-bench Verified leaderboard. Our <a href="https://github.com/castlemilk/token-horizon/blob/580f7fc1dfadfd84a4a73feddf4453b1db6c1999/scripts/refresh-sourced-benchmarks.py">importer</a> takes the best published run it finds for each model to fill gaps in the curated data. These are historical results from the board. We didn’t rerun either model for this article.</p>
+      <p><a href="https://www.swebench.com/">SWE-bench Verified</a> has 500 software issues. If two runs each solve 364 of 500, both score 72.8%. They could have solved the same 364 issues, or shared as few as 228 successes. Both possibilities fit the headline number.</p>
+      <p>There’s a further limitation. <a href="https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/">OpenAI’s audit</a> found cases where tests rejected valid fixes and raised concerns about exposure to the tasks during training. A published score is a useful lead for a shortlist. It’s a weak basis for predicting what happens in your repository.</p>
+      <h2>Break the tie on work you recognise</h2>
+      <p>Pick a recent bug with a failing test and start both models at the commit before the fix. Give each the same issue, tools and time limit. Hide the model names when you review the patches. Run the failing test, then the surrounding suite.</p>
+      <p>If both patches pass, compare the changes you’d have to maintain, the elapsed time and the <a href="./tracking-tokens">tokens used across all attempts</a>. One task gives you a result for that bug. Repeat it on a few different problems before changing the team default.</p>
+    </div>
+  </article>
+  <a class="next" href="./pricing-evidence">
+    <img class="art" src="../assets/blog/pricing-evidence-sm.webp" srcset="../assets/blog/pricing-evidence-sm.webp 560w, ../assets/blog/pricing-evidence.webp 1200w" sizes="(max-width: 720px) 92vw, 510px" width="1200" height="630" alt="" loading="lazy">
+    <div><span>Read next</span><h2>How a subscription ended up labelled free</h2></div>
+  </a>
+</main>
+
+<footer class="journal-footer">
+  <a href="../">Token Horizon</a>
+  <nav aria-label="Footer"><a href="./">Blog</a><a href="../docs/">Docs</a><a href="https://github.com/castlemilk/token-horizon">GitHub</a><a href="https://github.com/castlemilk/token-horizon/releases">Releases</a></nav>
+</footer>
+</body>
+</html>
