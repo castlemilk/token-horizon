@@ -26,8 +26,9 @@ The PR browser gate covers dashboard and model discovery, workspace isolation, i
 private report sharing, desktop/connector consent, and the MCP UI. Three independent lanes
 run in parallel on PRs, then the render budgets run on their own. Main and manual CI run the
 full browser suite serially.
-Swift runs once on PRs. Main and manual CI also collect report-only coverage. CI reports
-a missing or unreadable profile as unavailable. Failures in the instrumented suite fail the job.
+Swift runs once per CI run: plainly on PRs, and instrumented for report-only coverage on main
+and manual CI. CI reports a missing or unreadable profile as unavailable. Failures in the
+instrumented suite fail the job.
 
 ## Layers
 
