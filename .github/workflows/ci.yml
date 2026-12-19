@@ -15,11 +15,12 @@ concurrency:
 jobs:
   release-policy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
       - name: Native release policy tests
@@ -27,8 +28,9 @@ jobs:
 
   lint-and-test:
     runs-on: macos-15
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
 
@@ -55,17 +57,41 @@ jobs:
         run: make lint
 
       - name: Test (unit + perf budgets + integration)
+        if: github.event_name == 'pull_request'
         run: make test
+
+      # Main and manual runs execute the same suite once, instrumented.
+      # Coverage is REPORT-ONLY by design: this suite exercises live
+      # machine state (displays, keychain, running tools), so absolute
+      # percentages differ between CI and dev machines. A hard gate would
+      # just be a flake factory. Budgets (not coverage %) are the gate;
+      # test failures in the instrumented run still fail the job.
+      - name: Test with coverage (unit + perf budgets + integration)
+        if: github.event_name != 'pull_request'
+        run: make coverage-test
+
+      - name: Coverage summary (Sources/ only)
+        id: coverage-report
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: make coverage-report
+
+      - name: Flag unavailable coverage
+        if: github.event_name != 'pull_request' && steps.coverage-report.outcome == 'failure'
+        run: |
+          echo "::warning::Swift coverage report unavailable. See the Coverage summary step for diagnostics."
+          echo "Swift coverage report unavailable. See the Coverage summary step for diagnostics." >> "$GITHUB_STEP_SUMMARY"
 
   gateway:
     runs-on: macos-15
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version: '1.27.4'
           cache: false # The gateway uses only the standard library.
@@ -81,15 +107,16 @@ jobs:
     # Playwright UI suite + render/API budgets. Chrome ships on the runner;
     # Playwright's own browser download is skipped.
     runs-on: macos-15
+    timeout-minutes: 30
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: "npm"
@@ -110,45 +137,3 @@ jobs:
       - name: Full web checks
         if: github.event_name != 'pull_request'
         run: make web-test
-
-  coverage:
-    # PRs already run the complete suite in lint-and-test.
-    if: github.event_name != 'pull_request'
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Select Xcode
-        run: |
-          # Respect the runner's Xcode override. Hosted macOS images can
-          # default to an older Xcode, so select locally for this job.
-          if [ -z "${DEVELOPER_DIR:-}" ]; then
-            shopt -s nullglob
-            xcodes=(/Applications/Xcode*.app)
-            if [ "${#xcodes[@]}" -gt 0 ]; then
-              xcode=$(printf '%s\n' "${xcodes[@]}" | sort -V | tail -1)
-              export DEVELOPER_DIR="$xcode/Contents/Developer"
-              printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
-            fi
-          fi
-          swift --version
-
-      # Coverage is REPORT-ONLY by design: this suite exercises live
-      # machine state (displays, keychain, running tools), so absolute
-      # percentages differ between CI and dev machines. A hard gate would
-      # just be a flake factory. Budgets (not coverage %) are the gate.
-      - name: Test with coverage
-        run: make coverage-test
-
-      - name: Coverage summary (Sources/ only)
-        id: coverage-report
-        continue-on-error: true
-        run: make coverage-report
-
-      - name: Flag unavailable coverage
-        if: steps.coverage-report.outcome == 'failure'
-        run: |
-          echo "::warning::Swift coverage report unavailable. See the Coverage summary step for diagnostics."
-          echo "Swift coverage report unavailable. See the Coverage summary step for diagnostics." >> "$GITHUB_STEP_SUMMARY"
