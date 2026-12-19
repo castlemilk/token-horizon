@@ -1,12 +1,12 @@
 {
   "build" : {
-    "builtAt" : "2026-12-18T22:05:48Z",
-    "commit" : "72f6d8e",
+    "builtAt" : "2026-12-19T05:15:02Z",
+    "commit" : "e3f09fd",
     "version" : "0.5.5"
   },
-  "catalogCount" : 10645,
-  "count" : 2272,
-  "generatedAt" : 1797631552,
+  "catalogCount" : 10673,
+  "count" : 2277,
+  "generatedAt" : 1797657308,
   "models" : [
     {
       "blendedNetCost" : 0.39324999999999999,
@@ -2787,12 +2787,12 @@
       "description" : "Multimodal Kimi model with 1M context and always-on thinking for long-horizon agent work",
       "docUrl" : "https://www.alibabacloud.com/help/en/model-studio/models",
       "effectiveInputPerM" : 0.84000000000000008,
-      "hostCount" : 114,
+      "hostCount" : 113,
       "id" : "alibaba/kimi-k3",
       "inputPerM" : 3,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 100,
+      "listingCount" : 99,
       "listings" : [
         {
           "cacheReadPerM" : 0.182,
@@ -2850,9 +2850,8 @@
         "text"
       ],
       "outputPerM" : 15,
-      "plan" : "github-copilot",
+      "plan" : "opencode-zen",
       "plans" : [
-        "github-copilot",
         "opencode-zen",
         "tencent-coding-plan",
         "scnet-token-plan",
@@ -2889,24 +2888,18 @@
       "description" : "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
       "docUrl" : "https://www.alibabacloud.com/help/en/model-studio/models",
       "effectiveInputPerM" : 0.51459999999999995,
-      "hostCount" : 102,
+      "hostCount" : 103,
       "id" : "alibaba/kimi-k3.1-pro",
       "inputPerM" : 1.837,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 90,
+      "listingCount" : 91,
       "listings" : [
         {
           "cacheReadPerM" : 0.155,
           "inputPerM" : 0.20699999999999999,
           "outputPerM" : 8.0999999999999996,
           "provider" : "kimi"
-        },
-        {
-          "cacheReadPerM" : 0.155,
-          "inputPerM" : 0.20699999999999999,
-          "outputPerM" : 8.0999999999999996,
-          "provider" : "openrouter"
         },
         {
           "cacheReadPerM" : 0.12,
@@ -2942,6 +2935,11 @@
           "inputPerM" : 1.2,
           "outputPerM" : 6,
           "provider" : "inferris"
+        },
+        {
+          "inputPerM" : 1.26,
+          "outputPerM" : 6.6500000000000004,
+          "provider" : "respan"
         }
       ],
       "name" : "Kimi K3.1 Pro",
@@ -10238,22 +10236,10 @@
       "listingCount" : 21,
       "listings" : [
         {
-          "cacheReadPerM" : 0.045999999999999999,
-          "inputPerM" : 0.050999999999999997,
-          "outputPerM" : 0.074999999999999997,
+          "cacheReadPerM" : 0.053999999999999999,
+          "inputPerM" : 0.059999999999999998,
+          "outputPerM" : 0.087999999999999995,
           "provider" : "kilo"
-        },
-        {
-          "cacheReadPerM" : 0.045999999999999999,
-          "inputPerM" : 0.050999999999999997,
-          "outputPerM" : 0.074999999999999997,
-          "provider" : "openrouter"
-        },
-        {
-          "cacheReadPerM" : 0.065000000000000002,
-          "inputPerM" : 0.072999999999999995,
-          "outputPerM" : 0.107,
-          "provider" : "huggingface"
         },
         {
           "inputPerM" : 0.074723999999999999,
@@ -10265,6 +10251,18 @@
           "inputPerM" : 0.085000000000000006,
           "outputPerM" : 0.125,
           "provider" : "alibaba"
+        },
+        {
+          "cacheReadPerM" : 0.076499999999999999,
+          "inputPerM" : 0.085000000000000006,
+          "outputPerM" : 0.125,
+          "provider" : "huggingface"
+        },
+        {
+          "cacheReadPerM" : 0.076499999999999999,
+          "inputPerM" : 0.085000000000000006,
+          "outputPerM" : 0.125,
+          "provider" : "openrouter"
         },
         {
           "cacheReadPerM" : 0.044999999999999998,
@@ -10290,8 +10288,8 @@
         "text"
       ],
       "outputPerM" : 0.125,
-      "priceFrom" : 0.050999999999999997,
-      "priceFromOutputPerM" : 0.074999999999999997,
+      "priceFrom" : 0.059999999999999998,
+      "priceFromOutputPerM" : 0.087999999999999995,
       "priceFromProvider" : "kilo",
       "priceKnown" : true,
       "provider" : "alibaba",
@@ -11154,12 +11152,6 @@
           "cacheReadPerM" : 0.035000000000000003,
           "inputPerM" : 0.10000000000000001,
           "outputPerM" : 0.89000000000000001,
-          "provider" : "huggingface"
-        },
-        {
-          "cacheReadPerM" : 0.035000000000000003,
-          "inputPerM" : 0.10000000000000001,
-          "outputPerM" : 0.89000000000000001,
           "provider" : "wandb"
         },
         {
@@ -11172,6 +11164,12 @@
           "inputPerM" : 0.10000000000000001,
           "outputPerM" : 1,
           "provider" : "venice"
+        },
+        {
+          "cacheReadPerM" : 0.080208000000000002,
+          "inputPerM" : 0.106944,
+          "outputPerM" : 1.0025999999999999,
+          "provider" : "mallard"
         }
       ],
       "name" : "Qwen3.6 35B A3b",
@@ -12338,8 +12336,8 @@
       "temperature" : true
     },
     {
-      "blendedNetCost" : 0.3543,
-      "cacheReadPerM" : 0.017999999999999999,
+      "blendedNetCost" : 0.53439999999999999,
+      "cacheReadPerM" : 0.058999999999999997,
       "canonicalModelId" : "alibaba/qwen3.8-27b",
       "capabilities" : {
         "openWeights" : true,
@@ -12351,10 +12349,10 @@
       "contextK" : 1024,
       "description" : "Live pricing via OpenRouter (qwen/qwen3.8-27b)",
       "docUrl" : "https://openrouter.ai/models?q=qwen/qwen3.8-27b",
-      "effectiveInputPerM" : 0.0224,
+      "effectiveInputPerM" : 0.059200000000000003,
       "hostCount" : 77,
       "id" : "alibaba/qwen3.8-27b",
-      "inputPerM" : 0.040000000000000001,
+      "inputPerM" : 0.059999999999999998,
       "isFree" : false,
       "isLocal" : false,
       "listingCount" : 73,
@@ -12375,12 +12373,6 @@
           "cacheReadPerM" : 0.017999999999999999,
           "inputPerM" : 0.040000000000000001,
           "outputPerM" : 1.3500000000000001,
-          "provider" : "alibaba"
-        },
-        {
-          "cacheReadPerM" : 0.017999999999999999,
-          "inputPerM" : 0.040000000000000001,
-          "outputPerM" : 1.3500000000000001,
           "provider" : "huggingface"
         },
         {
@@ -12390,16 +12382,22 @@
           "provider" : "nearai"
         },
         {
-          "cacheReadPerM" : 0.017999999999999999,
-          "inputPerM" : 0.040000000000000001,
-          "outputPerM" : 1.3500000000000001,
-          "provider" : "openrouter"
-        },
-        {
           "cacheReadPerM" : 0.014999999999999999,
           "inputPerM" : 0.044999999999999998,
           "outputPerM" : 0.32000000000000001,
           "provider" : "engy"
+        },
+        {
+          "cacheReadPerM" : 0.058999999999999997,
+          "inputPerM" : 0.059999999999999998,
+          "outputPerM" : 1.96,
+          "provider" : "alibaba"
+        },
+        {
+          "cacheReadPerM" : 0.058999999999999997,
+          "inputPerM" : 0.059999999999999998,
+          "outputPerM" : 1.96,
+          "provider" : "openrouter"
         },
         {
           "cacheReadPerM" : 0.029999999999999999,
@@ -12409,11 +12407,11 @@
         }
       ],
       "name" : "Qwen3.8 27B",
-      "netSavingsPercent" : 4,
+      "netSavingsPercent" : 0,
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 1.3500000000000001,
+      "outputPerM" : 1.96,
       "priceFrom" : 0.029999999999999999,
       "priceFromOutputPerM" : 1.1499999999999999,
       "priceFromProvider" : "cedarllm",
@@ -13202,13 +13200,19 @@
       "description" : "Qwen 3.8 27B Uncensored is an NVFP4 open-weight multimodal model LoRA-tuned for fewer refusals across chat, coding, reasoning, tool use, and long-context work.",
       "docUrl" : "https://docs.nano-gpt.com",
       "effectiveInputPerM" : 0.376,
-      "hostCount" : 2,
+      "hostCount" : 3,
       "id" : "alibaba/qwen3.8-27b-uncensored",
       "inputPerM" : 1,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 2,
+      "listingCount" : 3,
       "listings" : [
+        {
+          "cacheReadPerM" : 0.050000000000000003,
+          "inputPerM" : 0.29999999999999999,
+          "outputPerM" : 1.5,
+          "provider" : "phala"
+        },
         {
           "cacheReadPerM" : 0.050000000000000003,
           "inputPerM" : 0.5,
@@ -13229,9 +13233,9 @@
         "text"
       ],
       "outputPerM" : 3,
-      "priceFrom" : 0.5,
-      "priceFromOutputPerM" : 1,
-      "priceFromProvider" : "unrestricted",
+      "priceFrom" : 0.29999999999999999,
+      "priceFromOutputPerM" : 1.5,
+      "priceFromProvider" : "phala",
       "priceKnown" : true,
       "provider" : "alibaba",
       "providerName" : "Alibaba Cloud",
@@ -14555,17 +14559,22 @@
       "description" : "Qwen 4 small MoE (35B total, 3B active) with vision, tool calling and reasoning",
       "docUrl" : "https://www.alibabacloud.com/help/en/model-studio/models",
       "effectiveInputPerM" : 0.0144,
-      "hostCount" : 31,
+      "hostCount" : 33,
       "id" : "alibaba/qwen4-35b-a3b",
       "inputPerM" : 0.059999999999999998,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 29,
+      "listingCount" : 31,
       "listings" : [
         {
           "inputPerM" : 0.02,
           "outputPerM" : 0.14999999999999999,
           "provider" : "huggingface"
+        },
+        {
+          "inputPerM" : 0.02,
+          "outputPerM" : 0.14999999999999999,
+          "provider" : "openrouter"
         },
         {
           "cacheReadPerM" : 0.01,
@@ -14602,12 +14611,6 @@
           "inputPerM" : 0.056862999999999997,
           "outputPerM" : 0.34697800000000001,
           "provider" : "powerspring"
-        },
-        {
-          "cacheReadPerM" : 0.0030000000000000001,
-          "inputPerM" : 0.057000000000000002,
-          "outputPerM" : 0.33900000000000002,
-          "provider" : "concentrate"
         }
       ],
       "name" : "Qwen4 35B A3b",
@@ -14832,8 +14835,8 @@
       "temperature" : true
     },
     {
-      "blendedNetCost" : 0.06148,
-      "cacheReadPerM" : 0.0018,
+      "blendedNetCost" : 0.04897,
+      "cacheReadPerM" : 0.0014499999999999999,
       "canonicalModelId" : "alibaba/qwen4-35b-a3b",
       "capabilities" : {
         "openWeights" : true,
@@ -14845,37 +14848,37 @@
       "contextK" : 1048,
       "description" : "Live pricing via OpenRouter (qwen/qwen4-35b-a3b:tee)",
       "docUrl" : "https://openrouter.ai/models?q=qwen/qwen4-35b-a3b:tee",
-      "effectiveInputPerM" : 0.0086400000000000001,
+      "effectiveInputPerM" : 0.0069600000000000009,
       "hostCount" : 4,
       "id" : "alibaba/qwen4-35b-a3b-tee",
-      "inputPerM" : 0.035999999999999997,
+      "inputPerM" : 0.029000000000000001,
       "isFree" : false,
       "isLocal" : false,
       "listingCount" : 4,
       "listings" : [
         {
-          "cacheReadPerM" : 0.0018,
-          "inputPerM" : 0.035999999999999997,
-          "outputPerM" : 0.22,
+          "cacheReadPerM" : 0.0014499999999999999,
+          "inputPerM" : 0.029000000000000001,
+          "outputPerM" : 0.17499999999999999,
           "provider" : "alibaba"
+        },
+        {
+          "cacheReadPerM" : 0.0014499999999999999,
+          "inputPerM" : 0.029000000000000001,
+          "outputPerM" : 0.17499999999999999,
+          "provider" : "kilo"
+        },
+        {
+          "cacheReadPerM" : 0.0014499999999999999,
+          "inputPerM" : 0.029000000000000001,
+          "outputPerM" : 0.17499999999999999,
+          "provider" : "openrouter"
         },
         {
           "cacheReadPerM" : 0.0018,
           "inputPerM" : 0.035999999999999997,
           "outputPerM" : 0.22,
           "provider" : "chutes"
-        },
-        {
-          "cacheReadPerM" : 0.0018,
-          "inputPerM" : 0.035999999999999997,
-          "outputPerM" : 0.22,
-          "provider" : "kilo"
-        },
-        {
-          "cacheReadPerM" : 0.0018,
-          "inputPerM" : 0.035999999999999997,
-          "outputPerM" : 0.22,
-          "provider" : "openrouter"
         }
       ],
       "name" : "Qwen4 35B A3b Tee",
@@ -14883,7 +14886,7 @@
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 0.22,
+      "outputPerM" : 0.17499999999999999,
       "priceKnown" : true,
       "provider" : "alibaba",
       "providerName" : "Alibaba Cloud",
@@ -14960,18 +14963,24 @@
       "description" : "Qwen 4 small MoE (35B total, 3B active) with vision, tool calling and reasoning",
       "docUrl" : "https://kenari.id/docs",
       "effectiveInputPerM" : 0.050600000000000006,
-      "hostCount" : 4,
+      "hostCount" : 5,
       "id" : "alibaba/qwen4-35b-a3b-uncensored",
       "inputPerM" : 0.18060000000000001,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 2,
+      "listingCount" : 3,
       "listings" : [
         {
           "cacheReadPerM" : 0.0030000000000000001,
           "inputPerM" : 0.059999999999999998,
           "outputPerM" : 0.35999999999999999,
           "provider" : "nano-gpt"
+        },
+        {
+          "cacheReadPerM" : 0.0030000000000000001,
+          "inputPerM" : 0.059999999999999998,
+          "outputPerM" : 0.35999999999999999,
+          "provider" : "phala"
         },
         {
           "cacheReadPerM" : 0.018100000000000002,
@@ -15875,6 +15884,40 @@
       "releaseDate" : "2026-12-01",
       "stem" : "ergo10",
       "temperature" : true
+    },
+    {
+      "blendedNetCost" : 0.45900000000000002,
+      "cacheReadPerM" : 0.014999999999999999,
+      "capabilities" : {
+        "reasoning" : true,
+        "toolCall" : true
+      },
+      "category" : "unrated",
+      "contextK" : 1048,
+      "description" : "Live pricing via OpenRouter (amazon/ergo-1.0:batch)",
+      "docUrl" : "https://openrouter.ai/models?q=amazon/ergo-1.0:batch",
+      "effectiveInputPerM" : 0.112,
+      "hostCount" : 1,
+      "id" : "amazon/ergo-1.0-batch",
+      "inputPerM" : 0.5,
+      "isFree" : false,
+      "isLocal" : false,
+      "listingCount" : 1,
+      "listings" : [
+        {
+          "cacheReadPerM" : 0.014999999999999999,
+          "inputPerM" : 0.5,
+          "outputPerM" : 1.5,
+          "provider" : "amazon"
+        }
+      ],
+      "name" : "Ergo 1.0 Batch",
+      "netSavingsPercent" : 39,
+      "outputPerM" : 1.5,
+      "priceKnown" : true,
+      "provider" : "amazon",
+      "providerName" : "Amazon Web Services",
+      "stem" : "ergo10batch"
     },
     {
       "blendedNetCost" : 0.80708500000000005,
@@ -32164,20 +32207,20 @@
           "provider" : "deepseek"
         },
         {
-          "inputPerM" : 0.25740000000000002,
-          "outputPerM" : 1.0286999999999999,
-          "provider" : "kilo"
-        },
-        {
-          "inputPerM" : 0.25740000000000002,
-          "outputPerM" : 1.0286999999999999,
-          "provider" : "openrouter"
-        },
-        {
           "cacheReadPerM" : 0.28999999999999998,
           "inputPerM" : 0.28999999999999998,
           "outputPerM" : 1.1599999999999999,
           "provider" : "nano-gpt"
+        },
+        {
+          "inputPerM" : 0.32000000000000001,
+          "outputPerM" : 0.89000000000000001,
+          "provider" : "kilo"
+        },
+        {
+          "inputPerM" : 0.32000000000000001,
+          "outputPerM" : 0.89000000000000001,
+          "provider" : "openrouter"
         },
         {
           "cacheReadPerM" : 0.0077999999999999996,
@@ -32362,16 +32405,10 @@
       "listingCount" : 18,
       "listings" : [
         {
-          "cacheReadPerM" : 0.0135,
-          "inputPerM" : 0.034000000000000002,
-          "outputPerM" : 0.55000000000000004,
-          "provider" : "openrouter"
-        },
-        {
           "cacheReadPerM" : 0.016500000000000001,
           "inputPerM" : 0.034000000000000002,
           "outputPerM" : 0.59999999999999998,
-          "provider" : "~deepseek"
+          "provider" : "openrouter"
         },
         {
           "cacheReadPerM" : 0.0030000000000000001,
@@ -32408,6 +32445,12 @@
           "inputPerM" : 0.14999999999999999,
           "outputPerM" : 0.59999999999999998,
           "provider" : "minimax"
+        },
+        {
+          "cacheReadPerM" : 0.0030000000000000001,
+          "inputPerM" : 0.14999999999999999,
+          "outputPerM" : 0.59999999999999998,
+          "provider" : "ruapi"
         }
       ],
       "name" : "DeepSeek Flash",
@@ -32423,7 +32466,7 @@
         "tencent-coding-plan"
       ],
       "priceFrom" : 0.034000000000000002,
-      "priceFromOutputPerM" : 0.55000000000000004,
+      "priceFromOutputPerM" : 0.59999999999999998,
       "priceFromProvider" : "openrouter",
       "priceKnown" : true,
       "provider" : "deepseek",
@@ -32463,19 +32506,19 @@
           "cacheReadPerM" : 0.076999999999999999,
           "inputPerM" : 0.55000000000000004,
           "outputPerM" : 1.3999999999999999,
-          "provider" : "~deepseek"
-        },
-        {
-          "cacheReadPerM" : 0.01,
-          "inputPerM" : 0.59999999999999998,
-          "outputPerM" : 1.45,
           "provider" : "kilo"
         },
         {
-          "cacheReadPerM" : 0.01,
-          "inputPerM" : 0.59999999999999998,
-          "outputPerM" : 1.45,
+          "cacheReadPerM" : 0.076999999999999999,
+          "inputPerM" : 0.55000000000000004,
+          "outputPerM" : 1.3999999999999999,
           "provider" : "openrouter"
+        },
+        {
+          "cacheReadPerM" : 0.076999999999999999,
+          "inputPerM" : 0.55000000000000004,
+          "outputPerM" : 1.3999999999999999,
+          "provider" : "~deepseek"
         }
       ],
       "name" : "DeepSeek Flash Tee",
@@ -32496,7 +32539,7 @@
       "releaseDate" : "2026-09-14",
       "stem" : "flashtee",
       "structuredOutput" : true,
-      "temperature" : false
+      "temperature" : true
     },
     {
       "capabilities" : {
@@ -33510,12 +33553,6 @@
           "cacheReadPerM" : 0.13,
           "inputPerM" : 0.26000000000000001,
           "outputPerM" : 0.38,
-          "provider" : "huggingface"
-        },
-        {
-          "cacheReadPerM" : 0.13,
-          "inputPerM" : 0.26000000000000001,
-          "outputPerM" : 0.38,
           "provider" : "llmgateway-providers"
         },
         {
@@ -33535,6 +33572,12 @@
           "inputPerM" : 0.26000000000000001,
           "outputPerM" : 0.38,
           "provider" : "nano-gpt"
+        },
+        {
+          "cacheReadPerM" : 0.13,
+          "inputPerM" : 0.26000000000000001,
+          "outputPerM" : 0.38,
+          "provider" : "openrouter"
         }
       ],
       "name" : "DeepSeek V3.2",
@@ -35310,7 +35353,7 @@
       "description" : "DeepSeek current flagship (off-peak shown; peak 2x; surpasses V4 Pro, faster + cheaper)",
       "docUrl" : "https://api-docs.deepseek.com/quick_start/pricing",
       "effectiveInputPerM" : 0.032399999999999998,
-      "hostCount" : 299,
+      "hostCount" : 301,
       "id" : "deepseek/deepseek-v4.1-flash",
       "inputPerM" : 0.14999999999999999,
       "isFree" : false,
@@ -35319,16 +35362,16 @@
       "listingCount" : 138,
       "listings" : [
         {
-          "cacheReadPerM" : 0.016500000000000001,
-          "inputPerM" : 0.034000000000000002,
-          "outputPerM" : 0.59999999999999998,
-          "provider" : "deepseek"
-        },
-        {
           "cacheReadPerM" : 0.0025999999999999999,
           "inputPerM" : 0.090300000000000005,
           "outputPerM" : 0.16669999999999999,
           "provider" : "kenari"
+        },
+        {
+          "cacheReadPerM" : 0.002,
+          "inputPerM" : 0.10000000000000001,
+          "outputPerM" : 0.40000000000000002,
+          "provider" : "deepseek"
         },
         {
           "cacheReadPerM" : 0.0020999999999999999,
@@ -35383,9 +35426,9 @@
         "scnet-token-plan",
         "umans-ai-coding-plan"
       ],
-      "priceFrom" : 0.034000000000000002,
-      "priceFromOutputPerM" : 0.59999999999999998,
-      "priceFromProvider" : "deepseek",
+      "priceFrom" : 0.090300000000000005,
+      "priceFromOutputPerM" : 0.16669999999999999,
+      "priceFromProvider" : "kenari",
       "priceKnown" : true,
       "provider" : "deepseek",
       "providerName" : "DeepSeek",
@@ -36250,7 +36293,7 @@
       "inputPerM" : 0.14999999999999999,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 3,
+      "listingCount" : 4,
       "listings" : [
         {
           "cacheReadPerM" : 0.0030000000000000001,
@@ -36263,6 +36306,12 @@
           "inputPerM" : 0.14999999999999999,
           "outputPerM" : 0.59999999999999998,
           "provider" : "nokeep"
+        },
+        {
+          "cacheReadPerM" : 0.0030000000000000001,
+          "inputPerM" : 0.14999999999999999,
+          "outputPerM" : 0.59999999999999998,
+          "provider" : "phala"
         },
         {
           "cacheReadPerM" : 0.0082500000000000004,
@@ -36505,6 +36554,7 @@
       "blendedNetCost" : 0.075000000000000011,
       "capabilities" : {
         "reasoning" : true,
+        "toolCall" : true,
         "vision" : true
       },
       "category" : "unrated",
@@ -36953,18 +37003,24 @@
       "description" : "DealignAI’s uncensored edition of DeepSeek V4.1 Flash 1214 supports text chat and tool calling. Reasoning is off by default. UncensuredAI confirms the 1214 release but does not report the exact checkpoint commit. Zero data retention applies.",
       "docUrl" : "https://docs.nano-gpt.com",
       "effectiveInputPerM" : 0.037999999999999999,
-      "hostCount" : 4,
+      "hostCount" : 6,
       "id" : "deepseek/deepseek-v4.1-flash-1214-uncensored",
       "inputPerM" : 0.14999999999999999,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 1,
+      "listingCount" : 2,
       "listings" : [
         {
           "cacheReadPerM" : 0.01,
           "inputPerM" : 0.14999999999999999,
           "outputPerM" : 0.59999999999999998,
           "provider" : "nano-gpt"
+        },
+        {
+          "cacheReadPerM" : 0.0030000000000000001,
+          "inputPerM" : 0.14999999999999999,
+          "outputPerM" : 0.59999999999999998,
+          "provider" : "phala"
         }
       ],
       "name" : "DeepSeek V4.1 Flash 1214 Uncensored",
@@ -41999,59 +42055,6 @@
       "temperature" : true
     },
     {
-      "blendedNetCost" : 0.34199999999999997,
-      "cacheReadPerM" : 0.02,
-      "canonicalModelId" : "microsoft/mai-code-1.1-flash",
-      "capabilities" : {
-        "openWeights" : false,
-        "reasoning" : true,
-        "toolCall" : true,
-        "vision" : true
-      },
-      "category" : "unrated",
-      "contextK" : 256,
-      "description" : "Microsoft coding model with native vision support, optimized for fast and efficient software development",
-      "docUrl" : "https://docs.github.com/en/copilot",
-      "effectiveInputPerM" : 0.056000000000000008,
-      "hostCount" : 1,
-      "id" : "github-copilot/mai-code-1.1-flash",
-      "inputPerM" : 0.20000000000000001,
-      "isFree" : false,
-      "isLocal" : false,
-      "listingCount" : 1,
-      "listings" : [
-        {
-          "cacheReadPerM" : 0.02,
-          "inputPerM" : 0.20000000000000001,
-          "outputPerM" : 1.2,
-          "provider" : "github-copilot"
-        }
-      ],
-      "name" : "mai-code-1.1-flash",
-      "netSavingsPercent" : 24,
-      "outputLimitK" : 128,
-      "outputModalities" : [
-        "text"
-      ],
-      "outputPerM" : 1.2,
-      "plan" : "github-copilot",
-      "plans" : [
-        "github-copilot"
-      ],
-      "priceKnown" : true,
-      "provider" : "github-copilot",
-      "providerName" : "github-copilot",
-      "reasoningOptions" : [
-        "low",
-        "medium",
-        "high"
-      ],
-      "releaseDate" : "2026-08-11",
-      "stem" : "maicode11flash",
-      "structuredOutput" : true,
-      "temperature" : false
-    },
-    {
       "blendedNetCost" : 1.4299999999999999,
       "cacheReadPerM" : 0.050000000000000003,
       "canonicalModelId" : "microsoft/mai-code-2",
@@ -43958,16 +43961,16 @@
       },
       "category" : "balanced",
       "contextK" : 131,
-      "description" : "Live pricing via OpenRouter (z-ai/glm-4.5)",
-      "docUrl" : "https://openrouter.ai/models?q=z-ai/glm-4.5",
+      "description" : "Hybrid-reasoning GLM release that made the 4.5 line broadly useful",
+      "docUrl" : "https://docs.z.ai/guides/overview/pricing",
       "effectiveInputPerM" : 0.20800000000000002,
-      "hostCount" : 17,
+      "hostCount" : 16,
       "id" : "glm/glm-4.5",
       "inputPerM" : 0.59999999999999998,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2025-04",
-      "listingCount" : 17,
+      "listingCount" : 16,
       "listings" : [
         {
           "inputPerM" : 0.28599999999999998,
@@ -43995,12 +43998,6 @@
           "cacheReadPerM" : 0.11,
           "inputPerM" : 0.59999999999999998,
           "outputPerM" : 2.2000000000000002,
-          "provider" : "glm"
-        },
-        {
-          "cacheReadPerM" : 0.11,
-          "inputPerM" : 0.59999999999999998,
-          "outputPerM" : 2.2000000000000002,
           "provider" : "impossibl"
         },
         {
@@ -44013,10 +44010,17 @@
           "inputPerM" : 0.59999999999999998,
           "outputPerM" : 2.2000000000000002,
           "provider" : "kilo"
+        },
+        {
+          "cacheReadPerM" : 0.11,
+          "inputPerM" : 0.59999999999999998,
+          "outputPerM" : 2.2000000000000002,
+          "provider" : "llmgateway-providers"
         }
       ],
       "name" : "GLM 4.5",
       "netSavingsPercent" : 29,
+      "outputLimitK" : 98,
       "outputModalities" : [
         "text"
       ],
@@ -44461,17 +44465,17 @@
         "vision" : true
       },
       "category" : "unrated",
-      "contextK" : 65,
-      "description" : "Live pricing via OpenRouter (z-ai/glm-4.5v)",
-      "docUrl" : "https://openrouter.ai/models?q=z-ai/glm-4.5v",
+      "contextK" : 64,
+      "description" : "GLM vision model for visual reasoning, documents, and multimodal agents",
+      "docUrl" : "https://docs.z.ai/guides/overview/pricing",
       "effectiveInputPerM" : 0.20800000000000002,
-      "hostCount" : 15,
+      "hostCount" : 14,
       "id" : "glm/glm-4.5v",
       "inputPerM" : 0.59999999999999998,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2025-04",
-      "listingCount" : 15,
+      "listingCount" : 14,
       "listings" : [
         {
           "inputPerM" : 0.27400000000000002,
@@ -44496,12 +44500,6 @@
           "provider" : "concentrate"
         },
         {
-          "cacheReadPerM" : 0.11,
-          "inputPerM" : 0.59999999999999998,
-          "outputPerM" : 1.8,
-          "provider" : "glm"
-        },
-        {
           "inputPerM" : 0.59999999999999998,
           "outputPerM" : 1.8,
           "provider" : "jiekou"
@@ -44517,10 +44515,17 @@
           "inputPerM" : 0.59999999999999998,
           "outputPerM" : 1.8,
           "provider" : "llmgateway-providers"
+        },
+        {
+          "cacheReadPerM" : 0.11,
+          "inputPerM" : 0.59999999999999998,
+          "outputPerM" : 1.8,
+          "provider" : "llmgateway"
         }
       ],
       "name" : "GLM 4.5v",
       "netSavingsPercent" : 33,
+      "outputLimitK" : 16,
       "outputModalities" : [
         "text"
       ],
@@ -45188,8 +45193,8 @@
       "temperature" : true
     },
     {
-      "blendedNetCost" : 0.70600000000000007,
-      "cacheReadPerM" : 0.11,
+      "blendedNetCost" : 0.54549999999999998,
+      "cacheReadPerM" : 0.080000000000000002,
       "canonicalModelId" : "zhipuai/glm-4.7",
       "capabilities" : {
         "openWeights" : true,
@@ -45201,10 +45206,10 @@
       "contextK" : 202,
       "description" : "Live pricing via OpenRouter (z-ai/glm-4.7)",
       "docUrl" : "https://openrouter.ai/models?q=z-ai/glm-4.7",
-      "effectiveInputPerM" : 0.20800000000000002,
+      "effectiveInputPerM" : 0.14400000000000002,
       "hostCount" : 32,
       "id" : "glm/glm-4.7",
-      "inputPerM" : 0.59999999999999998,
+      "inputPerM" : 0.40000000000000002,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2025-04",
@@ -45243,6 +45248,12 @@
           "cacheReadPerM" : 0.080000000000000002,
           "inputPerM" : 0.40000000000000002,
           "outputPerM" : 1.75,
+          "provider" : "glm"
+        },
+        {
+          "cacheReadPerM" : 0.080000000000000002,
+          "inputPerM" : 0.40000000000000002,
+          "outputPerM" : 1.75,
           "provider" : "huggingface"
         },
         {
@@ -45250,20 +45261,14 @@
           "inputPerM" : 0.40000000000000002,
           "outputPerM" : 1.75,
           "provider" : "meganova"
-        },
-        {
-          "cacheReadPerM" : 0.080079999999999998,
-          "inputPerM" : 0.40039999999999998,
-          "outputPerM" : 1.9292,
-          "provider" : "nano-gpt"
         }
       ],
       "name" : "GLM 4.7",
-      "netSavingsPercent" : 29,
+      "netSavingsPercent" : 26,
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 2.2000000000000002,
+      "outputPerM" : 1.75,
       "plan" : "opencode-zen",
       "plans" : [
         "opencode-zen",
@@ -45777,8 +45782,8 @@
         "source" : "SWE-bench Verified (2026-02-17)",
         "swe" : 72.799999999999997
       },
-      "blendedNetCost" : 1.0700000000000001,
-      "cacheReadPerM" : 0.20000000000000001,
+      "blendedNetCost" : 0.64200000000000002,
+      "cacheReadPerM" : 0.12,
       "canonicalModelId" : "zhipuai/glm-5",
       "capabilities" : {
         "openWeights" : true,
@@ -45790,10 +45795,10 @@
       "contextK" : 204,
       "description" : "Live pricing via OpenRouter (z-ai/glm-5)",
       "docUrl" : "https://openrouter.ai/models?q=z-ai/glm-5",
-      "effectiveInputPerM" : 0.36000000000000004,
+      "effectiveInputPerM" : 0.216,
       "hostCount" : 40,
       "id" : "glm/glm-5",
-      "inputPerM" : 1,
+      "inputPerM" : 0.59999999999999998,
       "isFree" : false,
       "isLocal" : false,
       "listingCount" : 37,
@@ -45834,14 +45839,14 @@
         {
           "cacheReadPerM" : 0.12,
           "inputPerM" : 0.59999999999999998,
-          "outputPerM" : 2.0800000000000001,
-          "provider" : "edenai"
+          "outputPerM" : 1.9199999999999999,
+          "provider" : "glm"
         },
         {
           "cacheReadPerM" : 0.12,
           "inputPerM" : 0.59999999999999998,
           "outputPerM" : 2.0800000000000001,
-          "provider" : "fastrouter"
+          "provider" : "edenai"
         }
       ],
       "name" : "GLM 5",
@@ -45849,7 +45854,7 @@
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 3.2000000000000002,
+      "outputPerM" : 1.9199999999999999,
       "perfScore" : 72.799999999999997,
       "plan" : "opencode-zen",
       "plans" : [
@@ -46117,15 +46122,15 @@
       },
       "category" : "balanced",
       "contextK" : 202,
-      "description" : "Live pricing via OpenRouter (z-ai/glm-5-turbo)",
-      "docUrl" : "https://openrouter.ai/models?q=z-ai/glm-5-turbo",
+      "description" : "Faster GLM-5 lane for coding agents that need lower latency",
+      "docUrl" : "https://docs.z.ai/guides/overview/pricing",
       "effectiveInputPerM" : 0.432,
-      "hostCount" : 17,
+      "hostCount" : 16,
       "id" : "glm/glm-5-turbo",
       "inputPerM" : 1.2,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 17,
+      "listingCount" : 16,
       "listings" : [
         {
           "inputPerM" : 0.71999999999999997,
@@ -46160,12 +46165,6 @@
           "cacheReadPerM" : 0.23999999999999999,
           "inputPerM" : 1.2,
           "outputPerM" : 4,
-          "provider" : "glm"
-        },
-        {
-          "cacheReadPerM" : 0.23999999999999999,
-          "inputPerM" : 1.2,
-          "outputPerM" : 4,
           "provider" : "impossibl"
         },
         {
@@ -46173,10 +46172,17 @@
           "inputPerM" : 1.2,
           "outputPerM" : 4,
           "provider" : "kilo"
+        },
+        {
+          "cacheReadPerM" : 0.23999999999999999,
+          "inputPerM" : 1.2,
+          "outputPerM" : 4,
+          "provider" : "llmgateway-providers"
         }
       ],
       "name" : "GLM 5 Turbo",
       "netSavingsPercent" : 30,
+      "outputLimitK" : 131,
       "outputModalities" : [
         "text"
       ],
@@ -46194,8 +46200,8 @@
       "temperature" : true
     },
     {
-      "blendedNetCost" : 1.4660000000000002,
-      "cacheReadPerM" : 0.26000000000000001,
+      "blendedNetCost" : 0.98058400000000012,
+      "cacheReadPerM" : 0.17014000000000001,
       "canonicalModelId" : "zhipuai/glm-5.1",
       "capabilities" : {
         "openWeights" : true,
@@ -46207,10 +46213,10 @@
       "contextK" : 204,
       "description" : "Live pricing via OpenRouter (z-ai/glm-5.1)",
       "docUrl" : "https://openrouter.ai/models?q=z-ai/glm-5.1",
-      "effectiveInputPerM" : 0.48799999999999999,
+      "effectiveInputPerM" : 0.32411200000000001,
       "hostCount" : 44,
       "id" : "glm/glm-5.1",
-      "inputPerM" : 1.3999999999999999,
+      "inputPerM" : 0.93999999999999995,
       "isFree" : false,
       "isLocal" : false,
       "listingCount" : 40,
@@ -46245,6 +46251,12 @@
           "provider" : "huawei-maas"
         },
         {
+          "cacheReadPerM" : 0.17014000000000001,
+          "inputPerM" : 0.93999999999999995,
+          "outputPerM" : 2.9500000000000002,
+          "provider" : "glm"
+        },
+        {
           "cacheReadPerM" : 0.20000000000000001,
           "inputPerM" : 0.98999999999999999,
           "outputPerM" : 3.7999999999999998,
@@ -46255,12 +46267,6 @@
           "inputPerM" : 1,
           "outputPerM" : 3.7999999999999998,
           "provider" : "crossmodel"
-        },
-        {
-          "cacheReadPerM" : 0.20499999999999999,
-          "inputPerM" : 1.05,
-          "outputPerM" : 3.5,
-          "provider" : "edenai"
         }
       ],
       "name" : "GLM 5.1",
@@ -46268,7 +46274,7 @@
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 4.4000000000000004,
+      "outputPerM" : 2.9500000000000002,
       "plan" : "opencode-zen",
       "plans" : [
         "opencode-zen",
@@ -49511,18 +49517,24 @@
       "description" : "GLM 5.3 Uncensored TEE is Phala's uncensored LoRA for Z.AI's open-weight GLM-5.3, served on NVFP4 weights. It is a separate model from GLM 5.3 Uncensored, with different weights. It refuses far less while keeping tool calling, structured output and the 1M-token context. A built-in system message, placed before yours, treats file, web and tool content as untrusted. Text only. Reasoning is always on; choose low, high, or max reasoning effort (defaults to high). Runs inside a TEE (Trusted Execution Environment), with provider attestation and signed completion receipts.",
       "docUrl" : "https://docs.nano-gpt.com",
       "effectiveInputPerM" : 0.48799999999999999,
-      "hostCount" : 2,
+      "hostCount" : 3,
       "id" : "glm/glm-5.3-uncensored",
       "inputPerM" : 1.3999999999999999,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 1,
+      "listingCount" : 2,
       "listings" : [
         {
           "cacheReadPerM" : 0.29999999999999999,
           "inputPerM" : 0.55000000000000004,
           "outputPerM" : 1.3999999999999999,
           "provider" : "nano-gpt"
+        },
+        {
+          "cacheReadPerM" : 0.26000000000000001,
+          "inputPerM" : 1.3999999999999999,
+          "outputPerM" : 4.4000000000000004,
+          "provider" : "phala"
         }
       ],
       "name" : "GLM 5.3 Uncensored",
@@ -50932,6 +50944,50 @@
       "provider" : "glm",
       "providerName" : "Zhipu AI",
       "stem" : "free"
+    },
+    {
+      "blendedNetCost" : 0.018000000000000002,
+      "cacheReadPerM" : 0.01,
+      "canonicalModelId" : "zhipuai/glm-ocr",
+      "capabilities" : {
+        "openWeights" : true,
+        "reasoning" : false,
+        "toolCall" : false,
+        "vision" : true
+      },
+      "category" : "unrated",
+      "contextK" : 8,
+      "description" : "Lightweight OCR model for parsing document and image layouts into text and Markdown",
+      "docUrl" : "https://docs.phala.com/phala-cloud/confidential-ai/confidential-model/confidential-ai-api",
+      "effectiveInputPerM" : 0.014,
+      "hostCount" : 1,
+      "id" : "glm/glm-ocr",
+      "inputPerM" : 0.029999999999999999,
+      "isFree" : false,
+      "isLocal" : false,
+      "listingCount" : 1,
+      "listings" : [
+        {
+          "cacheReadPerM" : 0.01,
+          "inputPerM" : 0.029999999999999999,
+          "outputPerM" : 0.029999999999999999,
+          "provider" : "phala"
+        }
+      ],
+      "name" : "GLM Ocr",
+      "netSavingsPercent" : 40,
+      "outputLimitK" : 8,
+      "outputModalities" : [
+        "text"
+      ],
+      "outputPerM" : 0.029999999999999999,
+      "priceKnown" : true,
+      "provider" : "glm",
+      "providerName" : "Zhipu AI",
+      "releaseDate" : "2026-02-03",
+      "stem" : "ocr",
+      "structuredOutput" : true,
+      "temperature" : true
     },
     {
       "blendedNetCost" : 3.7350000000000003,
@@ -56869,18 +56925,36 @@
       "description" : "Google's fast, efficient Gemini model for high-volume workloads, parallel subagents and everyday coding, with five thinking levels and a 1M-token context window",
       "docUrl" : "https://ai.google.dev/gemini-api/docs/models",
       "effectiveInputPerM" : 0.36000000000000004,
-      "hostCount" : 9,
+      "hostCount" : 16,
       "id" : "google/gemini-helium",
       "inputPerM" : 1.5,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 7,
+      "listingCount" : 14,
       "listings" : [
         {
           "cacheReadPerM" : 0.074999999999999997,
           "inputPerM" : 1.5,
           "outputPerM" : 7.5,
+          "provider" : "abacus"
+        },
+        {
+          "cacheReadPerM" : 0.074999999999999997,
+          "inputPerM" : 1.5,
+          "outputPerM" : 7.5,
+          "provider" : "cloudflare-ai-gateway"
+        },
+        {
+          "cacheReadPerM" : 0.074999999999999997,
+          "inputPerM" : 1.5,
+          "outputPerM" : 7.5,
           "provider" : "edenai"
+        },
+        {
+          "cacheReadPerM" : 0.074999999999999997,
+          "inputPerM" : 1.5,
+          "outputPerM" : 7.5,
+          "provider" : "github-copilot"
         },
         {
           "cacheReadPerM" : 0.074999999999999997,
@@ -56898,25 +56972,13 @@
           "cacheReadPerM" : 0.074999999999999997,
           "inputPerM" : 1.5,
           "outputPerM" : 7.5,
-          "provider" : "opencode"
+          "provider" : "llmgateway-providers"
         },
         {
           "cacheReadPerM" : 0.074999999999999997,
           "inputPerM" : 1.5,
           "outputPerM" : 7.5,
-          "provider" : "openrouter"
-        },
-        {
-          "cacheReadPerM" : 0.074999999999999997,
-          "inputPerM" : 1.5,
-          "outputPerM" : 7.5,
-          "provider" : "vercel"
-        },
-        {
-          "cacheReadPerM" : 0.074999999999999997,
-          "inputPerM" : 1.5,
-          "outputPerM" : 7.5,
-          "provider" : "~google"
+          "provider" : "llmgateway"
         }
       ],
       "name" : "Gemini Helium",
@@ -56926,8 +56988,9 @@
         "text"
       ],
       "outputPerM" : 7.5,
-      "plan" : "opencode-zen",
+      "plan" : "github-copilot",
       "plans" : [
+        "github-copilot",
         "opencode-zen"
       ],
       "priceKnown" : true,
@@ -56979,62 +57042,6 @@
       "provider" : "google",
       "providerName" : "Google",
       "stem" : "heliumbatch"
-    },
-    {
-      "blendedNetCost" : 2.145,
-      "cacheReadPerM" : 0.074999999999999997,
-      "capabilities" : {
-        "openWeights" : false,
-        "reasoning" : true,
-        "toolCall" : true,
-        "vision" : true
-      },
-      "category" : "unrated",
-      "contextK" : 1048,
-      "description" : "This model always redirects to the latest model in the Gemini Hydrogen family. This alias currently points to Google: Gemini 4 Hydrogen (`google/gemini-4-hydrogen`).",
-      "docUrl" : "https://kilo.ai",
-      "effectiveInputPerM" : 0.36000000000000004,
-      "hostCount" : 2,
-      "id" : "google/gemini-hydrogen",
-      "inputPerM" : 1.5,
-      "isFree" : false,
-      "isLocal" : false,
-      "listingCount" : 2,
-      "listings" : [
-        {
-          "cacheReadPerM" : 0.074999999999999997,
-          "inputPerM" : 1.5,
-          "outputPerM" : 7.5,
-          "provider" : "kilo"
-        },
-        {
-          "cacheReadPerM" : 0.074999999999999997,
-          "inputPerM" : 1.5,
-          "outputPerM" : 7.5,
-          "provider" : "openrouter"
-        }
-      ],
-      "name" : "Gemini Hydrogen",
-      "netSavingsPercent" : 28,
-      "outputLimitK" : 65,
-      "outputModalities" : [
-        "text"
-      ],
-      "outputPerM" : 7.5,
-      "priceKnown" : true,
-      "provider" : "google",
-      "providerName" : "Google",
-      "reasoningOptions" : [
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "xhigh"
-      ],
-      "releaseDate" : "2026-11-30",
-      "stem" : "hydrogen",
-      "structuredOutput" : true,
-      "temperature" : true
     },
     {
       "blendedNetCost" : 3,
@@ -57881,7 +57888,8 @@
       "temperature" : true
     },
     {
-      "blendedNetCost" : 0.10000000000000001,
+      "blendedNetCost" : 0.14850000000000002,
+      "cacheReadPerM" : 0.040000000000000001,
       "canonicalModelId" : "google/gemma-3-27b-it",
       "capabilities" : {
         "openWeights" : true,
@@ -57893,7 +57901,7 @@
       "contextK" : 131,
       "description" : "Live pricing via OpenRouter (google/gemma-3-27b-it)",
       "docUrl" : "https://openrouter.ai/models?q=google/gemma-3-27b-it",
-      "effectiveInputPerM" : 0.080000000000000002,
+      "effectiveInputPerM" : 0.048000000000000001,
       "hostCount" : 16,
       "id" : "google/gemma-3-27b-it",
       "inputPerM" : 0.080000000000000002,
@@ -57915,22 +57923,19 @@
         {
           "inputPerM" : 0.080000000000000002,
           "outputPerM" : 0.16,
-          "provider" : "google"
-        },
-        {
-          "inputPerM" : 0.080000000000000002,
-          "outputPerM" : 0.16,
           "provider" : "huggingface"
         },
         {
+          "cacheReadPerM" : 0.040000000000000001,
           "inputPerM" : 0.080000000000000002,
-          "outputPerM" : 0.16,
-          "provider" : "kilo"
+          "outputPerM" : 0.45000000000000001,
+          "provider" : "google"
         },
         {
+          "cacheReadPerM" : 0.040000000000000001,
           "inputPerM" : 0.080000000000000002,
-          "outputPerM" : 0.16,
-          "provider" : "openrouter"
+          "outputPerM" : 0.45000000000000001,
+          "provider" : "kilo"
         },
         {
           "cacheReadPerM" : 0.040000000000000001,
@@ -57939,17 +57944,23 @@
           "provider" : "merge-gateway"
         },
         {
+          "cacheReadPerM" : 0.040000000000000001,
+          "inputPerM" : 0.080000000000000002,
+          "outputPerM" : 0.45000000000000001,
+          "provider" : "openrouter"
+        },
+        {
           "inputPerM" : 0.091999999999999998,
           "outputPerM" : 0.184,
           "provider" : "anonrouter"
         }
       ],
       "name" : "Gemma 3 27B It",
-      "netSavingsPercent" : 0,
+      "netSavingsPercent" : 14,
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 0.16,
+      "outputPerM" : 0.45000000000000001,
       "priceKnown" : true,
       "provider" : "google",
       "providerName" : "Google",
@@ -58264,16 +58275,22 @@
       "listingCount" : 25,
       "listings" : [
         {
-          "cacheReadPerM" : 0.0092250000000000006,
-          "inputPerM" : 0.032877999999999998,
-          "outputPerM" : 0.12055299999999999,
-          "provider" : "openrouter"
-        },
-        {
           "cacheReadPerM" : 0.0177,
           "inputPerM" : 0.035400000000000001,
           "outputPerM" : 0.094299999999999995,
           "provider" : "nano-gpt"
+        },
+        {
+          "cacheReadPerM" : 0.028125000000000001,
+          "inputPerM" : 0.056250000000000001,
+          "outputPerM" : 0.16875000000000001,
+          "provider" : "huggingface"
+        },
+        {
+          "cacheReadPerM" : 0.028125000000000001,
+          "inputPerM" : 0.056250000000000001,
+          "outputPerM" : 0.16875000000000001,
+          "provider" : "openrouter"
         },
         {
           "cacheReadPerM" : 0.0074999999999999997,
@@ -58302,12 +58319,6 @@
           "inputPerM" : 0.070000000000000007,
           "outputPerM" : 0.34000000000000002,
           "provider" : "requesty"
-        },
-        {
-          "cacheReadPerM" : 0.042500000000000003,
-          "inputPerM" : 0.076499999999999999,
-          "outputPerM" : 0.255,
-          "provider" : "adaption"
         }
       ],
       "name" : "Gemma 4 26B A4b It",
@@ -58831,6 +58842,18 @@
           "cacheReadPerM" : 0.0086400000000000001,
           "inputPerM" : 0.032000000000000001,
           "outputPerM" : 0.11700000000000001,
+          "provider" : "kilo"
+        },
+        {
+          "cacheReadPerM" : 0.0086400000000000001,
+          "inputPerM" : 0.032000000000000001,
+          "outputPerM" : 0.11700000000000001,
+          "provider" : "openrouter"
+        },
+        {
+          "cacheReadPerM" : 0.0086400000000000001,
+          "inputPerM" : 0.032000000000000001,
+          "outputPerM" : 0.11700000000000001,
           "provider" : "saygm"
         },
         {
@@ -58838,18 +58861,6 @@
           "inputPerM" : 0.040000000000000001,
           "outputPerM" : 0.14599999999999999,
           "provider" : "chutes"
-        },
-        {
-          "cacheReadPerM" : 0.010800000000000001,
-          "inputPerM" : 0.040000000000000001,
-          "outputPerM" : 0.14599999999999999,
-          "provider" : "kilo"
-        },
-        {
-          "cacheReadPerM" : 0.010800000000000001,
-          "inputPerM" : 0.040000000000000001,
-          "outputPerM" : 0.14599999999999999,
-          "provider" : "openrouter"
         }
       ],
       "name" : "Gemma 4 26B A4b It Tee",
@@ -58922,18 +58933,24 @@
       "description" : "Open Gemma instruction model for efficient chat and self-hosted deployments",
       "docUrl" : "https://docs.nano-gpt.com",
       "effectiveInputPerM" : 0.070000000000000007,
-      "hostCount" : 1,
+      "hostCount" : 2,
       "id" : "google/gemma-4-26b-a4b-uncensored",
       "inputPerM" : 0.14999999999999999,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 1,
+      "listingCount" : 2,
       "listings" : [
         {
           "cacheReadPerM" : 0.050000000000000003,
           "inputPerM" : 0.14999999999999999,
           "outputPerM" : 0.69999999999999996,
           "provider" : "nano-gpt"
+        },
+        {
+          "cacheReadPerM" : 0.050000000000000003,
+          "inputPerM" : 0.14999999999999999,
+          "outputPerM" : 0.69999999999999996,
+          "provider" : "phala"
         }
       ],
       "name" : "Gemma 4 26B A4b Uncensored",
@@ -59640,16 +59657,16 @@
           "provider" : "wandb"
         },
         {
+          "cacheReadPerM" : 0.089999999999999997,
+          "inputPerM" : 0.108,
+          "outputPerM" : 0.32400000000000001,
+          "provider" : "huggingface"
+        },
+        {
           "cacheReadPerM" : 0.12,
           "inputPerM" : 0.12,
           "outputPerM" : 0.34999999999999998,
           "provider" : "doubleword"
-        },
-        {
-          "cacheReadPerM" : 0.050000000000000003,
-          "inputPerM" : 0.12,
-          "outputPerM" : 0.35999999999999999,
-          "provider" : "venice"
         }
       ],
       "name" : "Gemma 4 31B It",
@@ -60151,8 +60168,8 @@
       "structuredOutput" : false
     },
     {
-      "blendedNetCost" : 0.15298,
-      "cacheReadPerM" : 0.070800000000000002,
+      "blendedNetCost" : 0.12238400000000001,
+      "cacheReadPerM" : 0.056640000000000003,
       "canonicalModelId" : "google/gemma-4-31b-it",
       "capabilities" : {
         "openWeights" : true,
@@ -60161,34 +60178,34 @@
         "vision" : true
       },
       "category" : "unrated",
-      "contextK" : 131,
+      "contextK" : 262,
       "description" : "Live pricing via OpenRouter (google/gemma-4-31b-it:tee)",
       "docUrl" : "https://openrouter.ai/models?q=google/gemma-4-31b-it:tee",
-      "effectiveInputPerM" : 0.080640000000000003,
+      "effectiveInputPerM" : 0.064512000000000014,
       "hostCount" : 3,
       "id" : "google/gemma-4-31b-it-tee",
-      "inputPerM" : 0.12,
+      "inputPerM" : 0.096000000000000002,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2025-01",
       "listingCount" : 3,
       "listings" : [
         {
-          "cacheReadPerM" : 0.070800000000000002,
-          "inputPerM" : 0.12,
-          "outputPerM" : 0.37,
+          "cacheReadPerM" : 0.056640000000000003,
+          "inputPerM" : 0.096000000000000002,
+          "outputPerM" : 0.29599999999999999,
           "provider" : "google"
         },
         {
-          "cacheReadPerM" : 0.070800000000000002,
-          "inputPerM" : 0.12,
-          "outputPerM" : 0.37,
+          "cacheReadPerM" : 0.056640000000000003,
+          "inputPerM" : 0.096000000000000002,
+          "outputPerM" : 0.29599999999999999,
           "provider" : "kilo"
         },
         {
-          "cacheReadPerM" : 0.070800000000000002,
-          "inputPerM" : 0.12,
-          "outputPerM" : 0.37,
+          "cacheReadPerM" : 0.056640000000000003,
+          "inputPerM" : 0.096000000000000002,
+          "outputPerM" : 0.29599999999999999,
           "provider" : "openrouter"
         }
       ],
@@ -60197,7 +60214,7 @@
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 0.37,
+      "outputPerM" : 0.29599999999999999,
       "priceKnown" : true,
       "provider" : "google",
       "providerName" : "Google",
@@ -63322,13 +63339,13 @@
       "description" : "Sparse mixture-of-experts reasoning model with 23B active parameters for coding and agentic workflows",
       "docUrl" : "https://huggingface.co/docs/inference-providers",
       "effectiveInputPerM" : 0.037000000000000005,
-      "hostCount" : 11,
+      "hostCount" : 10,
       "id" : "huggingface/beam-1.0-501b-a23b",
       "inputPerM" : 0.125,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2026-06-30",
-      "listingCount" : 11,
+      "listingCount" : 10,
       "listings" : [
         {
           "cacheReadPerM" : 0.014999999999999999,
@@ -63963,12 +63980,6 @@
           "cacheReadPerM" : 0.17000000000000001,
           "inputPerM" : 1,
           "outputPerM" : 4.0499999999999998,
-          "provider" : "nano-gpt"
-        },
-        {
-          "cacheReadPerM" : 0.17000000000000001,
-          "inputPerM" : 1,
-          "outputPerM" : 4.0499999999999998,
           "provider" : "vercel"
         },
         {
@@ -63982,6 +63993,12 @@
           "inputPerM" : 1.2,
           "outputPerM" : 5,
           "provider" : "huggingface"
+        },
+        {
+          "cacheReadPerM" : 0.27000000000000002,
+          "inputPerM" : 1.2,
+          "outputPerM" : 5,
+          "provider" : "openrouter"
         }
       ],
       "name" : "inkling",
@@ -64651,8 +64668,8 @@
       "temperature" : true
     },
     {
-      "blendedNetCost" : 0.092680000000000012,
-      "cacheReadPerM" : 0.0028,
+      "blendedNetCost" : 0.1585,
+      "cacheReadPerM" : 0.059999999999999998,
       "canonicalModelId" : "xiaomi/mimo-v2.6-flash",
       "capabilities" : {
         "openWeights" : true,
@@ -64664,10 +64681,10 @@
       "contextK" : 1048,
       "description" : "MiMo Flash model for multimodal coding agents and long-context automation",
       "docUrl" : "https://huggingface.co/docs/inference-providers",
-      "effectiveInputPerM" : 0.030240000000000003,
+      "effectiveInputPerM" : 0.11799999999999999,
       "hostCount" : 2,
       "id" : "huggingface/mimo-v2.6-flash-rl",
-      "inputPerM" : 0.14000000000000001,
+      "inputPerM" : 0.34999999999999998,
       "isFree" : false,
       "isLocal" : false,
       "listingCount" : 2,
@@ -64678,14 +64695,14 @@
           "provider" : "vultr"
         },
         {
-          "cacheReadPerM" : 0.0028,
-          "inputPerM" : 0.14000000000000001,
+          "cacheReadPerM" : 0.059999999999999998,
+          "inputPerM" : 0.34999999999999998,
           "outputPerM" : 0.28000000000000003,
           "provider" : "huggingface"
         }
       ],
       "name" : "mimo-v2.6-flash-rl",
-      "netSavingsPercent" : 47,
+      "netSavingsPercent" : 52,
       "outputLimitK" : 131,
       "outputModalities" : [
         "text"
@@ -68257,6 +68274,57 @@
         "vision" : false
       },
       "category" : "free",
+      "contextK" : 100,
+      "description" : "Toolcall-Fast is the same Constrained Decoding Model (CDM) as ScaleDown Toolcall, with input capped at 100k tokens so it responds with lower latency. It is constrained to the tools you...",
+      "docUrl" : "https://kilo.ai",
+      "effectiveInputPerM" : 0,
+      "hostCount" : 3,
+      "id" : "kilo/toolcall-fast-free",
+      "inputPerM" : 0,
+      "isFree" : true,
+      "isLocal" : false,
+      "listingCount" : 3,
+      "listings" : [
+        {
+          "inputPerM" : 0,
+          "outputPerM" : 0,
+          "provider" : "kilo"
+        },
+        {
+          "inputPerM" : 0,
+          "outputPerM" : 0,
+          "provider" : "openrouter"
+        },
+        {
+          "inputPerM" : 0,
+          "outputPerM" : 0,
+          "provider" : "scaledown"
+        }
+      ],
+      "name" : "toolcall-fast:free",
+      "netSavingsPercent" : 0,
+      "outputLimitK" : 90,
+      "outputModalities" : [
+        "text"
+      ],
+      "outputPerM" : 0,
+      "priceKnown" : true,
+      "provider" : "kilo",
+      "providerName" : "kilo",
+      "releaseDate" : "2026-12-15",
+      "stem" : "toolcallfastfree",
+      "structuredOutput" : false,
+      "temperature" : false
+    },
+    {
+      "blendedNetCost" : 0,
+      "capabilities" : {
+        "openWeights" : false,
+        "reasoning" : false,
+        "toolCall" : true,
+        "vision" : false
+      },
+      "category" : "free",
       "contextK" : 1000,
       "description" : "Toolcall is a Constrained Decoding Model (CDM) from ScaleDown. ScaleDown Toolcall is constrained to the tools you supply, so it never generates text or content: it only returns the tool...",
       "docUrl" : "https://kilo.ai",
@@ -70440,12 +70508,12 @@
       "description" : "Live pricing via OpenRouter (moonshotai/kimi-k3:tee)",
       "docUrl" : "https://openrouter.ai/models?q=moonshotai/kimi-k3:tee",
       "effectiveInputPerM" : 0.48203600000000008,
-      "hostCount" : 3,
+      "hostCount" : 5,
       "id" : "kimi/kimi-k3-tee",
       "inputPerM" : 1.8500000000000001,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 3,
+      "listingCount" : 5,
       "listings" : [
         {
           "cacheReadPerM" : 0.140045,
@@ -70457,7 +70525,19 @@
           "cacheReadPerM" : 0.140045,
           "inputPerM" : 1.8500000000000001,
           "outputPerM" : 9.5,
+          "provider" : "kilo"
+        },
+        {
+          "cacheReadPerM" : 0.140045,
+          "inputPerM" : 1.8500000000000001,
+          "outputPerM" : 9.5,
           "provider" : "kimi"
+        },
+        {
+          "cacheReadPerM" : 0.140045,
+          "inputPerM" : 1.8500000000000001,
+          "outputPerM" : 9.5,
+          "provider" : "openrouter"
         },
         {
           "cacheReadPerM" : 0.29354999999999998,
@@ -71106,18 +71186,24 @@
       "description" : "Astorias' uncensored version of Moonshot AI's Kimi K3.1 Pro, tuned to remove unnecessary refusals. It always reasons, with low to max effort, and supports tool calling, structured output and image input. Its behavior and response quality may differ from Kimi K3.1 Pro.",
       "docUrl" : "https://docs.nano-gpt.com",
       "effectiveInputPerM" : 0.72000000000000008,
-      "hostCount" : 1,
+      "hostCount" : 2,
       "id" : "kimi/kimi-k3.1-pro-uncensored",
       "inputPerM" : 2,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 1,
+      "listingCount" : 2,
       "listings" : [
         {
           "cacheReadPerM" : 0.40000000000000002,
           "inputPerM" : 2,
           "outputPerM" : 10,
           "provider" : "nano-gpt"
+        },
+        {
+          "cacheReadPerM" : 0.20000000000000001,
+          "inputPerM" : 2,
+          "outputPerM" : 10,
+          "provider" : "phala"
         }
       ],
       "name" : "Kimi K3.1 Pro Uncensored",
@@ -71621,13 +71707,13 @@
           "cacheReadPerM" : 0.155,
           "inputPerM" : 0.20699999999999999,
           "outputPerM" : 8.0999999999999996,
-          "provider" : "openrouter"
+          "provider" : "~moonshotai"
         },
         {
-          "cacheReadPerM" : 0.155,
-          "inputPerM" : 0.20699999999999999,
-          "outputPerM" : 8.0999999999999996,
-          "provider" : "~moonshotai"
+          "cacheReadPerM" : 0.13500000000000001,
+          "inputPerM" : 1.3500000000000001,
+          "outputPerM" : 6.75,
+          "provider" : "openrouter"
         },
         {
           "cacheReadPerM" : 0.20000000000000001,
@@ -71660,6 +71746,7 @@
       "blendedNetCost" : 2.7365270000000002,
       "cacheReadPerM" : 0.140045,
       "capabilities" : {
+        "openWeights" : false,
         "reasoning" : true,
         "toolCall" : true,
         "vision" : true
@@ -71669,13 +71756,25 @@
       "description" : "Live pricing via OpenRouter (~moonshotai/kimi-latest:tee)",
       "docUrl" : "https://openrouter.ai/models?q=~moonshotai/kimi-latest:tee",
       "effectiveInputPerM" : 0.48203600000000008,
-      "hostCount" : 1,
+      "hostCount" : 3,
       "id" : "kimi/kimi-tee",
       "inputPerM" : 1.8500000000000001,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 1,
+      "listingCount" : 3,
       "listings" : [
+        {
+          "cacheReadPerM" : 0.140045,
+          "inputPerM" : 1.8500000000000001,
+          "outputPerM" : 9.5,
+          "provider" : "kilo"
+        },
+        {
+          "cacheReadPerM" : 0.140045,
+          "inputPerM" : 1.8500000000000001,
+          "outputPerM" : 9.5,
+          "provider" : "openrouter"
+        },
         {
           "cacheReadPerM" : 0.140045,
           "inputPerM" : 1.8500000000000001,
@@ -71685,11 +71784,23 @@
       ],
       "name" : "Kimi Tee",
       "netSavingsPercent" : 27,
+      "outputModalities" : [
+        "text"
+      ],
       "outputPerM" : 9.5,
       "priceKnown" : true,
       "provider" : "kimi",
       "providerName" : "Moonshot Kimi",
-      "stem" : "tee"
+      "reasoningOptions" : [
+        "none",
+        "low",
+        "high",
+        "max"
+      ],
+      "releaseDate" : "2026-04-27",
+      "stem" : "tee",
+      "structuredOutput" : true,
+      "temperature" : true
     },
     {
       "blendedNetCost" : 4.0489999999999995,
@@ -72424,13 +72535,18 @@
       "description" : "Free tier via OpenRouter (liquid/lfm-3-1.7b:free)",
       "docUrl" : "https://openrouter.ai/models?q=liquid/lfm-3-1.7b:free",
       "effectiveInputPerM" : 0,
-      "hostCount" : 2,
+      "hostCount" : 3,
       "id" : "liquid/lfm-3-1.7b-free",
       "inputPerM" : 0,
       "isFree" : true,
       "isLocal" : false,
-      "listingCount" : 2,
+      "listingCount" : 3,
       "listings" : [
+        {
+          "inputPerM" : 0,
+          "outputPerM" : 0,
+          "provider" : "kilo"
+        },
         {
           "inputPerM" : 0,
           "outputPerM" : 0,
@@ -79025,12 +79141,12 @@
       "description" : "MiniMax flagship natively multimodal model for long-horizon coding and agentic tasks",
       "docUrl" : "https://platform.minimax.io/docs/guides/quickstart",
       "effectiveInputPerM" : 0.20000000000000004,
-      "hostCount" : 23,
+      "hostCount" : 24,
       "id" : "minimax/minimax-m4",
       "inputPerM" : 0.80000000000000004,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 23,
+      "listingCount" : 24,
       "listings" : [
         {
           "cacheReadPerM" : 0.037499999999999999,
@@ -79060,6 +79176,12 @@
           "cacheReadPerM" : 0.050000000000000003,
           "inputPerM" : 0.80000000000000004,
           "outputPerM" : 3.1000000000000001,
+          "provider" : "abacus"
+        },
+        {
+          "cacheReadPerM" : 0.050000000000000003,
+          "inputPerM" : 0.80000000000000004,
+          "outputPerM" : 3.1000000000000001,
           "provider" : "concentrate"
         },
         {
@@ -79073,12 +79195,6 @@
           "inputPerM" : 0.80000000000000004,
           "outputPerM" : 3.1000000000000001,
           "provider" : "edenai"
-        },
-        {
-          "cacheReadPerM" : 0.050000000000000003,
-          "inputPerM" : 0.80000000000000004,
-          "outputPerM" : 3.1000000000000001,
-          "provider" : "fireworks-ai"
         }
       ],
       "name" : "MiniMax M4",
@@ -80291,12 +80407,12 @@
       "description" : "Mistral's 422B-parameter (24B active) multimodal MoE reasoning model for agentic and coding work",
       "docUrl" : "https://docs.mistral.ai/getting-started/models/",
       "effectiveInputPerM" : 0.062000000000000006,
-      "hostCount" : 7,
+      "hostCount" : 8,
       "id" : "mistral/mistral-5-flash",
       "inputPerM" : 0.20999999999999999,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 7,
+      "listingCount" : 8,
       "listings" : [
         {
           "cacheReadPerM" : 0.01,
@@ -80309,6 +80425,12 @@
           "inputPerM" : 0.084000000000000005,
           "outputPerM" : 0.23999999999999999,
           "provider" : "openrouter"
+        },
+        {
+          "cacheReadPerM" : 0.025000000000000001,
+          "inputPerM" : 0.20999999999999999,
+          "outputPerM" : 0.59999999999999998,
+          "provider" : "abacus"
         },
         {
           "cacheReadPerM" : 0.025000000000000001,
@@ -80380,12 +80502,12 @@
       "description" : "Mistral's compact 95B-parameter (7B active) multimodal MoE reasoning model that runs on a single GPU",
       "docUrl" : "https://docs.mistral.ai/getting-started/models/",
       "effectiveInputPerM" : 0.031000000000000003,
-      "hostCount" : 7,
+      "hostCount" : 9,
       "id" : "mistral/mistral-5-nano",
       "inputPerM" : 0.105,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 7,
+      "listingCount" : 9,
       "listings" : [
         {
           "cacheReadPerM" : 0.0050000000000000001,
@@ -80398,6 +80520,12 @@
           "inputPerM" : 0.042000000000000003,
           "outputPerM" : 0.12,
           "provider" : "openrouter"
+        },
+        {
+          "cacheReadPerM" : 0.012500000000000001,
+          "inputPerM" : 0.105,
+          "outputPerM" : 0.29999999999999999,
+          "provider" : "abacus"
         },
         {
           "cacheReadPerM" : 0.012500000000000001,
@@ -80427,7 +80555,7 @@
           "cacheReadPerM" : 0.012500000000000001,
           "inputPerM" : 0.105,
           "outputPerM" : 0.29999999999999999,
-          "provider" : "vercel"
+          "provider" : "nano-gpt"
         }
       ],
       "name" : "Mistral 5 Nano",
@@ -84871,8 +84999,8 @@
       "temperature" : true
     },
     {
-      "blendedNetCost" : 1.2645,
-      "cacheReadPerM" : 0.17000000000000001,
+      "blendedNetCost" : 1.7575000000000001,
+      "cacheReadPerM" : 0.29999999999999999,
       "canonicalModelId" : "thinkingmachines/inkling",
       "capabilities" : {
         "openWeights" : true,
@@ -84881,32 +85009,32 @@
         "vision" : true
       },
       "category" : "unrated",
-      "contextK" : 1040,
+      "contextK" : 1048,
       "description" : "Multimodal MoE reasoning model (975B total, 41B active) for text, image, and audio",
       "docUrl" : "https://docs.nano-gpt.com",
-      "effectiveInputPerM" : 0.33600000000000002,
+      "effectiveInputPerM" : 0.51000000000000001,
       "hostCount" : 1,
       "id" : "nano-gpt/inkling-thinking",
-      "inputPerM" : 1,
+      "inputPerM" : 1.3500000000000001,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2026-04",
       "listingCount" : 1,
       "listings" : [
         {
-          "cacheReadPerM" : 0.17000000000000001,
-          "inputPerM" : 1,
-          "outputPerM" : 4.0499999999999998,
+          "cacheReadPerM" : 0.29999999999999999,
+          "inputPerM" : 1.3500000000000001,
+          "outputPerM" : 5.5,
           "provider" : "nano-gpt"
         }
       ],
       "name" : "inkling:thinking",
-      "netSavingsPercent" : 28,
+      "netSavingsPercent" : 26,
       "outputLimitK" : 32,
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 4.0499999999999998,
+      "outputPerM" : 5.5,
       "priceKnown" : true,
       "provider" : "nano-gpt",
       "providerName" : "nano-gpt",
@@ -101598,7 +101726,7 @@
         "vision" : true
       },
       "category" : "unrated",
-      "contextK" : 128,
+      "contextK" : 272,
       "description" : "Image model for prompt-driven generation, editing, and visual design workflows",
       "docUrl" : "https://platform.openai.com/docs/models",
       "effectiveInputPerM" : 2,
@@ -102125,7 +102253,8 @@
         "source" : "SWE-bench Verified (2025-08-07)",
         "swe" : 26
       },
-      "blendedNetCost" : 0.1575,
+      "blendedNetCost" : 0.059150000000000008,
+      "cacheReadPerM" : 0.018499999999999999,
       "canonicalModelId" : "openai/gpt-oss-120b",
       "capabilities" : {
         "openWeights" : true,
@@ -102137,10 +102266,10 @@
       "contextK" : 131,
       "description" : "Live pricing via OpenRouter (openai/gpt-oss-120b)",
       "docUrl" : "https://openrouter.ai/models?q=openai/gpt-oss-120b",
-      "effectiveInputPerM" : 0.089999999999999997,
+      "effectiveInputPerM" : 0.022200000000000001,
       "hostCount" : 85,
       "id" : "openai/gpt-oss-120b",
-      "inputPerM" : 0.089999999999999997,
+      "inputPerM" : 0.036999999999999998,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2024-06",
@@ -102195,11 +102324,11 @@
         }
       ],
       "name" : "GPT Oss 120B",
-      "netSavingsPercent" : 0,
+      "netSavingsPercent" : 16,
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 0.35999999999999999,
+      "outputPerM" : 0.17000000000000001,
       "perfScore" : 26,
       "priceFrom" : 0.029100000000000001,
       "priceFromOutputPerM" : 0.16489999999999999,
@@ -106271,52 +106400,6 @@
       "temperature" : false
     },
     {
-      "blendedNetCost" : 0,
-      "capabilities" : {
-        "openWeights" : false,
-        "reasoning" : false,
-        "toolCall" : true,
-        "vision" : false
-      },
-      "category" : "free",
-      "contextK" : 100,
-      "description" : "Efficient model for low-latency assistance, extraction, and routine automation",
-      "docUrl" : "https://openrouter.ai/models",
-      "effectiveInputPerM" : 0,
-      "hostCount" : 2,
-      "id" : "openrouter/toolcall-fast-free",
-      "inputPerM" : 0,
-      "isFree" : true,
-      "isLocal" : false,
-      "listingCount" : 2,
-      "listings" : [
-        {
-          "inputPerM" : 0,
-          "outputPerM" : 0,
-          "provider" : "openrouter"
-        },
-        {
-          "inputPerM" : 0,
-          "outputPerM" : 0,
-          "provider" : "scaledown"
-        }
-      ],
-      "name" : "toolcall-fast:free",
-      "netSavingsPercent" : 0,
-      "outputLimitK" : 90,
-      "outputModalities" : [
-        "text"
-      ],
-      "outputPerM" : 0,
-      "priceKnown" : true,
-      "provider" : "openrouter",
-      "providerName" : "openrouter",
-      "releaseDate" : "2026-12-15",
-      "stem" : "toolcallfastfree",
-      "structuredOutput" : false,
-      "temperature" : false
-    },
-    {
       "capabilities" : {
         "openWeights" : false,
         "reasoning" : true,
@@ -107099,6 +107182,137 @@
       "releaseDate" : "2024-01-01",
       "status" : "deprecated",
       "stem" : "sonarreasoningpro",
+      "temperature" : true
+    },
+    {
+      "blendedNetCost" : 0.018000000000000002,
+      "cacheReadPerM" : 0.01,
+      "canonicalModelId" : "ath-maas/ovisocr3",
+      "capabilities" : {
+        "openWeights" : true,
+        "reasoning" : false,
+        "toolCall" : false,
+        "vision" : true
+      },
+      "category" : "unrated",
+      "contextK" : 8,
+      "description" : "Compact 0.8B multimodal model for document parsing, general OCR, key information extraction and figure captioning",
+      "docUrl" : "https://docs.phala.com/phala-cloud/confidential-ai/confidential-model/confidential-ai-api",
+      "effectiveInputPerM" : 0.014,
+      "hostCount" : 1,
+      "id" : "phala/ovisocr3",
+      "inputPerM" : 0.029999999999999999,
+      "isFree" : false,
+      "isLocal" : false,
+      "listingCount" : 1,
+      "listings" : [
+        {
+          "cacheReadPerM" : 0.01,
+          "inputPerM" : 0.029999999999999999,
+          "outputPerM" : 0.029999999999999999,
+          "provider" : "phala"
+        }
+      ],
+      "name" : "ovisocr3",
+      "netSavingsPercent" : 40,
+      "outputLimitK" : 8,
+      "outputModalities" : [
+        "text"
+      ],
+      "outputPerM" : 0.029999999999999999,
+      "priceKnown" : true,
+      "provider" : "phala",
+      "providerName" : "phala",
+      "releaseDate" : "2026-10-21",
+      "stem" : "ovisocr3",
+      "structuredOutput" : true,
+      "temperature" : true
+    },
+    {
+      "blendedNetCost" : 0.014000000000000002,
+      "cacheReadPerM" : 0.01,
+      "canonicalModelId" : "paddlepaddle/paddleocr-vl-1.6",
+      "capabilities" : {
+        "openWeights" : true,
+        "reasoning" : false,
+        "toolCall" : false,
+        "vision" : true
+      },
+      "category" : "unrated",
+      "contextK" : 8,
+      "description" : "Compact 0.9B vision-language model for document parsing: text, tables, formulas, charts and seals",
+      "docUrl" : "https://docs.phala.com/phala-cloud/confidential-ai/confidential-model/confidential-ai-api",
+      "effectiveInputPerM" : 0.012,
+      "hostCount" : 1,
+      "id" : "phala/paddleocr-vl-1.6",
+      "inputPerM" : 0.02,
+      "isFree" : false,
+      "isLocal" : false,
+      "listingCount" : 1,
+      "listings" : [
+        {
+          "cacheReadPerM" : 0.01,
+          "inputPerM" : 0.02,
+          "outputPerM" : 0.02,
+          "provider" : "phala"
+        }
+      ],
+      "name" : "paddleocr-vl-1.6",
+      "netSavingsPercent" : 30,
+      "outputLimitK" : 8,
+      "outputModalities" : [
+        "text"
+      ],
+      "outputPerM" : 0.02,
+      "priceKnown" : true,
+      "provider" : "phala",
+      "providerName" : "phala",
+      "releaseDate" : "2026-05-28",
+      "stem" : "paddleocrvl16",
+      "temperature" : true
+    },
+    {
+      "blendedNetCost" : 0.018000000000000002,
+      "cacheReadPerM" : 0.01,
+      "canonicalModelId" : "xiaomi/xiaomi-ocr-0",
+      "capabilities" : {
+        "openWeights" : true,
+        "reasoning" : false,
+        "toolCall" : false,
+        "vision" : true
+      },
+      "category" : "unrated",
+      "contextK" : 8,
+      "description" : "Compact 0.8B vision-language model for document parsing, OCR-centric VQA and key information extraction",
+      "docUrl" : "https://docs.phala.com/phala-cloud/confidential-ai/confidential-model/confidential-ai-api",
+      "effectiveInputPerM" : 0.014,
+      "hostCount" : 1,
+      "id" : "phala/xiaomi-ocr-0",
+      "inputPerM" : 0.029999999999999999,
+      "isFree" : false,
+      "isLocal" : false,
+      "listingCount" : 1,
+      "listings" : [
+        {
+          "cacheReadPerM" : 0.01,
+          "inputPerM" : 0.029999999999999999,
+          "outputPerM" : 0.029999999999999999,
+          "provider" : "phala"
+        }
+      ],
+      "name" : "xiaomi-ocr-0",
+      "netSavingsPercent" : 40,
+      "outputLimitK" : 8,
+      "outputModalities" : [
+        "text"
+      ],
+      "outputPerM" : 0.029999999999999999,
+      "priceKnown" : true,
+      "provider" : "phala",
+      "providerName" : "phala",
+      "releaseDate" : "2026-09-30",
+      "stem" : "ocr0",
+      "structuredOutput" : true,
       "temperature" : true
     },
     {
@@ -108405,6 +108619,72 @@
       "stem" : "nemotron35supervlnvfp4",
       "structuredOutput" : true,
       "temperature" : true
+    },
+    {
+      "blendedNetCost" : 0.12100000000000001,
+      "cacheReadPerM" : 0.01,
+      "capabilities" : {
+        "reasoning" : true,
+        "toolCall" : true
+      },
+      "category" : "unrated",
+      "contextK" : 1048,
+      "description" : "Live pricing via OpenRouter (prime-intellect/intellect-4)",
+      "docUrl" : "https://openrouter.ai/models?q=prime-intellect/intellect-4",
+      "effectiveInputPerM" : 0.028000000000000004,
+      "hostCount" : 1,
+      "id" : "prime-intellect/intellect-4",
+      "inputPerM" : 0.10000000000000001,
+      "isFree" : false,
+      "isLocal" : false,
+      "listingCount" : 1,
+      "listings" : [
+        {
+          "cacheReadPerM" : 0.01,
+          "inputPerM" : 0.10000000000000001,
+          "outputPerM" : 0.40000000000000002,
+          "provider" : "prime-intellect"
+        }
+      ],
+      "name" : "intellect-4",
+      "netSavingsPercent" : 31,
+      "outputPerM" : 0.40000000000000002,
+      "priceKnown" : true,
+      "provider" : "prime-intellect",
+      "providerName" : "prime-intellect",
+      "stem" : "intellect4"
+    },
+    {
+      "blendedNetCost" : 0,
+      "capabilities" : {
+        "reasoning" : true,
+        "toolCall" : true
+      },
+      "category" : "free",
+      "contextK" : 1048,
+      "description" : "Free tier via OpenRouter (prime-intellect/intellect-4:free)",
+      "docUrl" : "https://openrouter.ai/models?q=prime-intellect/intellect-4:free",
+      "effectiveInputPerM" : 0,
+      "hostCount" : 1,
+      "id" : "prime-intellect/intellect-4-free",
+      "inputPerM" : 0,
+      "isFree" : true,
+      "isLocal" : false,
+      "listingCount" : 1,
+      "listings" : [
+        {
+          "inputPerM" : 0,
+          "outputPerM" : 0,
+          "provider" : "prime-intellect"
+        }
+      ],
+      "name" : "intellect-4-free",
+      "netSavingsPercent" : 0,
+      "outputPerM" : 0,
+      "priceKnown" : true,
+      "provider" : "prime-intellect",
+      "providerName" : "prime-intellect",
+      "stem" : "intellect4free"
     },
     {
       "blendedNetCost" : 0.33100000000000002,
@@ -121524,7 +121804,7 @@
       "billing" : "monthly",
       "docUrl" : "https://docs.github.com/en/copilot/get-started/plans",
       "id" : "github-copilot",
-      "modelCount" : 31,
+      "modelCount" : 30,
       "name" : "GitHub Copilot",
       "providers" : [
         "github-copilot"
@@ -121908,18 +122188,18 @@
     },
     {
       "id" : "google",
-      "models" : 199,
+      "models" : 198,
       "name" : "Google"
+    },
+    {
+      "id" : "glm",
+      "models" : 152,
+      "name" : "Zhipu AI"
     },
     {
       "id" : "anthropic",
       "models" : 151,
       "name" : "Anthropic"
-    },
-    {
-      "id" : "glm",
-      "models" : 151,
-      "name" : "Zhipu AI"
     },
     {
       "id" : "deepseek",
@@ -121958,12 +122238,12 @@
     },
     {
       "id" : "amazon",
-      "models" : 41,
+      "models" : 42,
       "name" : "Amazon Web Services"
     },
     {
       "id" : "kilo",
-      "models" : 37,
+      "models" : 38,
       "name" : "kilo"
     },
     {
@@ -122122,11 +122402,6 @@
       "name" : "nebius"
     },
     {
-      "id" : "openrouter",
-      "models" : 6,
-      "name" : "openrouter"
-    },
-    {
       "id" : "sakana",
       "models" : 6,
       "name" : "sakana"
@@ -122165,6 +122440,11 @@
       "id" : "llmtr",
       "models" : 5,
       "name" : "llmtr"
+    },
+    {
+      "id" : "openrouter",
+      "models" : 5,
+      "name" : "openrouter"
     },
     {
       "id" : "requesty",
@@ -122267,11 +122547,6 @@
       "name" : "evroc"
     },
     {
-      "id" : "github-copilot",
-      "models" : 3,
-      "name" : "github-copilot"
-    },
-    {
       "id" : "hyper",
       "models" : 3,
       "name" : "hyper"
@@ -122305,6 +122580,11 @@
       "id" : "ovhcloud",
       "models" : 3,
       "name" : "ovhcloud"
+    },
+    {
+      "id" : "phala",
+      "models" : 3,
+      "name" : "phala"
     },
     {
       "id" : "siliconflow-cn",
@@ -122377,6 +122657,11 @@
       "name" : "deepinfra"
     },
     {
+      "id" : "github-copilot",
+      "models" : 2,
+      "name" : "github-copilot"
+    },
+    {
       "id" : "huawei-maas",
       "models" : 2,
       "name" : "huawei-maas"
@@ -122420,6 +122705,11 @@
       "id" : "primalabs",
       "models" : 2,
       "name" : "primalabs"
+    },
+    {
+      "id" : "prime-intellect",
+      "models" : 2,
+      "name" : "prime-intellect"
     },
     {
       "id" : "rayline",
