@@ -1,12 +1,12 @@
 {
   "build" : {
-    "builtAt" : "2026-12-20T05:02:16Z",
-    "commit" : "3e1829b",
+    "builtAt" : "2026-12-20T12:16:32Z",
+    "commit" : "4a538fe",
     "version" : "0.5.5"
   },
-  "catalogCount" : 10725,
+  "catalogCount" : 10735,
   "count" : 2291,
-  "generatedAt" : 1797742940,
+  "generatedAt" : 1797768996,
   "models" : [
     {
       "blendedNetCost" : 0.39324999999999999,
@@ -544,19 +544,25 @@
       "description" : "DeepSeek-V4.1-Flash-1214 model abliterated and finetuned for cyber, ML red teaming, and agent testing",
       "docUrl" : "https://docs.abliteration.ai/models",
       "effectiveInputPerM" : 0.28000000000000003,
-      "hostCount" : 1,
+      "hostCount" : 2,
       "id" : "abliteration-ai/abliterated-model-large-flash-v2",
       "inputPerM" : 1,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2025-05",
-      "listingCount" : 1,
+      "listingCount" : 2,
       "listings" : [
         {
           "cacheReadPerM" : 0.10000000000000001,
           "inputPerM" : 1,
           "outputPerM" : 2,
           "provider" : "abliteration-ai"
+        },
+        {
+          "cacheReadPerM" : 0.10000000000000001,
+          "inputPerM" : 1,
+          "outputPerM" : 2,
+          "provider" : "nano-gpt"
         }
       ],
       "name" : "abliterated-model-large-flash-v2",
@@ -10287,13 +10293,7 @@
           "cacheReadPerM" : 0.053999999999999999,
           "inputPerM" : 0.059999999999999998,
           "outputPerM" : 0.087999999999999995,
-          "provider" : "huggingface"
-        },
-        {
-          "cacheReadPerM" : 0.053999999999999999,
-          "inputPerM" : 0.059999999999999998,
-          "outputPerM" : 0.087999999999999995,
-          "provider" : "kilo"
+          "provider" : "openrouter"
         },
         {
           "inputPerM" : 0.074723999999999999,
@@ -10310,7 +10310,13 @@
           "cacheReadPerM" : 0.076499999999999999,
           "inputPerM" : 0.085000000000000006,
           "outputPerM" : 0.125,
-          "provider" : "openrouter"
+          "provider" : "huggingface"
+        },
+        {
+          "cacheReadPerM" : 0.076499999999999999,
+          "inputPerM" : 0.085000000000000006,
+          "outputPerM" : 0.125,
+          "provider" : "kilo"
         },
         {
           "cacheReadPerM" : 0.044999999999999998,
@@ -10338,7 +10344,7 @@
       "outputPerM" : 0.125,
       "priceFrom" : 0.059999999999999998,
       "priceFromOutputPerM" : 0.087999999999999995,
-      "priceFromProvider" : "huggingface",
+      "priceFromProvider" : "openrouter",
       "priceKnown" : true,
       "provider" : "alibaba",
       "providerName" : "Alibaba Cloud",
@@ -15877,8 +15883,8 @@
       "temperature" : true
     },
     {
-      "blendedNetCost" : 0.71744399999999997,
-      "cacheReadPerM" : 0.025739999999999999,
+      "blendedNetCost" : 0.91800000000000004,
+      "cacheReadPerM" : 0.029999999999999999,
       "canonicalModelId" : "amazon/ergo-1.0",
       "capabilities" : {
         "openWeights" : true,
@@ -15890,10 +15896,10 @@
       "contextK" : 1048,
       "description" : "Live pricing via OpenRouter (amazon/ergo-1.0)",
       "docUrl" : "https://openrouter.ai/models?q=amazon/ergo-1.0",
-      "effectiveInputPerM" : 0.17659200000000003,
+      "effectiveInputPerM" : 0.224,
       "hostCount" : 23,
       "id" : "amazon/ergo-1.0",
-      "inputPerM" : 0.78000000000000003,
+      "inputPerM" : 1,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2026-05",
@@ -15921,12 +15927,6 @@
           "cacheReadPerM" : 0.025739999999999999,
           "inputPerM" : 0.78000000000000003,
           "outputPerM" : 2.3399999999999999,
-          "provider" : "amazon"
-        },
-        {
-          "cacheReadPerM" : 0.025739999999999999,
-          "inputPerM" : 0.78000000000000003,
-          "outputPerM" : 2.3399999999999999,
           "provider" : "openrouter"
         },
         {
@@ -15946,6 +15946,12 @@
           "inputPerM" : 1,
           "outputPerM" : 3,
           "provider" : "amazon-bedrock"
+        },
+        {
+          "cacheReadPerM" : 0.029999999999999999,
+          "inputPerM" : 1,
+          "outputPerM" : 3,
+          "provider" : "amazon"
         }
       ],
       "name" : "Ergo 1.0",
@@ -15953,7 +15959,7 @@
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 2.3399999999999999,
+      "outputPerM" : 3,
       "priceFrom" : 0.65000000000000002,
       "priceFromOutputPerM" : 1.95,
       "priceFromProvider" : "engy",
@@ -37345,9 +37351,9 @@
         "vision" : true
       },
       "category" : "unrated",
-      "contextK" : 1048,
-      "description" : "December 14 update of DeepSeek V4.1 Flash with improved long-horizon agentic tasks, computer use, and project building",
-      "docUrl" : "https://docs.nano-gpt.com",
+      "contextK" : 1000,
+      "description" : "DeepSeek V4.1 Flash live pricing (off-peak $0.15/$0.6 per 1M; peak 2x)",
+      "docUrl" : "https://api-docs.deepseek.com/quick_start/pricing",
       "effectiveInputPerM" : 0.032399999999999998,
       "hostCount" : 2,
       "id" : "deepseek/deepseek-v4.1-flash-1214-thinking",
@@ -48005,14 +48011,14 @@
       "category" : "unrated",
       "contextK" : 1000,
       "description" : "Flagship GLM model for long-horizon coding, agents, and complex project delivery",
-      "docUrl" : "https://opencode.ai/v2/docs/console/models/",
+      "docUrl" : "https://opencode.ai/v2/docs/console/go/",
       "effectiveInputPerM" : 0.97599999999999998,
-      "hostCount" : 9,
+      "hostCount" : 10,
       "id" : "glm/glm-5.3-fast",
       "inputPerM" : 2.7999999999999998,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 9,
+      "listingCount" : 10,
       "listings" : [
         {
           "cacheReadPerM" : 0.26000000000000001,
@@ -48085,7 +48091,7 @@
         "high",
         "max"
       ],
-      "releaseDate" : "2026-12-19",
+      "releaseDate" : "2026-12-20",
       "stem" : "53fast",
       "structuredOutput" : true,
       "temperature" : true
@@ -49005,6 +49011,12 @@
       "listingCount" : 5,
       "listings" : [
         {
+          "cacheReadPerM" : 0.031350000000000003,
+          "inputPerM" : 0.15679999999999999,
+          "outputPerM" : 0.52249999999999996,
+          "provider" : "nano-gpt"
+        },
+        {
           "cacheReadPerM" : 0.033000000000000002,
           "inputPerM" : 0.16500000000000001,
           "outputPerM" : 0.55000000000000004,
@@ -49027,12 +49039,6 @@
           "inputPerM" : 0.20000000000000001,
           "outputPerM" : 0.65000000000000002,
           "provider" : "nokeep"
-        },
-        {
-          "cacheReadPerM" : 0.070000000000000007,
-          "inputPerM" : 0.20000000000000001,
-          "outputPerM" : 0.80000000000000004,
-          "provider" : "nano-gpt"
         }
       ],
       "name" : "GLM 5.3 Flash Uncensored",
@@ -49042,9 +49048,9 @@
         "text"
       ],
       "outputPerM" : 0.5,
-      "priceFrom" : 0.16500000000000001,
-      "priceFromOutputPerM" : 0.55000000000000004,
-      "priceFromProvider" : "venice",
+      "priceFrom" : 0.15679999999999999,
+      "priceFromOutputPerM" : 0.52249999999999996,
+      "priceFromProvider" : "nano-gpt",
       "priceKnown" : true,
       "provider" : "glm",
       "providerName" : "Zhipu AI",
@@ -64257,12 +64263,12 @@
       "description" : "A next-generation multimodal productivity model with significantly enhanced Agent and complex task execution capabilities.",
       "docUrl" : "https://huggingface.co/docs/inference-providers",
       "effectiveInputPerM" : 0.20040000000000002,
-      "hostCount" : 26,
+      "hostCount" : 27,
       "id" : "huggingface/hy4",
       "inputPerM" : 0.83399999999999996,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 24,
+      "listingCount" : 25,
       "listings" : [
         {
           "cacheReadPerM" : 0.033300000000000003,
@@ -69969,7 +69975,8 @@
         "source" : "SWE-bench Verified (2026-02-17)",
         "swe" : 70.799999999999997
       },
-      "blendedNetCost" : 1.2,
+      "blendedNetCost" : 0.79000000000000004,
+      "cacheReadPerM" : 0.14999999999999999,
       "canonicalModelId" : "moonshotai/kimi-k2.5",
       "capabilities" : {
         "openWeights" : true,
@@ -69981,10 +69988,10 @@
       "contextK" : 262,
       "description" : "Live pricing via OpenRouter (moonshotai/kimi-k2.5)",
       "docUrl" : "https://openrouter.ai/models?q=moonshotai/kimi-k2.5",
-      "effectiveInputPerM" : 0.59999999999999998,
+      "effectiveInputPerM" : 0.22,
       "hostCount" : 36,
       "id" : "kimi/kimi-k2.5",
-      "inputPerM" : 0.59999999999999998,
+      "inputPerM" : 0.5,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2025-01",
@@ -70015,6 +70022,12 @@
           "provider" : "siliconflow"
         },
         {
+          "cacheReadPerM" : 0.14999999999999999,
+          "inputPerM" : 0.5,
+          "outputPerM" : 2.5,
+          "provider" : "kimi"
+        },
+        {
           "cacheReadPerM" : 0.125,
           "inputPerM" : 0.5,
           "outputPerM" : 2.7999999999999998,
@@ -70031,20 +70044,14 @@
           "inputPerM" : 0.54400000000000004,
           "outputPerM" : 2.847,
           "provider" : "zenifra"
-        },
-        {
-          "cacheReadPerM" : 0.16,
-          "inputPerM" : 0.55700000000000005,
-          "outputPerM" : 2.8319999999999999,
-          "provider" : "nano-gpt"
         }
       ],
       "name" : "Kimi K2.5",
-      "netSavingsPercent" : 0,
+      "netSavingsPercent" : 21,
       "outputModalities" : [
         "text"
       ],
-      "outputPerM" : 3,
+      "outputPerM" : 2.5,
       "perfScore" : 70.799999999999997,
       "plan" : "opencode-zen",
       "plans" : [
@@ -71628,18 +71635,24 @@
       "description" : "Multimodal Kimi model with a 1M-token context window and always-on reasoning, for coding, 3D creation and financial research",
       "docUrl" : "https://docs.databricks.com/aws/en/machine-learning/foundation-models/",
       "effectiveInputPerM" : 1.1200000000000001,
-      "hostCount" : 2,
+      "hostCount" : 3,
       "id" : "kimi/kimi-k3.1-pro-fast",
       "inputPerM" : 4,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 2,
+      "listingCount" : 3,
       "listings" : [
         {
           "cacheReadPerM" : 0.40000000000000002,
           "inputPerM" : 4,
           "outputPerM" : 20,
           "provider" : "databricks"
+        },
+        {
+          "cacheReadPerM" : 0.40000000000000002,
+          "inputPerM" : 4,
+          "outputPerM" : 20,
+          "provider" : "opencode-go"
         },
         {
           "cacheReadPerM" : 0.40000000000000002,
@@ -77171,19 +77184,31 @@
       "description" : "Live pricing via OpenRouter (meta/muse-glimmer-1.5)",
       "docUrl" : "https://openrouter.ai/models?q=meta/muse-glimmer-1.5",
       "effectiveInputPerM" : 0.091999999999999998,
-      "hostCount" : 5,
+      "hostCount" : 7,
       "id" : "meta/muse-glimmer-1.5",
       "inputPerM" : 0.29999999999999999,
       "isFree" : false,
       "isLocal" : false,
       "knowledgeCutoff" : "2026-02-28",
-      "listingCount" : 5,
+      "listingCount" : 7,
       "listings" : [
         {
           "cacheReadPerM" : 0.040000000000000001,
           "inputPerM" : 0.29999999999999999,
           "outputPerM" : 1.2,
           "provider" : "kilo"
+        },
+        {
+          "cacheReadPerM" : 0.040000000000000001,
+          "inputPerM" : 0.29999999999999999,
+          "outputPerM" : 1.2,
+          "provider" : "llmgateway-providers"
+        },
+        {
+          "cacheReadPerM" : 0.040000000000000001,
+          "inputPerM" : 0.29999999999999999,
+          "outputPerM" : 1.2,
+          "provider" : "llmgateway"
         },
         {
           "cacheReadPerM" : 0.040000000000000001,
@@ -79385,12 +79410,12 @@
       "description" : "Frontier multimodal coding model with 1M context window and tunable thinking depth",
       "docUrl" : "https://platform.minimax.io/docs/guides/quickstart",
       "effectiveInputPerM" : 0.041999999999999996,
-      "hostCount" : 55,
+      "hostCount" : 56,
       "id" : "minimax/minimax-m3.1-flash",
       "inputPerM" : 0.14999999999999999,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 48,
+      "listingCount" : 49,
       "listings" : [
         {
           "cacheReadPerM" : 0.002,
@@ -79701,7 +79726,7 @@
       "description" : "MiniMax flagship natively multimodal model for long-horizon coding and agentic tasks",
       "docUrl" : "https://platform.minimax.io/docs/guides/quickstart",
       "effectiveInputPerM" : 0.20000000000000004,
-      "hostCount" : 26,
+      "hostCount" : 27,
       "id" : "minimax/minimax-m4",
       "inputPerM" : 0.80000000000000004,
       "isFree" : false,
@@ -88148,12 +88173,12 @@
       "description" : "NVIDIA vision-language reasoning model for coding, visual understanding, and agentic tool use",
       "docUrl" : "https://docs.tokenfactory.nebius.com/",
       "effectiveInputPerM" : 0.108,
-      "hostCount" : 18,
+      "hostCount" : 19,
       "id" : "nebius/nemotron-3.5-super-vl",
       "inputPerM" : 0.29999999999999999,
       "isFree" : false,
       "isLocal" : false,
-      "listingCount" : 17,
+      "listingCount" : 18,
       "listings" : [
         {
           "cacheReadPerM" : 0.080000000000000002,
@@ -88211,6 +88236,10 @@
         "text"
       ],
       "outputPerM" : 0.90000000000000002,
+      "plan" : "opencode-zen",
+      "plans" : [
+        "opencode-zen"
+      ],
       "priceFrom" : 0.10000000000000001,
       "priceFromOutputPerM" : 0.40000000000000002,
       "priceFromProvider" : "crusoe",
@@ -101486,7 +101515,7 @@
       "description" : "OpenAI's flagship reasoning model for complex coding, visual design, research and professional work, with native audio understanding.",
       "docUrl" : "https://platform.openai.com/docs/models",
       "effectiveInputPerM" : 1.9200000000000002,
-      "hostCount" : 29,
+      "hostCount" : 30,
       "id" : "openai/gpt-6.3-astra",
       "inputPerM" : 8,
       "isFree" : false,
@@ -102657,7 +102686,7 @@
         "vision" : true
       },
       "category" : "unrated",
-      "contextK" : 272,
+      "contextK" : 128,
       "description" : "Image model for prompt-driven generation, editing, and visual design workflows",
       "docUrl" : "https://platform.openai.com/docs/models",
       "effectiveInputPerM" : 2,
@@ -122957,7 +122986,7 @@
       "billing" : "pay-as-you-go (auto-reload $20 below $5) & monthly team limits",
       "docUrl" : "https://opencode.ai/docs/zen",
       "id" : "opencode-zen",
-      "modelCount" : 167,
+      "modelCount" : 168,
       "name" : "OpenCode Zen",
       "providers" : [
         "opencode",
