@@ -135,7 +135,7 @@ for mode, selector in [('light', '[data-th-system] {'), ('dark', '[data-th-syste
         ratios.append(dict(role=mode + ' ' + role, foreground=fg, background=bg, ratio=round(ratio, 2)))
 themes['reducedMotion'] = variables(text.split('@media (prefers-reduced-motion: reduce)')[1])
 tokens.write_text(text)
-version = '1.3.0'
+version = '1.3.1'
 export = dict(name='Token Horizon', version=version, units='CSS values', source='tokens.css', themes=themes)
 (kit / 'tokens.json').write_text(json.dumps(export, indent=2) + '\n')
 (kit / 'contrast.json').write_text(json.dumps(ratios, indent=2) + '\n')
@@ -149,7 +149,7 @@ if publish:
         raise ValueError(f'Review untracked files and symlinks before publishing: {sorted(extra)}')
 
 manifest = json.loads((kit / 'manifest.json').read_text())
-manifest.update(name='Token Horizon', version=version, updatedAt='2026-12-12')
+manifest.update(name='Token Horizon', version=version, updatedAt='2026-12-22')
 manifest['editorial'] = {'source': 'docs/assets/blog', 'files': sorted(p.name for p in blog.glob('*.webp'))}
 manifest['vectors']['icons'] = len(svg_files)
 manifest['vectors']['authorship'] = 'Original SVGs except the MCP mark. See assets/icons/README.md.'

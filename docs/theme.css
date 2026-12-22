@@ -249,31 +249,6 @@ html[data-theme] body .ui-update-notice span { color: var(--th-muted); }
 html[data-theme] body .ui-update-notice button { background: var(--th-accent); color: var(--th-accent-ink); border-color: var(--th-accent); }
 html[data-theme] body .ui-update-notice .ui-update-dismiss { background: transparent; color: var(--th-muted); }
 
-/* Workspace's measured charts and statistics use the same semantic palette. */
-html[data-theme] body .th-workspace { --tw-ink: var(--th-text); --tw-muted: var(--th-muted); --tw-rule: var(--th-rule); --tw-green: var(--th-accent); color: var(--th-text); }
-html[data-theme] body[data-surface="dashboard"] .topbar { background: var(--th-bg); color: var(--th-text); border-color: var(--th-rule); }
-html[data-theme] body :is(.tw-summary, .tw-panel, .tw-skeleton-summary, .tw-profile select, .tw-sort select, .tw-button) { background: var(--th-surface); color: var(--th-text); border-color: var(--th-rule); }
-html[data-theme] body :is(.tw-period, .tw-token-classes, .tw-search, .tw-visibility, .tw-handle-form input, .tw-table th) { background: var(--th-surface-2); color: var(--th-text); border-color: var(--th-rule); }
-html[data-theme] body .tw-period button[aria-pressed="true"] { background: var(--th-surface); color: var(--th-text); }
-html[data-theme] body :is(.tw-table td, .tw-opportunity, .tw-opportunities .tw-panel-heading, .tw-method-note, .tw-table-foot, .tw-token-classes > div) { border-color: var(--th-rule); }
-html[data-theme] body .tw-table td { color: var(--th-text); }
-html[data-theme] body .tw-table tbody tr:hover { background: var(--th-hover); }
-html[data-theme] body :is(.tw-eyebrow, .tw-source small, .tw-summary > div > span, .tw-summary svg, .tw-summary small, .tw-summary strong.tw-unavailable, .tw-panel-heading > div > span, .tw-label, .tw-chart-legend b, .tw-token-classes span, .tw-token-classes small, .tw-opportunity p, .tw-evidence, .tw-table th, .tw-table .tw-cell-unavailable, .tw-model-name small, .tw-session-title svg, .tw-session-meta, .tw-method-note, .tw-sort, .tw-table-foot, .tw-data-note, .tw-empty-panel span, .tw-local-strip p, .tw-footnote, .tw-project small, .tw-sources > div > span:last-child, .tw-visibility p, .tw-handle-form > label, .tw-loading-detail, .tw-cost-note) { color: var(--th-muted); }
-html[data-theme] body :is(.tw-tabs button.active, .tw-panel-heading h2 > svg, .tw-token-classes strong, .tw-text-button, .tw-model-link, .tw-project span, .tw-loading-message) { color: var(--th-accent) !important; }
-html[data-theme] body .tw-tabs button { color: var(--th-muted); }
-html[data-theme] body .tw-tabs button.active { border-color: var(--th-accent); }
-html[data-theme] body .tw-tabs button:hover { color: var(--th-text); }
-html[data-theme] body :is(.tw-op-icon, .tw-op-title > span, .tw-evidence > span) { color: var(--th-accent); background: var(--th-success-bg); }
-html[data-theme] body :is(.tw-session-title, .tw-empty-panel p, .tw-local-strip strong) { color: var(--th-text); }
-html[data-theme] body .tw-button:hover { background: var(--th-hover); border-color: var(--th-rule-strong); }
-html[data-theme] body .tw-button.tw-primary { background: var(--th-accent); color: var(--th-accent-ink); border-color: var(--th-accent); }
-html[data-theme] body .tw-alert { color: var(--th-warning); background: var(--th-warning-bg); border-color: var(--th-rule-strong); }
-html[data-theme] body .tw-source-stale { color: var(--th-warning); }
-html[data-theme] body .tw-chart text { fill: var(--th-faint); }
-html[data-theme] body .tw-chart line { stroke: var(--th-rule); }
-html[data-theme] body :is(.tw-skeleton-summary i, .tw-skeleton-summary b, .tw-skeleton-panels i, .tw-skeleton-panels b) { background: var(--th-skeleton); }
-html[data-theme] body .tw-meter { background: var(--th-surface-3); }
-
 /* Landing page keeps physical product screens dark while its surrounding live
    content, install options, previews and dialog follow the selected mode. */
 html[data-theme] body.landing { --green: var(--th-accent); }

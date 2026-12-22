@@ -4,13 +4,14 @@ Open [the manual](index.html) in a browser. It works offline. Use the theme butt
 
 ## December 2026 artwork
 
-The four original illustrations and the icon sketch sheet were generated with the built-in imagegen tool. The nine new editable symbols were drawn in SVG from that study. The five existing article covers were made with Canvas and are included as WebP files.
+The five original illustrations and the icon sketch sheet were generated with the built-in imagegen tool. The nine new editable symbols were drawn in SVG from that study. The five existing article covers were made with Canvas and are included as WebP files.
 
 | Original | Prompt | Use |
 | --- | --- | --- |
 | [Lunar dawn](assets/cosmos/lunar-dawn.png) | [Prompt](prompts/lunar-dawn.txt) | Notch wallpaper |
 | [Rings](assets/cosmos/rings.png) | [Prompt](prompts/rings.txt) | Model navigation and widget |
 | [Cluster](assets/cosmos/cluster.png) | [Prompt](prompts/cluster.txt) | Community navigation and teams |
+| [Lunar limb](assets/cosmos/workspace-limb.png) | [Prompt](prompts/workspace-limb.txt) | Workspace and profile headers |
 | [Totality](assets/cosmos/totality.png) | [Prompt](prompts/totality.txt) | Usage report and manual cover |
 | [Symbol study](concepts/07-cosmos-glyphs.png) | [Prompt](prompts/glyphs.txt) | [Nine astronomical symbols](index.html#icons) |
 
@@ -24,12 +25,13 @@ The four original illustrations and the icon sketch sheet were generated with th
 
 ## Refresh the kit
 
-Run `python3 scripts/package-design-system.py` from the repository root. The script reads the web theme, copies the shared toolbar and article covers, exports the navigation icons, builds the site sprite and icon ZIP, updates the tour glyphs and checks the contrast pairs. It also rebuilds the manifest and the standalone ZIP. Add `--site` to prepare the [online manual](https://token-horizon.dev/design/) and downloads in `docs/design/`. Only tracked files can be published. The site uses WebP copies of the four PNGs. Regenerate each from the repository root when the master changes.
+Run `python3 scripts/package-design-system.py` from the repository root. The script reads the web theme, copies the shared toolbar and article covers, exports the navigation icons, builds the site sprite and icon ZIP, updates the tour glyphs and checks the contrast pairs. It also rebuilds the manifest and the standalone ZIP. Add `--site` to prepare the [online manual](https://token-horizon.dev/design/) and downloads in `docs/design/`. Only tracked files can be published. The site uses WebP copies of the five PNGs. Regenerate each from the repository root when the master changes.
 
 ```sh
 for image in lunar-dawn rings cluster totality; do
   cwebp -q 85 "token-horizon-design-system/assets/cosmos/$image.png" -o "docs/assets/cosmos/$image.webp"
 done
+cwebp -q 91 token-horizon-design-system/assets/cosmos/workspace-limb.png -o docs/assets/cosmos/workspace-limb.webp
 ```
 
 ## September archive

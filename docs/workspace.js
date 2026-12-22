@@ -4,8 +4,7 @@
   "use strict";
 
   const views = new WeakMap();
-  const palette = ["#235e43", "#82b89c", "#78909d", "#adbdb5", "#d8dfda"];
-  const compactFormatter = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+  const compactFormatter = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 });
   const integerFormatter = new Intl.NumberFormat("en");
   const moneyFormatter = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
   const dayFormatter = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
@@ -22,19 +21,17 @@
     activity: '<path d="M7 3h7l4 4v14H6V3h1Zm6 0v5h5M9 12h6m-6 4h6"/>',
     optimize: '<path d="M19 3C9 3 4 7 5 13s8 6 11 1 3-11 3-11ZM4 21 15 9m-7 5h5"/>',
     arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
-    compare: '<path d="M4 7h15l-4-4m5 14H5l4 4M19 7l-4 4M5 17l4-4"/>',
     lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     external: '<path d="M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/>',
     search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
     device: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
-    retry: '<path d="M20 7a9 9 0 1 0 1 9M20 3v5h-5"/>',
     folder: '<path d="M3 6h6l2 3h10v11H3V6Z"/>',
     source: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/>'
   };
   const icon = key => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="round" aria-hidden="true">${paths[key] || paths.info}</svg>`;
   const modelLink = (m, label) => `<a class="tw-model-link" href="?view=models&amp;model=${encodeURIComponent(m.model || "")}" data-model-link data-model="${esc(m.model)}" data-provider="${esc(m.provider)}">${esc(label || m.model || "Unknown model")}</a>`;
-  const provider = key => ({ claude: "Anthropic", anthropic: "Anthropic", openai: "OpenAI", codex: "OpenAI", google: "Google", gemini: "Google", openrouter: "OpenRouter", ollama: "Ollama", mlx: "MLX", grok: "xAI", xai: "xAI", deepseek: "DeepSeek", kimi: "Kimi", minimax: "MiniMax", qwen: "Qwen", glm: "GLM", other: "Other" }[String(key).toLowerCase()] || String(key || "Other"));
+  const provider = key => window.providerDisplay(key);
   const providerMark = (key, model = "", fallbackLabel = provider(key)) => {
     const mark = typeof window.providerLogo === "function" ? window.providerLogo(key, 25, model) : "";
     return `<span class="tw-provider-mark${mark ? " tw-provider-brand" : ""}" data-provider="${esc(key || "")}" aria-hidden="true">${mark || esc(String(fallbackLabel || "?").slice(0, 1).toUpperCase())}</span>`;
@@ -85,19 +82,19 @@
     const description = knownTime ? `Published ${new Date(stamp(entry.updatedAt)).toLocaleString()}.${old ? " This snapshot is more than 24 hours old. Its daily and weekly totals describe the period at publication." : ""}` : "The publisher did not include an update time.";
     const handle = entry?.handle || options.selectedHandle;
     const owned = ownsProfile(options, handle);
-    const scope = entry ? `${owned ? "Your published usage" : "Public profile preview"} · @${esc(handle)}` : "Analyze published token usage, model costs and activity.";
-    return `<header class="tw-heading"><div><h1>Workspace</h1><p>${scope}</p></div><div class="tw-heading-controls">${entry || options.selectedHandle ? profileControl(options, entry) : ""}${entry ? `<div class="tw-source${old ? " tw-source-stale" : !knownTime ? " tw-source-unknown" : ""}" title="${esc(description)}"><i></i><span>${old ? "Historical snapshot" : "Published snapshot"}<small>${esc(relative(entry.updatedAt))}</small></span>${icon("info")}</div>` : ""}</div></header>`;
+    const scope = entry ? `${owned ? "Your published usage" : "Public profile preview"} · @${esc(handle)}` : "";
+    return `<header class="tw-heading"><div class="th-limb" aria-hidden="true"></div><div><h1>Workspace</h1>${scope ? `<p>${scope}</p>` : ""}</div><div class="tw-heading-controls">${entry || options.selectedHandle ? profileControl(options, entry) : ""}${entry ? `<div class="tw-source${old ? " tw-source-stale" : !knownTime ? " tw-source-unknown" : ""}" title="${esc(description)}"><i></i><span>${old ? "Historical snapshot" : "Published snapshot"}<small>${esc(relative(entry.updatedAt))}</small></span>${icon("info")}</div>` : ""}</div></header>`;
   }
 
   function skeleton(options) {
     const snapshot = Boolean(options.selectedHandle);
     const status = snapshot ? "snapshot-loading" : options.accountStatus === "profiles-loading" ? "profiles-loading" : "checking";
     const message = snapshot ? `Loading @${esc(options.selectedHandle)}…` : status === "profiles-loading" ? "Finding your published profiles…" : "Checking sign-in…";
-    return `<section class="th-workspace" aria-busy="true">${heading(options, null)}<div class="tw-account-state tw-loading-message" data-tw-state="${status}" role="status"><span class="tw-eclipse" aria-hidden="true"></span>${message}</div>${snapshot ? `<div class="tw-skeleton-summary" aria-hidden="true">${Array.from({ length: 4 }, () => '<div><i></i><b></b><i></i></div>').join("")}</div>` : ""}</section>`;
+    return `<section class="th-workspace" aria-busy="true">${heading(options, null)}<div class="tw-account-state tw-loading-message" data-tw-state="${status}" role="status"><span class="tw-eclipse" aria-hidden="true"></span>${message}</div></section>`;
   }
 
   function publicProfileForm(options) {
-    return `<form class="tw-handle-form" data-tw-open-profile><label for="tw-public-handle">Public profile handle</label><div><span aria-hidden="true">@</span><input id="tw-public-handle" data-tw-handle name="handle" placeholder="Profile handle" aria-label="Published profile handle" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100" required value="${esc(options.selectedHandle || "")}"/><button class="tw-button" type="submit">Preview profile ${icon("arrow")}</button></div><p>Opens only the data that profile has published.</p></form>`;
+    return `<form class="tw-handle-form" data-tw-open-profile><label for="tw-public-handle">Preview a public profile</label><div><span aria-hidden="true">@</span><input id="tw-public-handle" data-tw-handle name="handle" placeholder="Profile handle" aria-label="Published profile handle" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100" required value="${esc(options.selectedHandle || "")}"/><button class="tw-button" type="submit">Preview ${icon("arrow")}</button></div></form>`;
   }
 
   function onboarding(options) {
@@ -116,8 +113,8 @@
       detail = `${esc(options.accountError)} No account data is shown until the check succeeds.`;
       actions = '<button class="tw-button tw-primary" data-tw-retry>Try again</button><button class="tw-button" data-tw-signin>Sign in</button>';
     } else if (!options.signedIn) {
-      title = "Open your published usage.";
-      detail = "Sign in to find the profiles linked to your account. Workspace shows published tokens, model cost estimates and shared activity.";
+      title = "See your usage by model";
+      detail = "Sign in to review token usage, estimated costs and sessions from your linked profiles.";
       actions = '<button class="tw-button tw-primary" data-tw-signin>Sign in</button>';
     } else if (profiles.length) {
       title = "Choose a published profile.";
@@ -129,93 +126,151 @@
       actions = '<a class="tw-button tw-primary" href="./docs/#leaderboard">How to publish a profile '+icon("arrow")+'</a><button class="tw-button" data-tw-retry>Check again</button>';
     }
     const choices = status === "choose" ? `<div class="tw-owned-profiles">${profiles.map(p => `<button class="tw-owned-profile" data-tw-select-owned="${esc(p.handle)}"><span><strong>${esc(p.displayName || p.handle)}</strong><small>@${esc(p.handle)}</small></span>${icon("arrow")}</button>`).join("")}</div>` : "";
-    const guidance = status === "empty" ? '<div class="tw-publish-guidance"><p>Publish from Token Horizon on your device, then claim the profile with this account.</p><p>Already published? Use the account that owns the profile. If it is unclaimed, open its public profile and claim it with the original claim token. Then check again here.</p><a class="tw-text-button" href="tokenhorizon://dashboard">Open desktop app '+icon("external")+'</a></div>' : status === "signed-out" ? '<p class="tw-publish-guidance">Usage must be published from the desktop app before it appears here. <a href="./docs/#leaderboard">See how publishing works</a>.</p>' : "";
+    const guidance = status === "empty" ? '<div class="tw-publish-guidance"><p>Publish from Token Horizon on your device, then claim the profile with this account.</p><p>Already published? Use the account that owns the profile. If it is unclaimed, open its public profile and claim it with the original claim token. Then check again here.</p><a class="tw-text-button" href="tokenhorizon://dashboard">Open desktop app '+icon("external")+'</a></div>' : status === "signed-out" ? '<p class="tw-publish-guidance">New here? <a href="./docs/#leaderboard">See how publishing works</a>.</p>' : "";
     const preview = options.signedIn || failedAccount ? `<details class="tw-public-preview" data-tw-public-preview><summary>Preview a public profile</summary>${publicProfileForm(options)}</details>` : publicProfileForm(options);
-    return `<section class="th-workspace">${heading(options, null)}<section class="tw-account-state" data-tw-state="${status}" aria-labelledby="tw-state-title"${failedSnapshot || failedAccount ? ' role="alert"' : ''}><h2 id="tw-state-title">${title}</h2><p>${detail}</p>${actions ? `<div class="tw-actions">${actions}</div>` : ""}${choices}${guidance}${preview}<p class="tw-account-note">${icon("lock")}This page uses published snapshots. Live traces and device telemetry stay in the desktop app.</p></section></section>`;
+    return `<section class="th-workspace tw-welcome">${heading(options, null)}<section class="tw-account-state" data-tw-state="${status}" aria-labelledby="tw-state-title"${failedSnapshot || failedAccount ? ' role="alert"' : ''}><h2 id="tw-state-title">${title}</h2><p>${detail}</p>${actions ? `<div class="tw-actions">${actions}</div>` : ""}${choices}${guidance}${preview}<p class="tw-account-note">${icon("lock")}Only published data appears here. Private traces stay on your device.</p></section></section>`;
   }
 
   function localStrip(owned = true) {
     return `<aside class="tw-local-strip">${icon("device")}<div><strong>${owned ? "Local traces stay on your device" : "Your local app is separate from this preview"}</strong><p>${owned ? "Inspect full traces, plan limits, system telemetry, and inference engines in the desktop app." : "The publisher’s private traces are not shared. Opening the desktop app shows your own local activity."}</p></div><a class="tw-button" href="tokenhorizon://dashboard">Open desktop workspace ${icon("external")}</a></aside>`;
   }
 
-  function summary(entry, response, state) {
-    const key = { today: "Today", week: "7d", all: "All" }[state.period];
-    const old = stale(entry);
-    const label = { today: old ? "Snapshot day" : "Today", week: old ? "7 days at snapshot" : "Last 7 days", all: "All time" }[state.period];
-    const requestsKey = state.period === "today" ? "requestsToday" : "requestsAll";
-    const requests = entry[requestsKey] ?? response[requestsKey];
-    const requestLabel = state.period === "today" ? (old ? "Snapshot day" : "Today") : "All time";
-    const models = entry.breakdown?.models || [];
-    return `<div class="tw-summary" aria-label="Usage summary"><div><span>Tokens</span><strong>${present(entry["tokens" + key]) ? compact(entry["tokens" + key]) : "—"}</strong><small>${label}</small></div><div><span>Estimated cost <span title="Published usage estimates in USD, not a provider invoice. Cost dashes mean zero, hidden, or unavailable; published data does not distinguish them.">${icon("info")}</span></span><strong class="${num(entry["cost" + key]) ? "" : "tw-unavailable"}">${money(entry["cost" + key])}</strong><small>${label} · USD</small></div><div><span>Requests</span><strong>${present(requests) ? compact(requests) : "—"}</strong><small>${present(requests) ? requestLabel : "Not published"}</small></div><div><span>Active models</span><strong>${Array.isArray(entry.breakdown?.models) ? integer(models.filter(m => num(m.tokensAll) > 0).length) : "—"}</strong><small>${Array.isArray(entry.breakdown?.models) ? "All time · published models" : "Not published"}</small></div></div><p class="tw-cost-note">Cost dashes mean zero, hidden, or unavailable; published data does not distinguish them.</p>`;
+  const utcDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const labelDay = day => utcDate.format(day * 1000);
+  const sum = values => values.reduce((a, b) => a + b, 0);
+
+  function breakdown(rows, days, index) {
+    const day = days[index];
+    const total = day ? day.tokens : sum(days.map(d => d.tokens));
+    const title = day ? labelDay(day.day) : "Providers";
+    const amount = total == null ? "No data" : integer(total) + " tokens";
+    if (!rows.length) return `<p class="tw-data-note">${total == null ? "No data" : "No tokens reported"}</p>`;
+    return `<div class="tw-chart-title"><h3>${title}</h3><span>${amount}</span></div>
+      ${rows.map(row => {
+        const count = day ? row.values[index] ?? 0 : row.total;
+        const share = total ? count / total * 100 : 0;
+        const mark = ["other", "unattributed"].includes(row.key) ? icon("overview") : providerMark(row.key);
+        return `<div class="tw-share" style="--series:${row.color}">${mark}<span>${esc(row.name)}</span>
+          <b title="${integer(count)} tokens">${total == null ? "—" : compact(count)}</b>
+          <strong>${total ? share > 0 && share < 1 ? "&lt;1" : Math.round(share) : "—"}${total ? "%" : ""}</strong>
+          <div class="tw-meter"><i style="width:${share}%"></i></div></div>`;
+      }).join("")}`;
   }
 
-  function chart(entry, state) {
-    const history = entry.breakdown?.modelHistory || [];
-    const series = new Map();
-    const dayMap = new Map();
-    for (const model of history) {
-      const name = model.model === "Other" ? "Other" : provider(model.provider);
-      if (!series.has(name)) series.set(name, new Map());
-      for (const point of model.points || []) {
-        const day = String(point.day);
-        dayMap.set(day, point.dayLabel || dateLabel(point.day));
-        series.get(name).set(day, (series.get(name).get(day) || 0) + num(point.tokens));
-      }
+  function usage(entry, period) {
+    const key = { today: "Today", week: "7d", all: "All" }[period];
+    const tokens = entry["tokens" + key], cost = entry["cost" + key];
+    const data = window.profileUsageData(entry, { today: 1, week: 7, all: 28 }[period]);
+    const start = period === "all" && data ? Math.max(0, data.totals.findIndex(value => value !== null)) : 0;
+    const days = data?.days.slice(start).map((day, i) => ({ day, tokens: data.totals[start + i] })) || [];
+    const rows = data?.series.map(({ provider: key, name, color, values }) => ({
+      key, name, color, values: values.slice(start), total: sum(values)
+    })).filter(row => row.total > 0) || [];
+    const published = days.filter(d => d.tokens != null);
+    const peak = Math.max(0, ...published.map(d => d.tokens));
+    const range = days.length ? (days.length > 1 ? labelDay(days[0].day) + " – " : "") + labelDay(days.at(-1).day) + " UTC" : "";
+    const note = period !== "all" && present(tokens) && data?.total !== num(tokens);
+    const summary = `<div class="tw-summary" aria-label="Usage summary">
+      <div><span>Tokens</span><strong title="${present(tokens) ? integer(tokens) : ""}">${present(tokens) ? compact(tokens) : "—"}</strong></div>
+      <div><span>Estimated cost <small>USD</small></span><strong>${money(cost)}</strong></div>
+      ${period === "today" && present(entry.requestsToday) ? `<div><span>Requests</span><strong>${integer(entry.requestsToday)}</strong></div>` : ""}
+    </div>`;
+    if (!published.length) return { html: summary + empty("No daily history published", "There are no daily records for this period.") };
+    if (days.length === 1) {
+      const bar = rows.map(row => `<i style="flex:${row.total};background:${row.color}"></i>`).join("");
+      return { html: `${summary}<section class="tw-single">
+        <div class="tw-chart-title"><h3>${range}</h3><span>${integer(data.total)} tokens</span></div>
+        <div data-tw-day="0" data-tokens="${data.total}" class="tw-mix">${bar}</div>
+        <div class="tw-breakdown">${breakdown(rows, days)}</div>
+        ${note ? '<p class="tw-data-note">UTC history differs from the published total.</p>' : ""}
+      </section>` };
     }
-    if (!series.size) {
-      const daily = entry.breakdown?.daily?.length ? entry.breakdown.daily : entry.breakdown?.history || [];
-      const points = new Map();
-      for (const point of daily) { const day = String(point.day); dayMap.set(day, point.dayLabel || dateLabel(point.day)); points.set(day, num(point.tokens)); }
-      if (points.size) series.set("Tokens", points);
+    const step = 10 ** Math.floor(Math.log10(peak || 1));
+    const max = Math.max(4, Math.ceil(peak / step * 2) * step / 2);
+    const grid = [0, 1, 2, 3, 4].map(i => `<div style="bottom:${i * 25}%"><span>${compact(i * max / 4)}</span></div>`).join("");
+    const bars = days.map(({ day, tokens }, i) => {
+      const amount = tokens == null ? "Not published" : integer(tokens) + " tokens";
+      const details = rows.filter(row => row.values[i]).map(row => row.name + " " + integer(row.values[i]));
+      const showDate = days.length <= 7 || i % Math.ceil((days.length - 1) / 4) === 0 && i < days.length - 3 || i === days.length - 1;
+      return `<button data-tw-day="${i}" ${tokens == null ? "" : `data-tokens="${tokens}"`} aria-pressed="false"
+          aria-label="${esc([labelDay(day), amount, ...details].join(", "))}">
+        <span class="tw-bar" style="height:${(tokens || 0) / max * 100}%">
+          <b>${tokens == null ? "–" : compact(tokens)}</b>
+          ${rows.map(row => row.values[i] ? `<i style="flex:${row.values[i]};background:${row.color}"></i>` : "").join("")}
+        </span>${showDate ? `<span class="tw-tick">${days.length <= 7 ? new Date(day * 1000).getUTCDate() : labelDay(day)}</span>` : ""}
+      </button>`;
+    }).join("");
+    const caption = [range, published.length < days.length ? `${published.length} of ${days.length} days published` : "", note ? "UTC history differs from the published total" : ""].filter(Boolean).join(" · ");
+    const html = `${summary}<div class="tw-analytics">
+      <div><div class="tw-chart-title"><h3>${period === "all" ? "Recent history" : "Token usage"}</h3><span>${caption}</span></div>
+        <div class="tw-chart${days.length > 7 ? " tw-dense" : ""}" role="group" aria-label="Daily tokens in UTC">
+          <div class="tw-grid" aria-hidden="true">${grid}</div>${bars}
+        </div>
+      </div><div class="tw-breakdown">${breakdown(rows, days)}</div></div>`;
+    return { html, days, rows };
+  }
+
+  function wireChart(host, { days, rows }) {
+    const chart = host.querySelector(".tw-chart");
+    if (!chart) return;
+    const buttons = [...chart.querySelectorAll("button")];
+    const panel = host.querySelector(".tw-breakdown");
+    let pinned = -1;
+    function show(index) {
+      buttons.forEach((button, i) => {
+        button.classList.toggle("tw-highlight", index === i);
+        button.setAttribute("aria-pressed", String(pinned === i));
+      });
+      panel.innerHTML = breakdown(rows, days, index);
     }
-    const days = [...dayMap.keys()].sort((a, b) => stamp(a) - stamp(b)).slice(state.period === "all" ? -28 : -7);
-    const ranked = [...series.entries()].map(([name, points]) => ({ name, points, total: days.reduce((sum, day) => sum + (points.get(day) || 0), 0) })).sort((a, b) => b.total - a.total);
-    let plotted = ranked.slice(0, 4);
-    if (ranked.length > 4) {
-      const points = new Map(days.map(day => [day, ranked.slice(4).reduce((sum, s) => sum + (s.points.get(day) || 0), 0)]));
-      plotted.push({ name: "Other", points, total: [...points.values()].reduce((a, b) => a + b, 0) });
-    }
-    const total = plotted.reduce((sum, s) => sum + s.total, 0);
-    const max = Math.max(1, ...days.map(day => plotted.reduce((sum, s) => sum + (s.points.get(day) || 0), 0)));
-    const w = 720, h = 226, left = 49, top = 18, bottom = 192, right = 704;
-    const step = (right - left) / Math.max(1, days.length);
-    const barWidth = Math.min(48, step * .66);
-    let bars = "";
-    days.forEach((day, i) => {
-      let y = bottom;
-      const dayTotal = plotted.reduce((sum, s) => sum + (s.points.get(day) || 0), 0);
-      const rects = plotted.map((s, j) => {
-        const height = (s.points.get(day) || 0) / max * (bottom - top);
-        y -= height;
-        return `<rect x="${left + i * step + (step - barWidth) / 2}" y="${y}" width="${barWidth}" height="${height}" fill="${palette[j]}"/>`;
-      }).join("");
-      bars += `<g><title>${esc(dayMap.get(day))}: ${integer(dayTotal)} tokens${plotted.map(s => `; ${esc(s.name)} ${integer(s.points.get(day) || 0)}`).join("")}</title>${rects}</g>`;
-      if (days.length <= 8 || i % Math.ceil(days.length / 7) === 0 || i === days.length - 1) bars += `<text x="${left + i * step + step / 2}" y="214" text-anchor="middle">${esc(dayMap.get(day))}</text>`;
+    function reset() { pinned = -1; show(pinned); }
+    buttons.forEach((button, i) => {
+      button.onpointerenter = event => { if (event.pointerType === "mouse" && pinned === -1) show(i); };
+      button.onfocus = () => show(i);
+      button.onclick = () => { pinned = pinned === i ? -1 : i; show(pinned); };
+      button.onkeydown = event => {
+        if (event.key === "Escape") reset();
+        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+          event.preventDefault();
+          buttons[i + (event.key === "ArrowRight" ? 1 : -1)]?.focus();
+        }
+      };
     });
-    const grid = [0, .25, .5, .75, 1].map(t => `<line x1="${left}" x2="${right}" y1="${bottom - t * (bottom - top)}" y2="${bottom - t * (bottom - top)}"/><text x="${left - 10}" y="${bottom - t * (bottom - top) + 4}" text-anchor="end">${compact(max * t)}</text>`).join("");
-    return `<section class="tw-panel tw-usage"><div class="tw-panel-heading"><div><h2>Token usage</h2><span>${days.length ? `${days.length} published days · ${esc(dayMap.get(days[0]))} – ${esc(dayMap.get(days[days.length - 1]))}` : "Daily history"}</span></div><span class="tw-label">${history.length ? "By provider" : "Total tokens"}</span></div>${days.length ? `<svg class="tw-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(integer(total) + " published tokens across " + days.length + " days, grouped by provider")}">${grid}${bars}</svg><div class="tw-chart-legend">${plotted.map((s, i) => `<span><i style="background:${palette[i]}"></i>${esc(s.name)}<b>${total ? Math.round(s.total / total * 100) : 0}%</b></span>`).join("")}</div>` : empty("No daily history published", "The publisher can include usage history in a desktop sync.")}${tokenClasses(entry)}</section>`;
+    chart.onpointerleave = () => show(pinned);
+    chart.onfocusout = event => { if (!chart.contains(event.relatedTarget)) reset(); };
   }
 
-  function tokenClasses(entry) {
-    const input = entry.inputTokensAll, output = entry.outputTokensAll;
-    return `<div class="tw-token-classes"><div><span>Input tokens</span><strong>${present(input) ? compact(input) : "—"}</strong><small>${present(input) ? "All time" : "Not published"}</small></div><div><span>Output tokens</span><strong>${present(output) ? compact(output) : "—"}</strong><small>${present(output) ? "All time" : "Not published"}</small></div><div><span>Cache reads</span><strong class="tw-unavailable">—</strong><small>Not published</small></div><div><span>Cache writes</span><strong class="tw-unavailable">—</strong><small>Not published</small></div></div>`;
+  function totals(entry) {
+    const models = entry.breakdown?.models;
+    const counts = [["Requests", entry.requestsAll], ["Active models", models?.filter(m => num(m.tokensAll) > 0).length],
+      ["Input tokens", entry.inputTokensAll], ["Output tokens", entry.outputTokensAll], ["Cache reads", null], ["Cache writes", null]];
+    return `<section class="tw-totals"><h2>All time</h2><dl>${counts.map(([label, value]) => `<div><dt>${label}</dt><dd>${present(value) ? integer(value) : "Not published"}</dd></div>`).join("")}</dl></section>`;
   }
 
-  function opportunities(entry, expanded) {
-    const models = [...(entry.breakdown?.models || [])].sort((a, b) => num(b.costAll) - num(a.costAll));
-    const costs = models.reduce((sum, m) => sum + num(m.costAll), 0);
-    const sessions = [...(entry.breakdown?.sessions || [])].sort((a, b) => num(b.tokens) - num(a.tokens));
-    const top = models.find(m => m.model);
-    const items = [];
-    if (top) items.push({ icon: "compare", type: "Model choice", title: "Compare provider listings", text: "Check equivalent model listings before choosing where to route a request.", evidence: `${top.model}${num(top.tokensAll) ? " · " + compact(top.tokensAll) + " published tokens" : ""}`, action: modelLink(top, "Compare listings →") });
-    if (costs > 0 && num(models[0].costAll) > 0) items.push({ icon: "optimize", type: "Cost focus", title: "Review the largest published model cost", text: `${models[0].model} accounts for ${Math.round(num(models[0].costAll) / costs * 100)}% of published model costs. Review whether its capabilities match each task.`, evidence: `${money(models[0].costAll)} of ${money(costs)} · all time`, action: '<button class="tw-text-button" data-tw-jump="models">Review model costs →</button>' });
-    if (sessions.length && num(sessions[0].tokens) > 0) items.push({ icon: "activity", type: "Activity", title: "Review the largest published session", text: "Published totals highlight sessions to investigate. Full context stays on the publisher’s device.", evidence: `${compact(sessions[0].tokens)} tokens · ${dateLabel(sessions[0].at)}`, action: '<button class="tw-text-button" data-tw-jump="activity">View published sessions →</button>' });
-    if (!items.length) items.push({ icon: "source", type: "Next step", title: "Publish a usage snapshot", text: "Model and session breakdowns turn usage totals into specific places to investigate.", evidence: "Publish from Token Horizon on your device", action: '<a class="tw-text-button" href="tokenhorizon://dashboard">Open desktop app →</a>' });
-    return `<section class="tw-panel tw-opportunities"><div class="tw-panel-heading"><h2>${icon("optimize")}Opportunities</h2>${expanded ? '<span class="tw-label">Evidence, not estimated savings</span>' : '<button class="tw-text-button" data-tw-jump="optimize">View all →</button>'}</div>${items.slice(0, expanded ? items.length : 3).map(item => `<article class="tw-opportunity"><div class="tw-op-icon">${icon(item.icon)}</div><div><div class="tw-op-title"><h3>${esc(item.title)}</h3><span>${esc(item.type)}</span></div><p>${esc(item.text)}</p><div class="tw-evidence"><span>Evidence</span>${esc(item.evidence)}</div>${item.action}</div></article>`).join("")}${expanded ? '<div class="tw-method-note">No savings are assumed. Provider prices, task quality, and your subscription coverage affect the right choice.</div>' : ""}</section>`;
+
+  function opportunities(entry) {
+    const models = entry.breakdown?.models || [];
+    const cost = sum(models.map(m => num(m.costAll)));
+    const top = models.reduce((best, m) => !best || num(m.costAll) > num(best.costAll) ? m : best, null);
+    const largest = entry.breakdown?.sessions?.reduce((best, s) => num(s.tokens) > num(best?.tokens) ? s : best, null);
+    return `<section class="tw-panel tw-opportunities">
+      <div class="tw-panel-heading"><h2>Where to look first</h2></div>
+      ${top?.model ? `<article class="tw-opportunity">${providerMark(top.provider, top.model)}
+        <div><h3>${esc(top.model)}</h3>
+          <p>${cost ? `${money(top.costAll)} of ${money(cost)} in published model costs (${Math.round(num(top.costAll) / cost * 100)}% all time).` : "No model cost estimates published."}</p>
+          ${modelLink(top, "Compare listings →")}</div>
+        <button class="tw-text-button" data-tw-jump="models">Review model costs →</button></article>` : ""}
+      ${largest ? `<article class="tw-opportunity">${icon("activity")}
+        <div><h3>Largest published session</h3><p>${integer(largest.tokens)} tokens · ${esc(dateLabel(largest.at))}</p></div>
+        <button class="tw-text-button" data-tw-jump="activity">View sessions →</button></article>` : ""}
+      ${!top?.model && !largest ? empty("No models or sessions published", "Publish either breakdown to review the largest contributors.") : ""}
+      <div class="tw-method-note">No savings are assumed. Check task quality, subscription coverage and cache reuse before switching models.</div>
+    </section>`;
   }
+
 
   function modelsPanel(entry, state, expanded) {
-    return `<section class="tw-panel tw-models"><div class="tw-panel-heading"><div><h2>Model activity</h2><span>All time · ${integer((entry.breakdown?.models || []).length)} published models</span></div>${!expanded ? '<button class="tw-text-button" data-tw-jump="models">View all →</button>' : '<a class="tw-text-button" href="?view=models" data-models-all>Model directory ↗</a>'}</div>${expanded ? `<div class="tw-table-controls"><label class="tw-search">${icon("search")}<input type="search" data-tw-search placeholder="Search published models or providers" aria-label="Search published models" value="${esc(state.search)}" /></label><label class="tw-sort">Sort by<select data-tw-sort aria-label="Sort published models"><option value="tokens"${state.sort === "tokens" ? " selected" : ""}>Token usage</option><option value="cost"${state.sort === "cost" ? " selected" : ""}>Estimated cost</option><option value="requests"${state.sort === "requests" ? " selected" : ""}>Requests</option><option value="name"${state.sort === "name" ? " selected" : ""}>Model name</option></select></label></div>` : ""}<div data-tw-model-table>${modelTable(entry, state, expanded)}</div></section>`;
+    return `<section class="tw-panel tw-models"><div class="tw-panel-heading"><div><h2>Model activity</h2><span>All time · ${integer((entry.breakdown?.models || []).length)} published models</span></div>${!expanded ? '<button class="tw-text-button" data-tw-jump="models">View all →</button>' : '<a class="tw-text-button" href="?view=models" data-models-all>Model directory ↗</a>'}</div>${expanded ? `<div class="tw-table-controls"><label class="tw-search">${icon("search")}<input type="search" data-tw-search placeholder="Search models or providers" aria-label="Search published models" value="${esc(state.search)}" /></label><label class="tw-sort">Sort by<select data-tw-sort aria-label="Sort published models"><option value="tokens"${state.sort === "tokens" ? " selected" : ""}>Token usage</option><option value="cost"${state.sort === "cost" ? " selected" : ""}>Estimated cost</option><option value="requests"${state.sort === "requests" ? " selected" : ""}>Requests</option><option value="name"${state.sort === "name" ? " selected" : ""}>Model name</option></select></label></div>` : ""}<div data-tw-model-table>${modelTable(entry, state, expanded)}</div></section>`;
   }
 
   function modelTable(entry, state, expanded) {
@@ -227,12 +282,29 @@
     const limit = expanded ? state.modelLimit : 6;
     const rows = filtered.slice(0, limit);
     if (!rows.length) return empty(query ? "No matching models" : "No model breakdown published", query ? "Try another model or provider name." : "Publish model activity from the desktop app to see costs and token splits here.");
-    return `<div class="tw-table-scroll" role="region" aria-label="Published model usage" tabindex="0"><table class="tw-table"><thead><tr><th scope="col">Model / provider</th>${expanded ? '<th scope="col" class="tw-numeric">Input tokens</th><th scope="col" class="tw-numeric">Output tokens</th>' : ""}<th scope="col" class="tw-numeric">Tokens</th><th scope="col" class="tw-numeric">Est. cost</th><th scope="col" class="tw-numeric">Requests</th></tr></thead><tbody>${rows.map(m => `<tr><td><div class="tw-model-name">${providerMark(m.provider, m.model)}<div>${modelLink(m)}<small>${esc(provider(m.provider))}</small></div></div></td>${expanded ? `<td class="tw-numeric">${present(m.inputTokens) ? compact(m.inputTokens) : "—"}</td><td class="tw-numeric">${present(m.outputTokens) ? compact(m.outputTokens) : "—"}</td>` : ""}<td class="tw-numeric tw-emphasis">${compact(m.tokensAll)}</td><td class="tw-numeric ${num(m.costAll) ? "" : "tw-cell-unavailable"}">${money(m.costAll)}</td><td class="tw-numeric">${present(m.requests) ? integer(m.requests) : "—"}</td></tr>`).join("")}</tbody></table></div>${expanded ? `<div class="tw-table-foot"><span role="status">${integer(Math.min(limit, filtered.length))} of ${integer(filtered.length)} models${query ? " match your search" : ""}</span>${filtered.length > limit ? '<button class="tw-text-button" data-tw-more>Show more models</button>' : '<span>Costs in USD · published estimates</span>'}</div>` : ""}`;
+    const columns = [
+      { label: "Tokens", value: m => present(m.tokensAll) ? compact(m.tokensAll) : "—" },
+      { label: "Est. cost", value: m => money(m.costAll) }
+    ];
+    if (expanded) columns.push(
+      { label: "Input", value: m => present(m.inputTokens) ? compact(m.inputTokens) : "—" },
+      { label: "Output", value: m => present(m.outputTokens) ? compact(m.outputTokens) : "—" },
+      { label: "Requests", value: m => present(m.requests) ? integer(m.requests) : "—" }
+    );
+    return `<div class="tw-table-scroll" role="region" aria-label="Published model usage" tabindex="0">
+      <table class="tw-table${expanded ? " tw-detail-table" : ""}">
+        <thead><tr><th scope="col">Model</th>${columns.map(c => `<th scope="col" class="tw-numeric">${c.label}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(m => `<tr>
+          <td><div class="tw-model-name">${providerMark(m.provider, m.model)}<div>${modelLink(m)}<small>${esc(provider(m.provider))}</small></div></div></td>
+          ${columns.map(c => `<td class="tw-numeric" data-label="${c.label}">${c.value(m)}</td>`).join("")}
+        </tr>`).join("")}</tbody>
+      </table>
+    </div>${expanded ? `<div class="tw-table-foot"><span role="status">${integer(Math.min(limit, filtered.length))} of ${integer(filtered.length)} models${query ? " match your search" : ""}</span>${filtered.length > limit ? '<button class="tw-text-button" data-tw-more>Show more models</button>' : '<span>Costs in USD · published estimates</span>'}</div>` : ""}`;
   }
 
   function sessionsPanel(entry, expanded) {
     const sessions = [...(entry.breakdown?.sessions || [])].sort((a, b) => num(b.at) - num(a.at)).slice(0, expanded ? 100 : 5);
-    return `<section class="tw-panel tw-sessions"><div class="tw-panel-heading"><div><h2>Recent sessions</h2><span>Published metadata · local time</span></div>${!expanded ? '<button class="tw-text-button" data-tw-jump="activity">View all →</button>' : `<span class="tw-label">${integer(sessions.length)} sessions</span>`}</div>${sessions.length ? `<div class="tw-table-scroll" role="region" aria-label="Published sessions" tabindex="0"><table class="tw-table"><thead><tr><th scope="col">Session / model</th><th scope="col" class="tw-numeric">Tokens</th><th scope="col" class="tw-numeric">Cost</th></tr></thead><tbody>${sessions.map(s => `<tr><td><div class="tw-session-title">${s.title ? esc(s.title) : icon("lock") + '<span>Private session</span>'}</div><div class="tw-session-meta">${sessionTime(s.at)}${s.model ? modelLink(s) : esc(provider(s.provider))}</div></td><td class="tw-numeric">${compact(s.tokens)}</td><td class="tw-numeric ${num(s.cost) ? "" : "tw-cell-unavailable"}">${money(s.cost)}</td></tr>`).join("")}</tbody></table></div>` : empty("No session metadata published", "Sessions appear after your desktop app publishes them. Private titles remain private.")}<div class="tw-method-note">${icon("lock")}Only published metadata is shown. Full prompts and traces remain on the publisher’s device.</div></section>`;
+    return `<section class="tw-panel tw-sessions"><div class="tw-panel-heading"><div><h2>Recent sessions</h2><span>Local time</span></div>${!expanded ? '<button class="tw-text-button" data-tw-jump="activity">View all →</button>' : `<span class="tw-label">${integer(sessions.length)} sessions</span>`}</div>${sessions.length ? `<div class="tw-table-scroll" role="region" aria-label="Published sessions" tabindex="0"><table class="tw-table"><thead><tr><th scope="col">Session</th><th scope="col" class="tw-numeric">Tokens</th><th scope="col" class="tw-numeric">Cost</th></tr></thead><tbody>${sessions.map(s => `<tr><td><div class="tw-session-title">${s.title ? esc(s.title) : icon("lock") + '<span>Private session</span>'}</div><div class="tw-session-meta">${sessionTime(s.at)}${s.model ? modelLink(s) : esc(provider(s.provider))}</div></td><td class="tw-numeric">${compact(s.tokens)}</td><td class="tw-numeric ${num(s.cost) ? "" : "tw-cell-unavailable"}">${money(s.cost)}</td></tr>`).join("")}</tbody></table></div>` : empty("No session metadata published", "Sessions appear after your desktop app publishes them. Private titles remain private.")}<div class="tw-method-note">${icon("lock")}Prompts and traces stay on the publisher’s device.</div></section>`;
   }
 
   function projectsPanel(entry) {
@@ -256,15 +328,38 @@
     const entry = rawEntry && { ...rawEntry,
       inputTokensAll: response.inputTokensAll ?? rawEntry.inputTokensAll,
       outputTokensAll: response.outputTokensAll ?? rawEntry.outputTokensAll,
-      requestsAll: response.requestsAll ?? rawEntry.requestsAll
+      requestsAll: response.requestsAll ?? rawEntry.requestsAll,
+      requestsToday: response.requestsToday ?? rawEntry.requestsToday
     };
     if (options.loading && !entry) host.innerHTML = skeleton(options);
     else if (!entry) host.innerHTML = onboarding(options);
     else {
       const tabs = [["overview", "Overview"], ["models", "Models & costs"], ["activity", "Activity"], ["optimize", "Optimize"]];
-      const content = state.tab === "models" ? `${modelsPanel(entry, state, true)}<div class="tw-data-note">Input and output counts are published independently. Cache classifications are available locally and are not inferred from the difference.</div>` : state.tab === "activity" ? `${sessionsPanel(entry, true)}<div class="tw-overview-grid tw-lower-grid">${projectsPanel(entry)}${sourcesPanel(entry)}</div>` : state.tab === "optimize" ? `${opportunities(entry, true)}<div class="tw-visibility"><div>${icon("source")}<h2>Complete the picture locally</h2><p>Cache reuse, request latency, errors, and quota headroom require local device data. These details are not included in published snapshots.</p></div><a class="tw-button" href="tokenhorizon://dashboard">Open desktop app ${icon("external")}</a></div>` : `<div class="tw-overview-grid">${chart(entry, state)}${opportunities(entry, false)}</div><div class="tw-overview-grid tw-lower-grid">${modelsPanel(entry, state, false)}${sessionsPanel(entry, false)}</div>`;
-      host.innerHTML = `<section class="th-workspace">${heading(options, entry)}${options.accountError ? `<div class="tw-alert" role="status">Account profiles couldn’t be checked. This public snapshot is still available.<button class="tw-text-button" data-tw-retry>Retry account check</button></div>` : ""}${!ownsProfile(options, entry.handle || options.selectedHandle) ? `<div class="tw-preview-scope"><span>Only published data from this profile is shown.</span><button class="tw-text-button" data-tw-home>Your workspace ${icon("arrow")}</button></div>` : ""}<div class="tw-toolbar"><nav class="tw-tabs" aria-label="Workspace sections">${tabs.map(([key, label]) => `<button data-tw-tab="${key}"${key === state.tab ? ' aria-current="page" class="active"' : ""}>${icon(key)}${label}</button>`).join("")}</nav><div class="tw-period" role="group" aria-label="Summary period">${[["today", "Today"], ["week", "7 days"], ["all", "All time"]].map(([key, label]) => `<button data-tw-period="${key}" aria-pressed="${key === state.period}">${label}</button>`).join("")}</div></div>${summary(entry, response, state)}${content}${localStrip(ownsProfile(options, entry.handle || options.selectedHandle))}<footer class="tw-footnote">Viewing @${esc(entry.handle || options.selectedHandle)} · Published snapshot${options.loading ? ' <span role="status">· Refreshing…</span>' : ""}<span>Private data stays local</span></footer></section>`;
+      const periods = [["today", stale(entry) ? "Snapshot day" : "Today"], ["week", "7 days"], ["all", "All time"]];
+      const chart = state.tab === "overview" ? usage(entry, state.period) : null;
+      const owned = ownsProfile(options, entry.handle || options.selectedHandle);
+      const content = {
+        overview: () => `${chart.html}<div class="tw-overview-grid">${modelsPanel(entry, state, false)}${sessionsPanel(entry, false)}</div>${totals(entry)}`,
+        models: () => `${modelsPanel(entry, state, true)}<p class="tw-data-note">Input and output are reported separately. Check cache usage in the desktop app.</p>`,
+        activity: () => `${sessionsPanel(entry, true)}<div class="tw-overview-grid">${projectsPanel(entry)}${sourcesPanel(entry)}</div>`,
+        optimize: () => opportunities(entry)
+      };
+      host.innerHTML = `<section class="th-workspace">
+        ${heading(options, entry)}
+        ${options.accountError ? '<div class="tw-alert" role="status">Account profiles couldn’t be checked. This public snapshot is still available.<button class="tw-text-button" data-tw-retry>Retry account check</button></div>' : ""}
+        ${owned ? "" : `<div class="tw-preview-scope"><span>Only published data is visible.</span><button class="tw-text-button" data-tw-home>Your workspace ${icon("arrow")}</button></div>`}
+        <div class="tw-toolbar">
+          <nav class="tw-tabs" aria-label="Workspace sections">${tabs.map(([key, label]) => `<button data-tw-tab="${key}"${key === state.tab ? ' aria-current="page" class="active"' : ""}>${icon(key)}${label}</button>`).join("")}</nav>
+          ${chart ? `<div class="tw-period" role="group" aria-label="Summary period">${periods.map(([key, label]) => `<button data-tw-period="${key}" aria-pressed="${key === state.period}">${label}</button>`).join("")}</div>` : ""}
+        </div>
+        ${content[state.tab]()}
+        <p class="tw-cost-note">Costs are estimates in USD. A dash can mean zero, hidden, or unavailable.</p>
+        ${localStrip(owned)}
+        <footer class="tw-footnote">Viewing @${esc(entry.handle || options.selectedHandle)}${options.loading ? ' <span role="status">· Refreshing…</span>' : ""}<span>Private data stays local</span></footer>
+      </section>`;
+      if (chart) wireChart(host, chart);
     }
+
     wire(view, entry);
     const selectedTab = host.querySelector(`[data-tw-tab="${state.tab}"]`);
     if (selectedTab) {

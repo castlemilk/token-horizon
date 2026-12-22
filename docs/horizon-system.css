@@ -444,3 +444,11 @@ body.discovery .discovery-loading .skeleton { background: linear-gradient(100deg
     transition: none !important;
   }
 }
+
+/* Lunar limb. Keep the bright edge clear of data and let both ends fade into the page. */
+.th-limb {
+  pointer-events: none;
+  background: center 47% / cover no-repeat url("./assets/cosmos/workspace-limb.webp");
+  filter: var(--th-cosmos-art);
+  mask-image: radial-gradient(ellipse 50% 66% at center, black 47%, transparent 100%);
+}

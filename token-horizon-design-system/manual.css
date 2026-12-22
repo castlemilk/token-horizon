@@ -42,6 +42,9 @@ main{max-width:1600px;margin:auto}
 .plates figcaption span{flex:1;color:var(--th-muted)}
 .plates strong{display:block;color:var(--th-ink);font:600 20px var(--th-font-display);margin-bottom:4px}
 .plates figcaption a{display:inline-flex;align-items:center;min-height:44px}
+.plates .limb{grid-column:1/-1}
+.plates .limb img{aspect-ratio:5;object-position:center 47%;mask-image:radial-gradient(ellipse 55% 65% at center,black 55%,transparent)}
+[data-theme="light"] .plates .limb img{filter:invert(1) contrast(.92)}
 .plates .panorama img{object-position:right}
 .plates .square img{aspect-ratio:1}
 .covers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}

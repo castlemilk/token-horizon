@@ -140,6 +140,10 @@ Verify focus, Escape, hover into content, viewport placement, first-tap activati
 
 **Tables:** stable numeric columns; explicit units; sticky headings only when they help; sorting announced through semantic state. A missing value is an em dash with an explanation, never zero. Keep search, row actions and model deep links keyboard accessible.
 
+**Usage over time**
+
+Pair the published token total with its estimated cost. Keep lifetime counts below the selected period. Label UTC dates on the chart separately from owner-local totals. A missing date is a gap. A published zero stays zero. For each date, split only the reported total and show any remainder as Unattributed. Preserve the provider order when someone selects a bar. Give each bar a date, exact count and named provider values for keyboard and screen reader users.
+
 **Charts:** discrete bars with aligned baselines and flat fills. Prefer at most four named series plus Other. Pair color with legend labels, a tooltip/focus equivalent and an accessible data table. Use the semantic chart palette on each theme; do not depend on a pale mint bar being visible on white. Show the selected time window and time zone. Preserve a user's selection on refresh.
 
 **Data freshness:** label current, stale and unavailable separately. Cached data stays visible with its last-updated time. Placeholders should not look like zero usage. No fabricated measurements in the shipped product; the manual's deterministic sample values are labeled.
@@ -185,10 +189,11 @@ The browser manual respects system reduced-motion preferences and offers an expl
 
 ## Art direction
 
-The four monochrome plates are decorative. Prefer a single image at each point of attention. Keep the notch, menus and charts in live HTML. The [article covers](index.html#artwork) can use a single hue to distinguish topics.
+The five monochrome plates are decorative. Prefer a single image at each point of attention. Keep the notch, menus and charts in live HTML. The [article covers](index.html#artwork) can use a single hue to distinguish topics.
 
 | Plate | Use | Cropping |
 | --- | --- | --- |
+| Lunar limb | Workspace and profile headers | Center the illuminated edge in free space. Fade both ends and invert the plate in light mode. |
 | Lunar dawn | Mac notch and motion sample | Preserve the bottom edge of the lunar surface. |
 | Rings | Model menu and widget | Keep the crescent and diagonal rings visible around the widget. |
 | Cluster | Community menu and teams | Leave stars visible beside the rankings. |

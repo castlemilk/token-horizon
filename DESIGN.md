@@ -31,6 +31,8 @@ Loading text names the actual step: checking sign-in, finding owned profiles or 
 
 Workspace is published-snapshot analysis. Signed-out visitors receive a Sign in action; sign-in discovers verified-owned profiles without publishing or claiming them. A verified empty account receives publication and supported account-linking guidance. One owned profile opens directly; several require intentional selection. An explicitly selected public profile is labelled as a public preview. Keep the interface focused on that task, without promotional feature cards or Invite friends in the analysis heading.
 
+In Workspace and public profiles, keep the lunar edge in the gap between identity and actions. The shared `.th-limb` treatment fades into the page and reverses with the theme. Keep charts free of imagery. Use the same provider marks, colors and daily records on both screens. Show the published token and cost totals together. Label the UTC dates separately because the publisher’s day may start at a different hour.
+
 The account destination **Model costs** opens Workspace's **Models & costs** section for the selected profile. **Report sharing** requires a verified-owned profile choice before private reads and exposes only supported report settings/actions. Community cost aggregates, fake local “Default Sharing Rules” and unsupported Comment/Edit matrices do not belong in these account destinations.
 
 ## Colors

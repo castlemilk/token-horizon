@@ -122,6 +122,41 @@ try {
     await context.close();
   }
 
+  console.log('Workspace: periods use calendar days, preserve gaps and distinguish unallocated usage...');
+  {
+    const { page, context } = await setup();
+    const day = today - 2 * 86400;
+    const sample = profile('timeline');
+    sample.entry.updatedAt = day + 3600;
+    const points = [[8, 36000], [6, 24000], [3, 0], [0, 12000]].map(([ago, tokens]) => ({ day: day - ago * 86400, tokens }));
+    sample.entry.breakdown.daily = points;
+    sample.entry.breakdown.modelHistory = [
+      { provider: 'openai', model: 'one', points: [{ day, tokens: 8000 }] },
+      { provider: 'openai', model: 'two', points: [{ day, tokens: 1000 }] }
+    ];
+    await page.route('**/api/user/timeline*', route => route.fulfill({ json: sample }));
+    await page.goto(file + '?view=dashboard&user=timeline');
+    await page.waitForSelector('[data-tw-tab="overview"]');
+    const bars = page.locator('[data-tw-day]');
+    assert.deepEqual(await bars.evaluateAll(nodes => nodes.map(node => node.dataset.tokens)), ['24000', undefined, undefined, '0', undefined, undefined, '12000']);
+    const providers = page.locator('.tw-breakdown');
+    assert.match(await providers.innerText(), /OpenAI.*25%/s);
+    await bars.last().focus();
+    assert.match(await providers.innerText(), /OpenAI.*75%/s);
+    assert.match(await providers.innerText(), /Unattributed.*25%/s);
+    await page.keyboard.press('Escape');
+    assert.match(await providers.innerText(), /OpenAI.*25%/s);
+    await page.locator('[data-tw-period="today"]').click();
+    assert.equal(await bars.count(), 1);
+    assert.equal(await bars.first().getAttribute('data-tokens'), '12000');
+    await page.locator('[data-tw-period="all"]').click();
+    assert.equal(await bars.count(), 9);
+    await page.locator('[data-tw-tab="models"]').click();
+    assert.equal(await page.locator('[data-tw-period]').count(), 0);
+    await context.close();
+  }
+
+
   console.log('Workspace: session and profile discovery never flash signed-out or empty states...');
   {
     const fixture = await setup({ serverSessions: true, profiles: [], holdSession: true, holdProfiles: true });

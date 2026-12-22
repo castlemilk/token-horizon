@@ -6,6 +6,8 @@ body[data-surface="players"] .content{max-width:1380px;padding:34px 36px 80px}
 .profile-breadcrumb a:hover{text-decoration:underline}
 .profile-breadcrumb>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .profile-identity{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:26px}
+.profile-identity .th-limb{flex:1 1 0;min-width:0;height:110px;max-width:600px}
+@media(max-width:1000px){.profile-identity .th-limb{display:none}}
 .profile-person{display:flex;align-items:center;gap:20px;min-width:0}
 .profile-person>.avatar{flex:none;border:1px solid #c4cec4}
 .profile-person h1{font:650 clamp(28px,3vw,44px)/1.1 var(--th-display);font-stretch:105%;letter-spacing:-1.8px;overflow-wrap:anywhere;margin:0 0 10px}

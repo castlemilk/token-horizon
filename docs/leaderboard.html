@@ -622,12 +622,12 @@ body.th-flat .mx-flat-score{display:none}
 }
 </style>
 <link rel="stylesheet" href="./discovery.css?v=20261213-2" data-ui-style />
-<link rel="stylesheet" href="./horizon-system.css?v=20261212-14" data-ui-style />
-<link rel="stylesheet" href="./profile.css?v=20261002-mobile-1" data-ui-style />
+<link rel="stylesheet" href="./horizon-system.css?v=20261222-1" data-ui-style />
+<link rel="stylesheet" href="./profile.css?v=20261222-1" data-ui-style />
 <link rel="stylesheet" href="./auth.css?v=20261212-16" data-ui-style />
-<link rel="stylesheet" href="./workspace.css?v=20261002-purpose-1" data-ui-style />
+<link rel="stylesheet" href="./workspace.css?v=20261222-1" data-ui-style />
 <script src="./ui-updates.js?v=20261001" defer></script>
-<link rel="stylesheet" href="./teams.css?v=20261212-14" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261212-7" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261212-14" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261212-15" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261212-16" data-ui-style />
+<link rel="stylesheet" href="./teams.css?v=20261212-14" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261212-7" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261222-1" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261212-15" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261212-16" data-ui-style />
 <script src="./icon-actions.js?v=20261002-icons-1"></script>
 <link rel="stylesheet" href="./explore-nav.css?v=20261212-14" data-ui-style /><script src="./explore-nav.js?v=20261213-1" defer></script>
 </head>
@@ -2916,7 +2916,7 @@ function profileTabs() {
   ];
 }
 // Profiles use published daily data, never infer attribution from an all-time mix.
-const PROFILE_COLORS = { alibaba: "#CE6427", anthropic: "#D97757", openai: "#235E43", openrouter: "#78877C", google: "#4285F4", opencode: "#7665B5", kimi: "#B45685", qwen: "#CE6427", deepseek: "#4D6BFE", minimax: "#B98027", zhipu: "#288895", local: "#478966", other: "#89978B", unattributed: "#A6B1A8" };
+const PROFILE_COLORS = { ...PROVIDER_COLORS, openrouter: "#78877C", qwen: "#CE6427", unattributed: "#A6B1A8" };
 function profileProvider(provider) { return providerKey(provider); }
 function profileNumber(value) { const n = Number(value); return Number.isFinite(n) ? Math.max(0, n) : 0; }
 function profileDay(value) {
@@ -3029,6 +3029,7 @@ function profileHero(p) {
   const ownedByViewer = sessionOwnsEntry(e);
   return `<header class="profile-identity">
     <div class="profile-person">${entryAvatar(e, 80)}<div><h1>@${esc(handle)}</h1><div class="profile-meta">${e.team ? `<span>${profileTeams(e).map(team => team.canonical ? `<a href="/t/${esc(team.id)}" data-team-page="${esc(team.id)}">${esc(team.name)}</a>` : esc(team.name)).join(" · ")}</span>` : '<span>Independent builder</span>'}${e.hardware ? `<span>${esc(e.hardware)}</span>` : ""}${e.isLocal ? '<span class="chip you">You</span>' : ""}</div></div></div>
+    <div class="th-limb" aria-hidden="true"></div>
     <div class="profile-actions"><button class="pill primary" data-share-profile="${esc(handle)}" aria-describedby="profile-share-hint"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 11 8-5M8 13l8 5" stroke="currentColor" stroke-width="1.5"/><circle cx="5" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/><circle cx="19" cy="4" r="3" stroke="currentColor" stroke-width="1.5"/><circle cx="19" cy="20" r="3" stroke="currentColor" stroke-width="1.5"/></svg> Share profile</button><button class="pill ghost" data-share-user="${esc(handle)}" title="Create a report with audience and expiry controls">Share report</button>${canEditAvatar(e) ? `<button class="pill ghost" data-edit-avatar="${esc(handle)}">Edit photo</button>` : ""}${ownedByViewer ? "" : `<button class="profile-text-button" data-claim-user="${esc(handle)}">Claim profile</button>`}<span class="profile-share-hint" id="profile-share-hint">A link with a usage chart, heatmap and league preview.</span></div>
   </header>`;
 }
@@ -3358,11 +3359,9 @@ function loadWorkspaceModule() {
   if (workspaceModuleFlight) return workspaceModuleFlight;
   workspaceModuleFlight = new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "./workspace.js?v=20261002-purpose-1";
+    script.src = "./workspace.js?v=20261222-1";
     script.async = true;
-    const timer = setTimeout(() => finish(new Error("Workspace took too long to load.")), 5000);
     function finish(error) {
-      clearTimeout(timer);
       script.onload = script.onerror = null;
       if (error) { script.remove(); workspaceModuleFlight = null; reject(error); }
       else resolve(window.TokenHorizonWorkspace);
@@ -3414,6 +3413,11 @@ async function renderDashboard(current = () => true, initialTab = "overview") {
   const accountRead = loadWorkspaceAccount();
   const entryRead = handle ? readEntry(handle) : null;
   let workspace;
+  // A slow script is still usable. Keep the request alive until it loads or fails.
+  const slow = setTimeout(() => {
+    const pending = current() && host.querySelector(".ws-boot");
+    if (pending) pending.textContent = "Still loading Workspace…";
+  }, 5000);
   try { workspace = await loadWorkspaceModule(); }
   catch (failure) {
     if (!current()) return;
@@ -3421,6 +3425,7 @@ async function renderDashboard(current = () => true, initialTab = "overview") {
     $("#workspace-retry").onclick = retry;
     return;
   }
+  finally { clearTimeout(slow); }
   const paint = loading => {
     if (!current()) return;
     workspace.render({ host, entry, profiles, selectedHandle: handle, loading, error, accountStatus, accountError, initialTab,

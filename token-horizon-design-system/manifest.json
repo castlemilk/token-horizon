@@ -1,6 +1,6 @@
 {
   "name": "Token Horizon",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "date": "2026-09-27",
   "generationMode": "built-in imagegen",
   "images": [
@@ -99,6 +99,14 @@
       "prompt": "prompts/glyphs.txt",
       "originalFilename": "exec-a5de9458-678c-4787-b15e-df946d04a0df.png",
       "createdAt": "2026-12-12"
+    },
+    {
+      "file": "assets/cosmos/workspace-limb.png",
+      "width": 2172,
+      "height": 724,
+      "prompt": "prompts/workspace-limb.txt",
+      "originalFilename": "exec-7b0802eb-e64c-4880-a939-429646d0626f.png",
+      "createdAt": "2026-12-22"
     }
   ],
   "vectors": {
@@ -122,13 +130,13 @@
   "files": [
     {
       "path": "DESIGN_SYSTEM.md",
-      "bytes": 21256,
-      "sha256": "aeef33d871bfd23d64bec88e710d49ef4a0d08b7be446cbcdab8a148253f2901"
+      "bytes": 21883,
+      "sha256": "50646a90df53302147aa31d29a31644bffc6495b4027b97846ce9e7194f0244c"
     },
     {
       "path": "README.md",
-      "bytes": 3036,
-      "sha256": "2ba92085380ea99b735c5e7670ae30c8bb700469a9e12168808b17f240932ce8"
+      "bytes": 3273,
+      "sha256": "9c93616c61b5a43041ceca430401cb40ee938c8488239c821a5d8dbf8cab9475"
     },
     {
       "path": "VERIFICATION.md",
@@ -179,6 +187,11 @@
       "path": "assets/cosmos/totality.png",
       "bytes": 1011987,
       "sha256": "dad58d90abf316655b61bc48366d6ecac6e7da66946cc36c33bf3d5896ac665e"
+    },
+    {
+      "path": "assets/cosmos/workspace-limb.png",
+      "bytes": 960422,
+      "sha256": "83ede4b12183951088c6ca8cece973fada276b587c25b3d279346f62c5435554"
     },
     {
       "path": "assets/event-horizon.png",
@@ -537,13 +550,13 @@
     },
     {
       "path": "index.html",
-      "bytes": 17617,
-      "sha256": "4831c1ff87b05f1984e68873703cd0ead7f26db1357dba1a6e30da2ff2966e99"
+      "bytes": 18170,
+      "sha256": "29d37acf240e8152fcb51420983fd4d4d385af879fc78b2522161e413bc26374"
     },
     {
       "path": "manual.css",
-      "bytes": 17007,
-      "sha256": "39b7eebb39370a2d3a28d8b8a0332971b344c5430b6debcb9d12e1aefccba05b"
+      "bytes": 17247,
+      "sha256": "895669ebf5239e60c320ed2d7bac09014088745b81e705106dd3c39da4897c36"
     },
     {
       "path": "manual.js",
@@ -646,6 +659,11 @@
       "sha256": "e028cc0e8a8d15639b8d2422d9337f4ef6a2362a3fadcc91bbbf99ae0101901c"
     },
     {
+      "path": "prompts/workspace-limb.txt",
+      "bytes": 1535,
+      "sha256": "c16105c15a4969a5efc6793641fe59d4456208afd177aaf5d3a5a1383ee4154a"
+    },
+    {
       "path": "tokens.css",
       "bytes": 3419,
       "sha256": "97eba4e3ec759f2f99ee2cc4e3e36adacec1dfc11eba1178d1d80941a5b7af32"
@@ -653,10 +671,10 @@
     {
       "path": "tokens.json",
       "bytes": 2653,
-      "sha256": "e5d932d4cbe44043ced8f393cb90944d4874a0fa49d15aaadbd3a1b2f873cade"
+      "sha256": "0bbc27c97779f997bdd6836abebfe14db4d6d514c67cb28778bc57d7327b8bcb"
     }
   ],
-  "updatedAt": "2026-12-12",
+  "updatedAt": "2026-12-22",
   "webComponents": {
     "source": [
       "docs/icon-actions.js",
