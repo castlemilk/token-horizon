@@ -102,9 +102,13 @@ function evaluate(expression) {
 }
 
 try {
+  const launchArgs = [`--remote-debugging-port=${debugPort}`, `--user-data-dir=${join(temporary, 'electron')}`]
+  if (platform === 'linux' && typeof process.getuid === 'function' && process.getuid() === 0) {
+    launchArgs.push('--no-sandbox')
+  }
   child = spawn(
     executable,
-    [`--remote-debugging-port=${debugPort}`, `--user-data-dir=${join(temporary, 'electron')}`],
+    launchArgs,
     {
       env: environment,
       stdio: ['ignore', 'pipe', 'pipe'],
