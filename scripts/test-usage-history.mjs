@@ -13,8 +13,9 @@ function extract(name) {
   return source.slice(start, end);
 }
 const names = ['reportedTeamCount', 'aggregateHistory', 'profileProvider', 'profileNumber', 'profileDay', 'profileAnchor', 'profileDaily', 'profileUsageData'];
-const colors = source.match(/^const PROFILE_COLORS = .*;$/m)?.[0];
-assert(colors, 'Missing profile chart palette');
+const palettes = source.match(/^const (?:PROVIDER|PROFILE)_COLORS = \{[^}]*\};$/gm);
+assert.equal(palettes?.length, 2, 'Expected shared provider and profile chart palettes');
+const colors = palettes.join('\n');
 const helpers = runInNewContext(`${colors}\n${names.map(extract).join('\n')}\n({${names.join(',')}})`, {
   providerKey: value => value,
   providerLabel: value => value,
