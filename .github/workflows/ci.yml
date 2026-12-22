@@ -14,7 +14,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   release-policy:
-    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.head.repo.fork && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+    runs-on: [self-hosted, cuttlefish, isolated, linux]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
@@ -27,7 +29,9 @@ jobs:
         run: make release-policy-test
 
   lint-and-test:
-    runs-on: macos-15
+    if: >-
+      (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.head.repo.fork && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+    runs-on: [self-hosted, cuttlefish, isolated, macOS]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -83,7 +87,9 @@ jobs:
           echo "Swift coverage report unavailable. See the Coverage summary step for diagnostics." >> "$GITHUB_STEP_SUMMARY"
 
   gateway:
-    runs-on: macos-15
+    if: >-
+      (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.head.repo.fork && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+    runs-on: [self-hosted, cuttlefish, isolated, macOS]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -93,7 +99,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false # The gateway uses only the standard library.
 
       - name: Format check
@@ -106,7 +112,9 @@ jobs:
     # Worker APIs, MCP catalog/error contracts, and the dashboard's hermetic
     # Playwright UI suite + render/API budgets. Chrome ships on the runner;
     # Playwright's own browser download is skipped.
-    runs-on: macos-15
+    if: >-
+      (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.head.repo.fork && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+    runs-on: [self-hosted, cuttlefish, isolated, macOS]
     timeout-minutes: 30
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"

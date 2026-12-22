@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   prepare:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, cuttlefish, isolated, linux]
     permissions:
       contents: read
     outputs:
@@ -90,7 +90,7 @@ jobs:
   package:
     needs: prepare
     name: ${{ matrix.platform }} ${{ matrix.arch }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: [self-hosted, cuttlefish, isolated, "${{ startsWith(matrix.runner, 'macos') && 'macOS' || startsWith(matrix.runner, 'windows') && 'Windows' || 'linux' }}", "${{ (endsWith(matrix.runner, '-arm') || (startsWith(matrix.runner, 'macos') && !endsWith(matrix.runner, '-intel'))) && 'ARM64' || 'X64' }}"]
     timeout-minutes: 40
     permissions:
       contents: read
@@ -269,7 +269,7 @@ jobs:
   publish:
     needs: [prepare, package]
     if: needs.prepare.outputs.publish == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, cuttlefish, isolated, linux]
     permissions:
       contents: write
     steps:
