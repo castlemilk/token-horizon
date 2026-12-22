@@ -398,8 +398,9 @@ tbody tr.selected{background:rgba(79,140,255,.08)}
 .notice.err{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.3);color:#F9A0A0}
 .notice.ok{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3);color:#7FE0A8}
 .notice.warn{background:rgba(245,158,11,.09);border-color:rgba(245,158,11,.35);color:#F7C46C}
-.skeleton{background:linear-gradient(90deg,#131A27,#1A2233,#131A27);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:8px}
-@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.skeleton{background:linear-gradient(90deg,#131A27,#1A2233,#131A27);background-size:200% 100%;animation:sk 1.8s ease-in-out infinite;border-radius:8px}
+@keyframes sk{from{background-position:150% 0}to{background-position:-50% 0}}
+@media(prefers-reduced-motion:reduce){.skeleton{animation:none!important}}
 .empty{padding:24px;text-align:center;color:var(--faint);font-size:12.5px;border:1px dashed var(--line2);border-radius:11px;margin:6px;background:rgba(255,255,255,.014)}
 .empty::before{content:"◌ ";color:var(--line2);font-size:14px}
 .two-col{display:grid;grid-template-columns:1fr 340px;gap:16px}
@@ -625,7 +626,7 @@ body.th-flat .mx-flat-score{display:none}
 <link rel="stylesheet" href="./horizon-system.css?v=20261222-1" data-ui-style />
 <link rel="stylesheet" href="./profile.css?v=20261222-1" data-ui-style />
 <link rel="stylesheet" href="./auth.css?v=20261212-16" data-ui-style />
-<link rel="stylesheet" href="./workspace.css?v=20261222-1" data-ui-style />
+<link rel="stylesheet" href="./workspace.css?v=20261222-2" data-ui-style />
 <script src="./ui-updates.js?v=20261001" defer></script>
 <link rel="stylesheet" href="./teams.css?v=20261212-14" data-ui-style /><link rel="stylesheet" href="./surfaces.css?v=20261212-7" data-ui-style /><link rel="stylesheet" href="./theme.css?v=20261222-1" data-ui-style /><script src="./theme.js?v=20261001-4" defer></script><link rel="stylesheet" href="./team-flow.css?v=20261212-15" data-ui-style /><link rel="stylesheet" href="./team-blackhole.css?v=20261212-16" data-ui-style />
 <script src="./icon-actions.js?v=20261002-icons-1"></script>
@@ -1613,7 +1614,10 @@ function setGoogleSession(s, { refreshShared = true } = {}) {
     if (state.signInPending?.onSuccess) { ++renderVersion; $("#view").innerHTML = '<div class="card" role="status" aria-label="Loading shared report"><div class="skeleton" style="height:300px"></div></div>'; }
     else renderSharedReport(state.sharedReportId, { promptSignIn: false });
   }
-  if (previousIdentity !== nextIdentity && ["dashboard", "billing", "invite", "settings", "teams", "team"].includes(state.view)) render();
+  // An initial public preview is already awaiting this session and its profiles.
+  // Account switches and sign-out still clear the entire view immediately.
+  const restoringPreview = !previousIdentity && s?.serverSession && pendingPreview === renderVersion;
+  if (previousIdentity !== nextIdentity && !restoringPreview && ["dashboard", "billing", "invite", "settings", "teams", "team"].includes(state.view)) render();
   if (s?.serverSession && state.view === "players") {
     const identity = nextIdentity;
     loadWorkspaceAccount().then(() => { if (sessionIdentity(state.googleSession) === identity && state.view === "players") render(); });
@@ -2140,11 +2144,39 @@ async function loadUser(handle, { force = false } = {}) {
   try { return await promise; }
   finally { if (profileLoadFlight?.promise === promise) profileLoadFlight = null; }
 }
+function loadingPlot() {
+  return `<div class="th-plot-placeholder" aria-hidden="true">
+    <i class="skeleton"></i><div class="th-empty-grid"></div>
+  </div>`;
+}
+function loadingList() {
+  return `<div class="th-list-placeholder" aria-hidden="true">
+    <i class="skeleton"></i>${'<div><i class="skeleton"></i><i class="skeleton"></i></div>'.repeat(4)}
+  </div>`;
+}
+function loadingMetrics(count) {
+  return '<div><i class="skeleton"></i><strong class="skeleton"></strong></div>'.repeat(count);
+}
+function workspaceLoadingHtml() {
+  return `<section class="th-workspace ws-boot" aria-busy="true">
+    <header class="tw-heading"><div class="th-limb" aria-hidden="true"></div>
+      <div><h1>Workspace</h1><div class="tw-account-state tw-loading-message" role="status">
+        <i class="th-orbit" aria-hidden="true"></i><span>Loading Workspace…</span>
+      </div></div>
+      <div class="tw-heading-controls" aria-hidden="true"><i class="skeleton"></i><i class="skeleton"></i></div>
+    </header>
+    <div class="tw-toolbar" aria-hidden="true"><div class="tw-tabs">${'<i class="skeleton"></i>'.repeat(4)}</div><i class="skeleton"></i></div>
+    <div class="tw-summary" aria-hidden="true">${loadingMetrics(2)}</div>
+    <div class="tw-analytics" aria-hidden="true">${loadingPlot()}<div class="tw-breakdown">${loadingList()}</div></div>
+  </section>`;
+}
 function profileLoadingHtml(handle = state.currentHandle) {
   return `<section class="pf-loading" role="status" aria-live="polite" aria-busy="true" aria-label="Loading ${esc(handle ? "@" + handle + "'s profile" : "profile")}">
-    <span class="sr-only">Loading profile…</span><div class="pf-loading-identity"><div class="skeleton" style="height:72px;width:72px;border-radius:50%"></div><div><div class="skeleton" style="height:30px;width:240px;max-width:100%;margin-bottom:12px"></div><div class="skeleton" style="height:14px;width:160px"></div></div></div>
-    <div class="pf-loading-metrics">${Array.from({ length: 3 }, () => '<div class="skeleton" style="height:100px"></div>').join("")}</div>
-    <div class="pf-loading-grid"><div><div class="skeleton" style="height:260px;margin-bottom:20px"></div><div class="skeleton" style="height:150px"></div></div><div class="skeleton" style="height:430px"></div></div>
+    <div class="pf-loading-identity"><i class="th-orbit" aria-hidden="true"></i><div>
+      <div class="skeleton"></div><span>Loading profile…</span>
+    </div></div>
+    <div class="pf-loading-metrics" aria-hidden="true">${loadingMetrics(3)}</div>
+    <div class="pf-loading-grid">${loadingPlot()}${loadingList()}</div>
   </section>`;
 }
 function profileFailureHtml(outcome = state.profileLoad) {
@@ -2680,7 +2712,9 @@ async function render() {
     view.innerHTML = teamLandingLoadingHtml();
   } else if (route === "teams") {
     if (!state.providers) view.innerHTML = teamsLoadingHtml();
-  } else if (["dashboard", "billing", "settings", "invite"].includes(route)) {
+  } else if (route === "dashboard" || route === "billing") {
+    if (!view.querySelector(".tw-loading-message")) view.innerHTML = workspaceLoadingHtml();
+  } else if (route === "settings" || route === "invite") {
     view.innerHTML = '<section class="ws-boot" role="status" aria-label="Loading workspace"><div class="skeleton" style="height:32px;width:200px;margin-bottom:28px"></div><div class="skeleton" style="height:300px"></div></section>';
   } else if (route === "players") {
     if (!state.user || String(state.user.handle).toLowerCase() !== String(state.currentHandle || "").toLowerCase()) view.innerHTML = profileLoadingHtml();
@@ -3354,12 +3388,13 @@ let workspaceModuleFlight;
 let workspaceAccount;
 const workspaceAccountFlights = new Map();
 let workspaceAutoHandle = "";
+let pendingPreview = null;
 function loadWorkspaceModule() {
   if (window.TokenHorizonWorkspace) return Promise.resolve(window.TokenHorizonWorkspace);
   if (workspaceModuleFlight) return workspaceModuleFlight;
   workspaceModuleFlight = new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = "./workspace.js?v=20261222-1";
+    script.src = "./workspace.js?v=20261222-2";
     script.async = true;
     function finish(error) {
       script.onload = script.onerror = null;
@@ -3410,17 +3445,19 @@ async function renderDashboard(current = () => true, initialTab = "overview") {
     catch (failure) { return { error: failure.message }; }
   };
   // Explicit public previews load independently of private account discovery.
+  if (handle && !state.googleSession) pendingPreview = renderVersion;
   const accountRead = loadWorkspaceAccount();
   const entryRead = handle ? readEntry(handle) : null;
   let workspace;
   // A slow script is still usable. Keep the request alive until it loads or fails.
   const slow = setTimeout(() => {
-    const pending = current() && host.querySelector(".ws-boot");
+    const pending = current() && host.querySelector(".ws-boot .tw-loading-message span");
     if (pending) pending.textContent = "Still loading Workspace…";
   }, 5000);
   try { workspace = await loadWorkspaceModule(); }
   catch (failure) {
     if (!current()) return;
+    pendingPreview = null;
     host.innerHTML = `<section class="card" role="alert"><h1>Workspace</h1><p>${esc(failure.message)}</p><button class="pill" id="workspace-retry">Retry</button></section>`;
     $("#workspace-retry").onclick = retry;
     return;
@@ -3443,6 +3480,7 @@ async function renderDashboard(current = () => true, initialTab = "overview") {
   }
   const account = await accountRead;
   if (!current()) return;
+  pendingPreview = null;
   profiles = account.profiles;
   accountStatus = account.status;
   accountError = account.error || "";

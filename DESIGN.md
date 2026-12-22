@@ -53,7 +53,9 @@ Keep related controls together, with generous separation between tasks. Interact
 
 ## Elevation & Depth
 
-The analytics surface uses a defined edge and tonal layering. The horizon is geometric data artwork, with proportional arcs and calibration marks. Motion stays concentrated in the decorative arrival black hole, which pauses offscreen and under reduced motion; analytics remain readable at rest.
+The arrival black hole pauses offscreen and under reduced motion. While a snapshot loads, an orbit marks the current step beside an empty grid. Leave the plot blank until the data arrives.
+
+Workspace follows the [Bklit bar chart](https://bklit.com/docs/components/bar-chart) interaction with native HTML. Show the numbers immediately. Grow each stack as one unit from zero, finishing the sequence within half a second. Keep the axes, provider marks and row order fixed while inspecting days. With reduced motion, show the final state immediately.
 
 ## Shapes
 

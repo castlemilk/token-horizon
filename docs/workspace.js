@@ -86,11 +86,12 @@
     return `<header class="tw-heading"><div class="th-limb" aria-hidden="true"></div><div><h1>Workspace</h1>${scope ? `<p>${scope}</p>` : ""}</div><div class="tw-heading-controls">${entry || options.selectedHandle ? profileControl(options, entry) : ""}${entry ? `<div class="tw-source${old ? " tw-source-stale" : !knownTime ? " tw-source-unknown" : ""}" title="${esc(description)}"><i></i><span>${old ? "Historical snapshot" : "Published snapshot"}<small>${esc(relative(entry.updatedAt))}</small></span>${icon("info")}</div>` : ""}</div></header>`;
   }
 
-  function skeleton(options) {
-    const snapshot = Boolean(options.selectedHandle);
-    const status = snapshot ? "snapshot-loading" : options.accountStatus === "profiles-loading" ? "profiles-loading" : "checking";
-    const message = snapshot ? `Loading @${esc(options.selectedHandle)}…` : status === "profiles-loading" ? "Finding your published profiles…" : "Checking sign-in…";
-    return `<section class="th-workspace" aria-busy="true">${heading(options, null)}<div class="tw-account-state tw-loading-message" data-tw-state="${status}" role="status"><span class="tw-eclipse" aria-hidden="true"></span>${message}</div></section>`;
+  function showLoading({host, selectedHandle, accountStatus}) {
+    if (!host.querySelector(".tw-loading-message")) host.innerHTML = window.workspaceLoadingHtml();
+    const loader = host.querySelector(".tw-loading-message");
+    const status = selectedHandle ? "snapshot-loading" : accountStatus === "profiles-loading" ? "profiles-loading" : "checking";
+    loader.dataset.twState = status;
+    loader.querySelector("span").textContent = selectedHandle ? `Loading @${selectedHandle}…` : status === "profiles-loading" ? "Finding your published profiles…" : "Checking sign-in…";
   }
 
   function publicProfileForm(options) {
@@ -132,29 +133,28 @@
   }
 
   function localStrip(owned = true) {
-    return `<aside class="tw-local-strip">${icon("device")}<div><strong>${owned ? "Local traces stay on your device" : "Your local app is separate from this preview"}</strong><p>${owned ? "Inspect full traces, plan limits, system telemetry, and inference engines in the desktop app." : "The publisher’s private traces are not shared. Opening the desktop app shows your own local activity."}</p></div><a class="tw-button" href="tokenhorizon://dashboard">Open desktop workspace ${icon("external")}</a></aside>`;
+    return `${icon("device")}<div><strong>${owned ? "Local traces stay on your device" : "Your local app is separate from this preview"}</strong><p>${owned ? "Inspect full traces, plan limits, system telemetry, and inference engines in the desktop app." : "The publisher’s private traces are not shared. Opening the desktop app shows your own local activity."}</p></div><a class="tw-button" href="tokenhorizon://dashboard">Open desktop workspace ${icon("external")}</a>`;
   }
 
   const utcDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   const labelDay = day => utcDate.format(day * 1000);
   const sum = values => values.reduce((a, b) => a + b, 0);
 
-  function breakdown(rows, days, index) {
-    const day = days[index];
-    const total = day ? day.tokens : sum(days.map(d => d.tokens));
-    const title = day ? labelDay(day.day) : "Providers";
-    const amount = total == null ? "No data" : integer(total) + " tokens";
-    if (!rows.length) return `<p class="tw-data-note">${total == null ? "No data" : "No tokens reported"}</p>`;
-    return `<div class="tw-chart-title"><h3>${title}</h3><span>${amount}</span></div>
-      ${rows.map(row => {
-        const count = day ? row.values[index] ?? 0 : row.total;
-        const share = total ? count / total * 100 : 0;
-        const mark = ["other", "unattributed"].includes(row.key) ? icon("overview") : providerMark(row.key);
-        return `<div class="tw-share" style="--series:${row.color}">${mark}<span>${esc(row.name)}</span>
-          <b title="${integer(count)} tokens">${total == null ? "—" : compact(count)}</b>
-          <strong>${total ? share > 0 && share < 1 ? "&lt;1" : Math.round(share) : "—"}${total ? "%" : ""}</strong>
-          <div class="tw-meter"><i style="width:${share}%"></i></div></div>`;
-      }).join("")}`;
+  function breakdown(rows) {
+    if (!rows.length) return '<p class="tw-data-note"></p>';
+    return `<div class="tw-chart-title"><h3></h3><span></span></div>${rows.map(row => {
+      const mark = ["other", "unattributed"].includes(row.key) ? icon("overview") : providerMark(row.key);
+      return `<div class="tw-share" style="--series:${row.color}">${mark}<span>${esc(row.name)}</span>
+        <b></b><strong></strong><div class="tw-meter"><i></i></div></div>`;
+    }).join("")}`;
+  }
+
+  // Four even intervals, with whole tokens on small scales.
+  function gridCeiling(peak) {
+    const step = Math.max(1, peak / 4);
+    const unit = 10 ** Math.floor(Math.log10(step));
+    const tick = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(n => n * unit >= step);
+    return 4 * Math.ceil(tick * unit);
   }
 
   function usage(entry, period) {
@@ -177,67 +177,141 @@
     </div>`;
     if (!published.length) return { html: summary + empty("No daily history published", "There are no daily records for this period.") };
     if (days.length === 1) {
-      const bar = rows.map(row => `<i style="flex:${row.total};background:${row.color}"></i>`).join("");
+      const bar = rows.map((row, i) => `<i data-series="${i}" style="flex:${row.total};background:${row.color}"></i>`).join("");
       return { html: `${summary}<section class="tw-single">
         <div class="tw-chart-title"><h3>${range}</h3><span>${integer(data.total)} tokens</span></div>
         <div data-tw-day="0" data-tokens="${data.total}" class="tw-mix">${bar}</div>
-        <div class="tw-breakdown">${breakdown(rows, days)}</div>
+        <div class="tw-breakdown">${breakdown(rows)}</div>
         ${note ? '<p class="tw-data-note">UTC history differs from the published total.</p>' : ""}
-      </section>` };
+      </section>`, days, rows };
     }
-    const step = 10 ** Math.floor(Math.log10(peak || 1));
-    const max = Math.max(4, Math.ceil(peak / step * 2) * step / 2);
+    const max = gridCeiling(peak);
     const grid = [0, 1, 2, 3, 4].map(i => `<div style="bottom:${i * 25}%"><span>${compact(i * max / 4)}</span></div>`).join("");
+    const ticks = [0, 1, 2, 3, 4].map(i => Math.round(i * (days.length - 1) / 4));
     const bars = days.map(({ day, tokens }, i) => {
       const amount = tokens == null ? "Not published" : integer(tokens) + " tokens";
       const details = rows.filter(row => row.values[i]).map(row => row.name + " " + integer(row.values[i]));
-      const showDate = days.length <= 7 || i % Math.ceil((days.length - 1) / 4) === 0 && i < days.length - 3 || i === days.length - 1;
+      const tick = ticks.indexOf(i);
+      const showDate = days.length <= 7 || tick !== -1;
       return `<button data-tw-day="${i}" ${tokens == null ? "" : `data-tokens="${tokens}"`} aria-pressed="false"
           aria-label="${esc([labelDay(day), amount, ...details].join(", "))}">
-        <span class="tw-bar" style="height:${(tokens || 0) / max * 100}%">
+        <span class="tw-bar" style="height:${(tokens || 0) / max * 100}%;--x:${(i + .5) * 100 / days.length}cqi">
           <b>${tokens == null ? "–" : compact(tokens)}</b>
-          ${rows.map(row => row.values[i] ? `<i style="flex:${row.values[i]};background:${row.color}"></i>` : "").join("")}
-        </span>${showDate ? `<span class="tw-tick">${days.length <= 7 ? new Date(day * 1000).getUTCDate() : labelDay(day)}</span>` : ""}
+          <span class="tw-stack" style="--delay:${Math.round(200 * i / days.length)}ms">
+            ${rows.map((row, j) => row.values[i] ? `<i data-series="${j}" style="flex:${row.values[i]};background:${row.color}"></i>` : "").join("")}
+          </span>
+        </span>${showDate ? `<span class="tw-tick${tick === 1 || tick === 3 ? " tw-minor" : ""}">${days.length <= 7 ? new Date(day * 1000).getUTCDate() : labelDay(day)}</span>` : ""}
       </button>`;
     }).join("");
     const caption = [range, published.length < days.length ? `${published.length} of ${days.length} days published` : "", note ? "UTC history differs from the published total" : ""].filter(Boolean).join(" · ");
     const html = `${summary}<div class="tw-analytics">
       <div><div class="tw-chart-title"><h3>${period === "all" ? "Recent history" : "Token usage"}</h3><span>${caption}</span></div>
         <div class="tw-chart${days.length > 7 ? " tw-dense" : ""}" role="group" aria-label="Daily tokens in UTC">
-          <div class="tw-grid" aria-hidden="true">${grid}</div>${bars}
+          <div class="tw-grid" aria-hidden="true">${grid}</div>
+          <span class="tw-cursor" aria-hidden="true"></span>${bars}
         </div>
-      </div><div class="tw-breakdown">${breakdown(rows, days)}</div></div>`;
+      </div><div class="tw-breakdown">${breakdown(rows)}</div></div>`;
     return { html, days, rows };
   }
 
-  function wireChart(host, { days, rows }) {
-    const chart = host.querySelector(".tw-chart");
-    if (!chart) return;
-    const buttons = [...chart.querySelectorAll("button")];
-    const panel = host.querySelector(".tw-breakdown");
-    let pinned = -1;
-    function show(index) {
-      buttons.forEach((button, i) => {
-        button.classList.toggle("tw-highlight", index === i);
-        button.setAttribute("aria-pressed", String(pinned === i));
+  function renderUsage(host, entry, period) {
+    const { html, days, rows } = usage(entry, period);
+    const target = host.querySelector(".tw-usage");
+    target.innerHTML = html;
+    if (!days) return;
+
+    const chart = target.querySelector(".tw-chart");
+    const buttons = [...target.querySelectorAll("[data-tw-day]")];
+    const panel = target.querySelector(".tw-breakdown");
+    const shares = [...panel.querySelectorAll(".tw-share")];
+    const total = sum(days.map(day => day.tokens));
+    function updateShares(index) {
+      const day = days[index];
+      const tokens = day ? day.tokens : total;
+      if (!rows.length) {
+        panel.firstElementChild.textContent = tokens == null ? "No data" : "No tokens reported";
+        return;
+      }
+      panel.querySelector("h3").textContent = day ? labelDay(day.day) : "Providers";
+      panel.querySelector(".tw-chart-title span").textContent = tokens == null ? "No data" : integer(tokens) + " tokens";
+      shares.forEach((share, i) => {
+        const count = day ? rows[i].values[index] ?? 0 : rows[i].total;
+        const fraction = tokens ? count / tokens : 0;
+        const amount = share.querySelector("b");
+        amount.textContent = tokens == null ? "—" : compact(count);
+        if (tokens == null) amount.removeAttribute("title");
+        else amount.title = integer(count) + " tokens";
+        share.querySelector("strong").textContent = tokens ? (fraction > 0 && fraction < .01 ? "<1" : Math.round(fraction * 100)) + "%" : "—";
+        share.querySelector(".tw-meter i").style.transform = `scaleX(${fraction})`;
       });
-      panel.innerHTML = breakdown(rows, days, index);
     }
-    function reset() { pinned = -1; show(pinned); }
+    updateShares(-1);
+
+    // Follow one provider across the entire stack without changing the scale.
+    shares.forEach((share, i) => {
+      const segments = target.querySelectorAll(`[data-series="${i}"]`);
+      function highlight(active) {
+        target.classList.toggle("tw-tracing", active);
+        segments.forEach(segment => segment.classList.toggle("tw-traced", active));
+      }
+      share.onpointerenter = event => { if (event.pointerType === "mouse") highlight(true); };
+      share.onpointerleave = () => highlight(false);
+    });
+    if (!chart) return;
+    const cursor = chart.querySelector(".tw-cursor");
+    cursor.style.width = 100 / days.length + "%";
+    let pinned = -1, active = -1;
+    function show(index) {
+      if (active === index) return;
+      buttons[active]?.classList.remove("tw-highlight");
+      active = index;
+      chart.classList.toggle("tw-inspecting", index !== -1);
+      if (index !== -1) {
+        buttons[index].classList.add("tw-highlight");
+        cursor.style.transform = `translateX(${index * 100}%)`;
+      }
+      updateShares(index);
+    }
+    function pin(index) {
+      buttons[pinned]?.setAttribute("aria-pressed", "false");
+      pinned = index;
+      buttons[index]?.setAttribute("aria-pressed", "true");
+      show(index);
+    }
     buttons.forEach((button, i) => {
       button.onpointerenter = event => { if (event.pointerType === "mouse" && pinned === -1) show(i); };
-      button.onfocus = () => show(i);
-      button.onclick = () => { pinned = pinned === i ? -1 : i; show(pinned); };
+      button.onfocus = () => { if (pinned === -1) show(i); else if (button.matches(":focus-visible")) pin(i); };
+      button.onclick = () => {
+        const next = pinned === i ? -1 : i;
+        button.focus({ preventScroll: true });
+        pin(next);
+      };
       button.onkeydown = event => {
-        if (event.key === "Escape") reset();
+        if (event.key === "Escape") pin(-1);
         if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
           event.preventDefault();
-          buttons[i + (event.key === "ArrowRight" ? 1 : -1)]?.focus();
+          buttons[i + (event.key === "ArrowRight" ? 1 : -1)]?.focus({ preventScroll: true });
         }
       };
     });
+    // A 28-day plot can be only nine pixels per day. Capture a horizontal
+    // drag on the plot so releasing it doesn't also click the starting day.
+    chart.onpointerdown = start => {
+      if (start.pointerType !== "touch" || !start.isPrimary) return;
+      const { left, width } = chart.getBoundingClientRect();
+      chart.onpointermove = event => {
+        if (event.pointerId !== start.pointerId) return;
+        if (!chart.hasPointerCapture(event.pointerId)) {
+          if (Math.abs(event.clientX - start.clientX) < 6) return;
+          chart.setPointerCapture(event.pointerId);
+        }
+        const index = Math.floor((event.clientX - left) / width * days.length);
+        pin(Math.max(0, Math.min(index, days.length - 1)));
+      };
+    };
+    chart.onpointerup = chart.onpointercancel = () => { chart.onpointermove = null; };
     chart.onpointerleave = () => show(pinned);
-    chart.onfocusout = event => { if (!chart.contains(event.relatedTarget)) reset(); };
+    chart.onfocusout = event => { if (!chart.contains(event.relatedTarget)) pin(-1); };
   }
 
   function totals(entry) {
@@ -318,11 +392,33 @@
     return `<section class="tw-panel"><div class="tw-panel-heading"><h2>${icon("source")}Capture sources</h2><span class="tw-label">All time</span></div>${tools.length ? `<div class="tw-sources">${tools.map(tool => `<div>${providerMark(tool.tool, "", tool.tool || "?")}<strong>${esc(tool.tool || "Unknown source")}</strong><span>${compact(tool.tokensAll)} tokens</span></div>`).join("")}</div>` : empty("Source breakdown not published", "The desktop app shows the tools and providers behind each local usage record.")}</section>`;
   }
 
+  function wireIdentity(view) {
+    const { host } = view.options;
+    host.querySelector("[data-tw-profile]")?.addEventListener("change", event => view.options.onSelect?.(event.target.value));
+    host.querySelector("[data-tw-signin]")?.addEventListener("click", () => view.options.onSignIn?.());
+    host.querySelector("[data-tw-home]")?.addEventListener("click", () => view.options.onHome?.());
+    host.querySelector("[data-tw-retry]")?.addEventListener("click", () => view.options.onRetry?.());
+  }
+
+  // Ownership can resolve after the public snapshot. Keep the active chart,
+  // search field and keyboard focus in place while the account controls settle.
+  function updateIdentity(view, entry) {
+    const { options } = view;
+    const owned = ownsProfile(options, entry.handle || options.selectedHandle);
+    options.host.querySelector(".tw-identity").innerHTML = `${heading(options, entry)}
+        ${options.accountError ? '<div class="tw-alert" role="status">Account profiles couldn’t be checked. This public snapshot is still available.<button class="tw-text-button" data-tw-retry>Retry account check</button></div>' : ""}
+        ${owned ? "" : `<div class="tw-preview-scope"><span>Only published data is visible.</span><button class="tw-text-button" data-tw-home>Your workspace ${icon("arrow")}</button></div>`}`;
+    options.host.querySelector(".tw-local-strip").innerHTML = localStrip(owned);
+    wireIdentity(view);
+  }
+
+  const snapshotEntry = snapshot => snapshot?.entry || snapshot?.profile?.entry || snapshot?.profile || snapshot;
+
   function draw(view) {
     const { options, state } = view;
     const host = options.host;
     const response = options.entry || {};
-    const rawEntry = response.entry || response.profile?.entry || response.profile || options.entry;
+    const rawEntry = snapshotEntry(options.entry);
     // The profile API may supply exact totals accumulated from published model
     // rows when older publishers omitted the matching entry-level fields.
     const entry = rawEntry && { ...rawEntry,
@@ -331,33 +427,31 @@
       requestsAll: response.requestsAll ?? rawEntry.requestsAll,
       requestsToday: response.requestsToday ?? rawEntry.requestsToday
     };
-    if (options.loading && !entry) host.innerHTML = skeleton(options);
+    if (options.loading && !entry) showLoading(options);
     else if (!entry) host.innerHTML = onboarding(options);
     else {
       const tabs = [["overview", "Overview"], ["models", "Models & costs"], ["activity", "Activity"], ["optimize", "Optimize"]];
       const periods = [["today", stale(entry) ? "Snapshot day" : "Today"], ["week", "7 days"], ["all", "All time"]];
-      const chart = state.tab === "overview" ? usage(entry, state.period) : null;
-      const owned = ownsProfile(options, entry.handle || options.selectedHandle);
+      const overview = state.tab === "overview";
       const content = {
-        overview: () => `${chart.html}<div class="tw-overview-grid">${modelsPanel(entry, state, false)}${sessionsPanel(entry, false)}</div>${totals(entry)}`,
+        overview: () => `<div class="tw-usage"></div><div class="tw-overview-grid">${modelsPanel(entry, state, false)}${sessionsPanel(entry, false)}</div>${totals(entry)}`,
         models: () => `${modelsPanel(entry, state, true)}<p class="tw-data-note">Input and output are reported separately. Check cache usage in the desktop app.</p>`,
         activity: () => `${sessionsPanel(entry, true)}<div class="tw-overview-grid">${projectsPanel(entry)}${sourcesPanel(entry)}</div>`,
         optimize: () => opportunities(entry)
       };
       host.innerHTML = `<section class="th-workspace">
-        ${heading(options, entry)}
-        ${options.accountError ? '<div class="tw-alert" role="status">Account profiles couldn’t be checked. This public snapshot is still available.<button class="tw-text-button" data-tw-retry>Retry account check</button></div>' : ""}
-        ${owned ? "" : `<div class="tw-preview-scope"><span>Only published data is visible.</span><button class="tw-text-button" data-tw-home>Your workspace ${icon("arrow")}</button></div>`}
+        <div class="tw-identity"></div>
         <div class="tw-toolbar">
           <nav class="tw-tabs" aria-label="Workspace sections">${tabs.map(([key, label]) => `<button data-tw-tab="${key}"${key === state.tab ? ' aria-current="page" class="active"' : ""}>${icon(key)}${label}</button>`).join("")}</nav>
-          ${chart ? `<div class="tw-period" role="group" aria-label="Summary period">${periods.map(([key, label]) => `<button data-tw-period="${key}" aria-pressed="${key === state.period}">${label}</button>`).join("")}</div>` : ""}
+          ${overview ? `<div class="tw-period" role="group" aria-label="Summary period">${periods.map(([key, label]) => `<button data-tw-period="${key}" aria-pressed="${key === state.period}">${label}</button>`).join("")}</div>` : ""}
         </div>
         ${content[state.tab]()}
         <p class="tw-cost-note">Costs are estimates in USD. A dash can mean zero, hidden, or unavailable.</p>
-        ${localStrip(owned)}
+        <aside class="tw-local-strip"></aside>
         <footer class="tw-footnote">Viewing @${esc(entry.handle || options.selectedHandle)}${options.loading ? ' <span role="status">· Refreshing…</span>' : ""}<span>Private data stays local</span></footer>
       </section>`;
-      if (chart) wireChart(host, chart);
+      updateIdentity(view, entry);
+      if (overview) renderUsage(host, entry, state.period);
     }
 
     wire(view, entry);
@@ -372,11 +466,8 @@
 
   function wire(view, entry) {
     const { host } = view.options;
-    host.querySelector("[data-tw-profile]")?.addEventListener("change", event => view.options.onSelect?.(event.target.value));
-    host.querySelector("[data-tw-signin]")?.addEventListener("click", () => view.options.onSignIn?.());
-    host.querySelector("[data-tw-home]")?.addEventListener("click", () => view.options.onHome?.());
+    if (!entry) wireIdentity(view);
     host.querySelectorAll("[data-tw-select-owned]").forEach(button => button.addEventListener("click", () => view.options.onSelect?.(button.dataset.twSelectOwned)));
-    host.querySelector("[data-tw-retry]")?.addEventListener("click", () => view.options.onRetry?.());
     host.querySelector("[data-tw-open-profile]")?.addEventListener("submit", event => {
       event.preventDefault();
       const input = host.querySelector("[data-tw-handle]");
@@ -385,14 +476,18 @@
       else input.focus();
     });
     host.querySelectorAll("[data-tw-tab], [data-tw-jump]").forEach(button => button.addEventListener("click", () => {
-      view.state.tab = button.dataset.twTab || button.dataset.twJump;
+      const tab = button.dataset.twTab || button.dataset.twJump;
+      if (view.state.tab === tab) return;
+      view.state.tab = tab;
       draw(view);
       host.querySelector(`[data-tw-tab="${view.state.tab}"]`)?.focus({ preventScroll: true });
     }));
-    host.querySelectorAll("[data-tw-period]").forEach(button => button.addEventListener("click", () => {
+    const periods = host.querySelectorAll("[data-tw-period]");
+    periods.forEach(button => button.addEventListener("click", () => {
+      if (view.state.period === button.dataset.twPeriod) return;
       view.state.period = button.dataset.twPeriod;
-      draw(view);
-      host.querySelector(`[data-tw-period="${view.state.period}"]`)?.focus({ preventScroll: true });
+      periods.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+      renderUsage(host, entry, view.state.period);
     }));
     const refreshTable = () => {
       const target = host.querySelector("[data-tw-model-table]");
@@ -411,8 +506,12 @@
     if (!view) { view = { options, state: { tab: options.initialTab || "overview", period: "week", search: "", sort: "tokens", modelLimit: 50 } }; views.set(options.host, view); }
     if (view.options.selectedHandle !== options.selectedHandle) { view.state.search = ""; view.state.modelLimit = 50; }
     if (view.options.initialTab !== options.initialTab) view.state.tab = options.initialTab || "overview";
+    const sameSnapshot = options.entry && view.options.entry === options.entry &&
+      view.options.initialTab === options.initialTab && view.options.selectedHandle === options.selectedHandle;
     view.options = options;
-    draw(view);
+    if (sameSnapshot && options.host.querySelector(".tw-identity")) {
+      updateIdentity(view, snapshotEntry(options.entry));
+    } else draw(view);
   }
 
   window.TokenHorizonWorkspace = { render };
