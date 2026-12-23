@@ -214,11 +214,16 @@ jobs:
         shell: bash
         run: |
           TH_APPIMAGE_PATH="$(pwd)/dist/TokenHorizon-${MARKETING_VERSION}-linux-${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}.AppImage"
-          TH_PREVIOUS_USERNS="$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)"
+          TH_PREVIOUS_USERNS=""
+          if [ -w /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            TH_PREVIOUS_USERNS="$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)"
+          fi
           TH_APPIMAGE_SMOKE="$(mktemp -d)"
           cleanup() {
             TH_SMOKE_STATUS=$?
-            sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$TH_PREVIOUS_USERNS" >/dev/null || TH_SMOKE_STATUS=1
+            if [ -n "$TH_PREVIOUS_USERNS" ]; then
+              sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$TH_PREVIOUS_USERNS" >/dev/null || TH_SMOKE_STATUS=1
+            fi
             rm -rf "$TH_APPIMAGE_SMOKE"
             exit "$TH_SMOKE_STATUS"
           }
@@ -232,7 +237,9 @@ jobs:
           chmod +x "$TH_APPIMAGE_SMOKE/token-horizon"
           # AppImage runs on hosts with user namespaces enabled; Debian's installed
           # AppArmor profile was already tested against the runner's default policy.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if [ -n "$TH_PREVIOUS_USERNS" ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
           TH_SMOKE_APPIMAGE="$TH_APPIMAGE_PATH" xvfb-run -a npm run smoke:desktop -- --directory "$TH_APPIMAGE_SMOKE"
 
       - name: Checksum installers
