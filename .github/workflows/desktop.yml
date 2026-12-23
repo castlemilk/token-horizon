@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   prepare:
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, cuttlefish, isolated, linux]
     permissions:
       contents: read
     outputs:
@@ -46,7 +46,7 @@ jobs:
       release_id: ${{ steps.source.outputs.release_id }}
       publish: ${{ steps.source.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -90,7 +90,7 @@ jobs:
   package:
     needs: prepare
     name: ${{ matrix.platform }} ${{ matrix.arch }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: [self-hosted, cuttlefish, isolated, "${{ startsWith(matrix.runner, 'macos') && 'macOS' || startsWith(matrix.runner, 'windows') && 'Windows' || 'linux' }}", "${{ (endsWith(matrix.runner, '-arm') || (startsWith(matrix.runner, 'macos') && !endsWith(matrix.runner, '-intel'))) && 'ARM64' || 'X64' }}"]
     timeout-minutes: 40
     permissions:
       contents: read
@@ -115,24 +115,22 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
       MARKETING_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.prepare.outputs.build_ref }}
           persist-credentials: false
 
       - name: Set up native Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           architecture: ${{ matrix.arch }}
-          cache: npm
-          cache-dependency-path: clients/app/package-lock.json
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
-          go-version: '1.27.4'
-          cache-dependency-path: daemons/go/go.sum
+          go-version: '1.27.5'
+          cache: false
 
       - name: Verify native target
         run: node -e "const a=require('node:assert/strict');a.equal(process.platform,'${{ matrix.platform }}');a.equal(process.arch,'${{ matrix.arch }}')"
@@ -141,7 +139,7 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth libgtk-3-0t64 libnss3 libxss1 libasound2t64 libgbm1 libsecret-1-0 libfuse2t64
+          sudo apt-get install -y xvfb xauth libgtk-3-0t64 libnss3 libxss1 libasound2t64 libgbm1 libsecret-1-0 libfuse2t64 zlib1g-dev
 
       - name: Install desktop dependencies
         run: npm ci
@@ -214,11 +212,16 @@ jobs:
         shell: bash
         run: |
           TH_APPIMAGE_PATH="$(pwd)/dist/TokenHorizon-${MARKETING_VERSION}-linux-${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}.AppImage"
-          TH_PREVIOUS_USERNS="$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)"
+          TH_PREVIOUS_USERNS=""
+          if [ -w /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            TH_PREVIOUS_USERNS="$(sysctl -n kernel.apparmor_restrict_unprivileged_userns)"
+          fi
           TH_APPIMAGE_SMOKE="$(mktemp -d)"
           cleanup() {
             TH_SMOKE_STATUS=$?
-            sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$TH_PREVIOUS_USERNS" >/dev/null || TH_SMOKE_STATUS=1
+            if [ -n "$TH_PREVIOUS_USERNS" ]; then
+              sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$TH_PREVIOUS_USERNS" >/dev/null || TH_SMOKE_STATUS=1
+            fi
             rm -rf "$TH_APPIMAGE_SMOKE"
             exit "$TH_SMOKE_STATUS"
           }
@@ -232,7 +235,9 @@ jobs:
           chmod +x "$TH_APPIMAGE_SMOKE/token-horizon"
           # AppImage runs on hosts with user namespaces enabled; Debian's installed
           # AppArmor profile was already tested against the runner's default policy.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if [ -n "$TH_PREVIOUS_USERNS" ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
           TH_SMOKE_APPIMAGE="$TH_APPIMAGE_PATH" xvfb-run -a npm run smoke:desktop -- --directory "$TH_APPIMAGE_SMOKE"
 
       - name: Checksum installers
@@ -253,7 +258,7 @@ jobs:
           JS
 
       - name: Upload reviewable installers
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: TokenHorizon-${{ needs.prepare.outputs.version }}-${{ matrix.platform }}-${{ matrix.arch }}
           if-no-files-found: error
@@ -269,17 +274,17 @@ jobs:
   publish:
     needs: [prepare, package]
     if: needs.prepare.outputs.publish == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, cuttlefish, isolated, linux]
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.prepare.outputs.build_ref }}
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
 

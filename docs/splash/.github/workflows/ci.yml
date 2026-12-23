@@ -22,10 +22,17 @@ permissions:
 jobs:
   engine-check:
     name: Production, CPU runtime, and sanitizers
-    runs-on: macos-26
+    if: >-
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.head.repo.fork &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+    runs-on: [self-hosted, cuttlefish, isolated, macOS]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.13"
@@ -36,7 +43,12 @@ jobs:
 
   python-compatibility:
     name: Python compatibility ${{ matrix.python-version }}
-    runs-on: macos-26
+    if: >-
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.head.repo.fork &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+    runs-on: [self-hosted, cuttlefish, isolated, macOS]
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -44,6 +56,8 @@ jobs:
         python-version: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: ${{ matrix.python-version }}
@@ -74,7 +88,7 @@ jobs:
           - splash-m5-pro-64
           - splash-m5-max-48
           - splash-m5-max-64plus
-    runs-on: [self-hosted, macOS, ARM64, "${{ matrix.runner_label }}"]
+    runs-on: [self-hosted, cuttlefish, macOS, ARM64, "${{ matrix.runner_label }}"]
     env:
       MODEL: ${{ matrix.model }}
     # Older Apple GPUs can spend substantially longer in the real context and
