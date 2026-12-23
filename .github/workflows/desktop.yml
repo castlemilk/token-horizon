@@ -125,14 +125,12 @@ jobs:
         with:
           node-version-file: .nvmrc
           architecture: ${{ matrix.arch }}
-          cache: npm
-          cache-dependency-path: clients/app/package-lock.json
 
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.27.4'
-          cache-dependency-path: daemons/go/go.sum
+          go-version: '1.27.5'
+          cache: false
 
       - name: Verify native target
         run: node -e "const a=require('node:assert/strict');a.equal(process.platform,'${{ matrix.platform }}');a.equal(process.arch,'${{ matrix.arch }}')"
